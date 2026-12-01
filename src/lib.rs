@@ -2,6 +2,8 @@
 //! Android `.so` the platform loads. `src/main.rs` is a two-line desktop shell.
 
 // ─── Modules ────────────────────────────────────────────────────────
+#[cfg(target_os = "android")]
+mod android_backup;
 mod app;
 mod config;
 mod indexers;
@@ -1070,12 +1072,11 @@ pub(crate) fn android_data_dir() -> Option<std::path::PathBuf> {
     ANDROID_APP.get()?.internal_data_path()
 }
 
-/// The app's *external* files dir on Android (`Android/data/<pkg>/files`). It
-/// survives an update and is reachable over USB, which is what makes it usable
-/// as a config backup — an uninstall still deletes it.
+/// The JavaVM and Activity pointers, for the JNI calls in `android_backup`.
 #[cfg(target_os = "android")]
-pub(crate) fn android_external_dir() -> Option<std::path::PathBuf> {
-    ANDROID_APP.get()?.external_data_path()
+pub(crate) fn android_vm_and_activity() -> Option<(*mut std::ffi::c_void, *mut std::ffi::c_void)> {
+    let a = ANDROID_APP.get()?;
+    Some((a.vm_as_ptr(), a.activity_as_ptr()))
 }
 
 const CLI_USAGE: &str = "\

@@ -70,6 +70,10 @@ log = "0.4"
 # no JVM to call — bundled Mozilla roots are the one store that exists on every
 # target we build. See `client_builder` in lib.rs.
 webpki-root-certs = "1"
+# The config backup goes to `Download/`, which survives an uninstall where
+# `Android/data/<pkg>` does not. JNI is only used to find that directory and to
+# ask for the "All files access" grant. See `android_backup`.
+jni = "0.21"
 
 [dev-dependencies]
 # Glyph-coverage guard for the embedded CJK subsets (already in the tree via egui).
@@ -85,7 +89,14 @@ ab_glyph = "0.2"
 package = "org.chethan.torrentx"
 apk_name = "torrentx"
 build_targets = ["aarch64-linux-android"]
-uses_permission = [{ name = "android.permission.INTERNET" }]
+uses_permission = [
+    { name = "android.permission.INTERNET" },
+    # The config backup lives in Download/ so an uninstall does not take the
+    # Jackett key with it. MediaStore cannot read a file back after the package
+    # is uninstalled (it NULLs the row's owner), so this is the only automatic
+    # route; the user grants it once in Settings. See `android_backup`.
+    { name = "android.permission.MANAGE_EXTERNAL_STORAGE" },
+]
 # A debug build carries full DWARF and lands at 340 MB; stripping the `.so`
 # before it goes in the zip takes that down to something a phone can install.
 strip = "strip"
