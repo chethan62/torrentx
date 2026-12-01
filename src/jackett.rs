@@ -1645,6 +1645,40 @@ pub(crate) fn read_server_config(path: &std::path::Path) -> Option<(u16, String)
     (!key.is_empty()).then_some((port, key))
 }
 
+/// What the configured Jackett actually is, for the Settings line: the local
+/// `ServerConfig.json` says which port it listens on and which key it accepts,
+/// so a wrong paste shows up here instead of as a 401 on every search.
+/// `None` when there is no local Jackett config to compare against (a remote
+/// Jackett is legitimate).
+pub(crate) fn local_status(cfg: &crate::config::Config) -> Option<(String, bool)> {
+    local_status_at(cfg, &user_config())
+}
+
+/// Split from [`local_status`] so the comparison is testable without a real
+/// `~/.config/Jackett` on the machine running the tests.
+fn local_status_at(cfg: &crate::config::Config, path: &std::path::Path) -> Option<(String, bool)> {
+    let (port, key) = read_server_config(path)?;
+    let base = format!("http://localhost:{port}");
+    let ours = cfg.api_key.trim();
+    if ours.is_empty() {
+        return Some((format!("detected {base} — no API key set"), false));
+    }
+    if ours != key {
+        return Some((
+            format!("detected {base} — API key differs from Jackett's"),
+            false,
+        ));
+    }
+    let url = cfg.jackett_url.trim().trim_end_matches('/');
+    if !url.is_empty() && !url.ends_with(&format!(":{port}")) {
+        return Some((
+            format!("detected {base} — but the URL above is {url}"),
+            false,
+        ));
+    }
+    Some((format!("detected {base} — API key matches"), true))
+}
+
 /// Jackett's release asset prefix for this architecture.
 pub(crate) fn asset_prefix(arch: &str) -> Option<&'static str> {
     match arch {
@@ -1868,11 +1902,11 @@ mod tests {
         CATALOGUE_GROUPS, Hlth, INDEXER_CACHE_TTL, IndexerCatalogue, JackettResponse, SearchState,
         Tab, TorrentResult, asset_prefix, cache_fresh, catalogue_matches, category_id,
         dedupe_best_seeded, dedupe_key, failed_note, find_bin, fmt_size, free_port, group_entries,
-        hlth_lbl, indexer_cache_path, is_connection_error, is_magnet, managed_config, managed_root,
-        normalize, note_source_result, parse_indexers_xml, parse_latest_tag, per_source_note,
-        port_open, pub_date_key, pub_year, read_server_config, scrub_indexer_error, search_targets,
-        set_err, start_local, stop_local, time_ago, truncate_magnet, urlenc, user_config,
-        validate_jackett_url,
+        hlth_lbl, indexer_cache_path, is_connection_error, is_magnet, local_status_at,
+        managed_config, managed_root, normalize, note_source_result, parse_indexers_xml,
+        parse_latest_tag, per_source_note, port_open, pub_date_key, pub_year, read_server_config,
+        scrub_indexer_error, search_targets, set_err, start_local, stop_local, time_ago,
+        truncate_magnet, urlenc, user_config, validate_jackett_url,
     };
     use crate::lock_or_recover;
     use std::thread;
@@ -2192,6 +2226,46 @@ mod tests {
         assert_eq!(
             read_server_config(std::path::Path::new("/nonexistent/x.json")),
             None
+        );
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// The Settings line: it must catch the two ways a configured Jackett is
+    /// wrong (a key that is not the one it accepts, a URL on another port)
+    /// without crying wolf when everything matches.
+    #[test]
+    fn jackett_status_names_a_mismatch_and_stays_quiet_when_it_matches() {
+        let p = std::env::temp_dir().join("tx_jackett_status_test.json");
+        std::fs::write(&p, r#"{"Port":9117,"APIKey":"abc123"}"#).unwrap();
+        let mut cfg = crate::config::Config {
+            jackett_url: "http://localhost:9117".into(),
+            api_key: "abc123".into(),
+            ..crate::config::Config::default()
+        };
+        let (text, ok) = local_status_at(&cfg, &p).expect("a local config");
+        assert!(ok, "{text}");
+        assert!(text.contains(":9117") && text.contains("matches"), "{text}");
+
+        cfg.api_key = "wrong".into();
+        let (text, ok) = local_status_at(&cfg, &p).unwrap();
+        assert!(!ok && text.contains("differs"), "{text}");
+
+        cfg.api_key = String::new();
+        let (text, ok) = local_status_at(&cfg, &p).unwrap();
+        assert!(!ok && text.contains("no API key"), "{text}");
+
+        cfg.api_key = "abc123".into();
+        cfg.jackett_url = "http://localhost:9118".into();
+        let (text, ok) = local_status_at(&cfg, &p).unwrap();
+        assert!(
+            !ok && text.contains("9118"),
+            "the wrong port is named: {text}"
+        );
+
+        assert_eq!(
+            local_status_at(&cfg, std::path::Path::new("/nonexistent/x.json")),
+            None,
+            "no local Jackett is not an error"
         );
         let _ = std::fs::remove_file(&p);
     }

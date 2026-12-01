@@ -499,6 +499,18 @@ impl App {
                     }
                 });
         });
+        // What the configured Jackett actually is — a wrong key or port shows
+        // here instead of as a 401 on every search.
+        ui.add_space(SP2);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(SP1);
+            let (text, col) = match crate::jackett::local_status(&self.cfg) {
+                Some((t, true)) => (t, self.pal.green),
+                Some((t, false)) => (t, self.pal.red),
+                None => ("no local Jackett config found".to_string(), self.pal.sub),
+            };
+            lbl(ui, &text, col, 11.5);
+        });
         ui.add_space(SP2);
     }
 
