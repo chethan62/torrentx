@@ -191,7 +191,8 @@ pub(crate) fn cfg_path() -> std::path::PathBuf {
 
 pub(crate) fn load_cfg() -> Config {
     let path = cfg_path();
-    let raw = fs::read_to_string(&path).ok();
+    let backup = backup_path();
+    let (raw, restored) = read_config_or_backup(&path, backup.as_deref());
     let mut c: Config = match &raw {
         Some(s) => match serde_json::from_str(s) {
             Ok(c) => c,
@@ -240,6 +241,14 @@ pub(crate) fn load_cfg() -> Config {
             Config::default()
         }
     };
+    // Restored from the backup: put it back where the app expects it, so the
+    // next save does not start from defaults again.
+    if restored {
+        if let Some(b) = &backup {
+            eprintln!("torrentx: config missing; restored from {}", b.display());
+        }
+        let _ = save_to(&path, &c);
+    }
     // Heal old configs: empty col_order (pre-column-reorder) → default order.
     c = heal_col_order(c);
     // Stored widths are clamped when rendered, so a stale out-of-range value (an
@@ -355,7 +364,59 @@ fn default_player() -> String {
 }
 
 pub(crate) fn save_cfg(c: &Config) -> Result<(), String> {
-    save_to(&cfg_path(), c)
+    let r = save_to(&cfg_path(), c);
+    if r.is_ok() {
+        write_backup(c);
+    }
+    r
+}
+
+/// A second copy of the config, so losing the primary does not cost the Jackett
+/// key. Desktop: beside the config, which a reinstall keeps. Android: the app's
+/// external files dir — it survives an update and is reachable over USB, though
+/// an uninstall deletes `Android/data/<pkg>` too.
+pub(crate) fn backup_path() -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android_external_dir().map(|d| d.join("config.backup.json"))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        cfg_path().parent().map(|d| d.join("config.backup.json"))
+    }
+}
+
+/// Best effort: a failed backup must never fail the save that triggered it.
+fn write_backup(c: &Config) {
+    let Some(p) = backup_path() else { return };
+    let Ok(j) = serde_json::to_string_pretty(c) else {
+        return;
+    };
+    if fs::write(&p, j).is_ok() {
+        // Same secret as the config (the Jackett key) — keep it private.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o600));
+        }
+    }
+}
+
+/// The bytes to parse: the config, else the backup. `true` means the backup was
+/// used, so the caller should write it back to the primary path.
+fn read_config_or_backup(
+    path: &std::path::Path,
+    backup: Option<&std::path::Path>,
+) -> (Option<String>, bool) {
+    if let Ok(s) = fs::read_to_string(path) {
+        return (Some(s), false);
+    }
+    if let Some(b) = backup
+        && let Ok(s) = fs::read_to_string(b)
+    {
+        return (Some(s), true);
+    }
+    (None, false)
 }
 
 /// Durable atomic save: temp file, fsync, rename, fsync the directory. Split
@@ -466,6 +527,35 @@ mod scale_tests {
 #[cfg(test)]
 mod tests {
     use super::{Config, default_col_order, heal_col_order};
+
+    /// The backup is what a reinstall leans on: a missing config must come back
+    /// from it, and a present config must always win over a stale backup.
+    #[test]
+    fn a_missing_config_is_restored_from_the_backup() {
+        use super::read_config_or_backup;
+
+        let dir = std::env::temp_dir().join(format!("tx-cfg-bak-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let primary = dir.join("config.json");
+        let backup = dir.join("config.backup.json");
+
+        std::fs::write(&backup, r#"{"api_key":"FROM_BACKUP"}"#).unwrap();
+        let (raw, restored) = read_config_or_backup(&primary, Some(&backup));
+        assert!(restored, "the backup is used when the config is gone");
+        assert!(raw.unwrap().contains("FROM_BACKUP"));
+
+        std::fs::write(&primary, r#"{"api_key":"FROM_PRIMARY"}"#).unwrap();
+        let (raw, restored) = read_config_or_backup(&primary, Some(&backup));
+        assert!(!restored, "a present config always wins");
+        assert!(raw.unwrap().contains("FROM_PRIMARY"));
+
+        // No config and no backup is the normal first run, not an error.
+        let (raw, restored) = read_config_or_backup(&dir.join("absent.json"), None);
+        assert!(raw.is_none() && !restored);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The config holds the API key and the user's favourites: a save must be
     /// all-or-nothing (temp + fsync + rename), private, and leave no debris.

@@ -1070,6 +1070,14 @@ pub(crate) fn android_data_dir() -> Option<std::path::PathBuf> {
     ANDROID_APP.get()?.internal_data_path()
 }
 
+/// The app's *external* files dir on Android (`Android/data/<pkg>/files`). It
+/// survives an update and is reachable over USB, which is what makes it usable
+/// as a config backup — an uninstall still deletes it.
+#[cfg(target_os = "android")]
+pub(crate) fn android_external_dir() -> Option<std::path::PathBuf> {
+    ANDROID_APP.get()?.external_data_path()
+}
+
 const CLI_USAGE: &str = "\
 torrentx — search every configured source without opening the window
 
