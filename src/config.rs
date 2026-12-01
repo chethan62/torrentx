@@ -244,10 +244,17 @@ pub(crate) fn load_cfg() -> Config {
     // Restored from the backup: put it back where the app expects it, so the
     // next save does not start from defaults again.
     if restored {
-        if let Some(b) = &backup {
-            eprintln!("torrentx: config missing; restored from {}", b.display());
+        match &backup {
+            Some(b) => eprintln!("torrentx: config missing; restored from {}", b.display()),
+            None => eprintln!("torrentx: config missing; restored from Download/"),
         }
         let _ = save_to(&path, &c);
+    }
+    // Nothing to restore and no grant yet: ask once, so the *next* reinstall is
+    // safe. The first save below writes a config, so this does not repeat.
+    #[cfg(target_os = "android")]
+    if !restored && raw.is_none() && !crate::android_backup::is_granted() {
+        crate::android_backup::request_permission();
     }
     // Heal old configs: empty col_order (pre-column-reorder) → default order.
     c = heal_col_order(c);
@@ -372,13 +379,13 @@ pub(crate) fn save_cfg(c: &Config) -> Result<(), String> {
 }
 
 /// A second copy of the config, so losing the primary does not cost the Jackett
-/// key. Desktop: beside the config, which a reinstall keeps. Android: the app's
-/// external files dir — it survives an update and is reachable over USB, though
-/// an uninstall deletes `Android/data/<pkg>` too.
+/// key. Desktop: beside the config, which a reinstall keeps. Android: `Download/`
+/// via `android_backup`, which survives an uninstall — `Android/data/<pkg>` does
+/// not, so there is no path to name here.
 pub(crate) fn backup_path() -> Option<std::path::PathBuf> {
     #[cfg(target_os = "android")]
     {
-        crate::android_external_dir().map(|d| d.join("config.backup.json"))
+        None
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -388,16 +395,23 @@ pub(crate) fn backup_path() -> Option<std::path::PathBuf> {
 
 /// Best effort: a failed backup must never fail the save that triggered it.
 fn write_backup(c: &Config) {
-    let Some(p) = backup_path() else { return };
     let Ok(j) = serde_json::to_string_pretty(c) else {
         return;
     };
-    if fs::write(&p, j).is_ok() {
-        // Same secret as the config (the Jackett key) — keep it private.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o600));
+    #[cfg(target_os = "android")]
+    {
+        let _ = crate::android_backup::save(&j);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let Some(p) = backup_path() else { return };
+        if fs::write(&p, j).is_ok() {
+            // Same secret as the config (the Jackett key) — keep it private.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o600));
+            }
         }
     }
 }
@@ -414,6 +428,10 @@ fn read_config_or_backup(
     if let Some(b) = backup
         && let Ok(s) = fs::read_to_string(b)
     {
+        return (Some(s), true);
+    }
+    #[cfg(target_os = "android")]
+    if let Some(s) = crate::android_backup::load() {
         return (Some(s), true);
     }
     (None, false)

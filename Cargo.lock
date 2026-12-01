@@ -4329,6 +4329,7 @@ dependencies = [
  "egui",
  "egui_extras",
  "form_urlencoded",
+ "jni 0.21.1",
  "log",
  "notify-rust",
  "open",

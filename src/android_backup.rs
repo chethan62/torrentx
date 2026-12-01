@@ -1,0 +1,137 @@
+//! Config backup in Android's shared storage.
+//!
+//! `Android/data/<pkg>` is deleted on uninstall, so the file backup beside the
+//! config cannot survive one. `Download/` can — but MediaStore is not a route to
+//! it: uninstalling NULLs the row's `owner_package_name`, and MediaStore only
+//! shows an app its own rows, so the reinstalled app cannot read (or even see)
+//! the copy it wrote before. `MANAGE_EXTERNAL_STORAGE` lifts that, and with it
+//! the file is an ordinary path, so the I/O here is plain `std::fs` — JNI is only
+//! needed to find the directory and to ask for the grant.
+//!
+//! Everything is best effort: a failed backup must never fail the save that
+//! triggered it, and a failed restore must fall through to defaults.
+
+use std::path::PathBuf;
+
+use jni::objects::{JObject, JString, JValue};
+use jni::sys::jobject;
+
+/// The name the file gets in `Download/`.
+const NAME: &str = "torrentx-config.json";
+/// `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
+const ACTION_ALL_FILES: &str = "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION";
+
+/// Run `f` with a JNI env and the activity as the Android `Context`.
+fn with_env<T>(f: impl FnOnce(&mut jni::JNIEnv, &JObject) -> Option<T>) -> Option<T> {
+    let (vm_ptr, ctx_ptr) = crate::android_vm_and_activity()?;
+    let vm = unsafe { jni::JavaVM::from_raw(vm_ptr as *mut jni::sys::JavaVM) }.ok()?;
+    let mut env = vm.attach_current_thread().ok()?;
+    let ctx = unsafe { JObject::from_raw(ctx_ptr as jobject) };
+    f(&mut env, &ctx)
+}
+
+/// `Environment.isExternalStorageManager()` — true once the user grants
+/// "All files access".
+fn is_manager(env: &mut jni::JNIEnv) -> bool {
+    env.find_class("android/os/Environment")
+        .and_then(|c| env.call_static_method(c, "isExternalStorageManager", "()Z", &[]))
+        .and_then(|v| v.z())
+        .unwrap_or(false)
+}
+
+/// `/storage/emulated/0/Download`, via `Environment.getExternalStoragePublicDirectory`.
+fn downloads_dir(env: &mut jni::JNIEnv) -> Option<PathBuf> {
+    let class = env.find_class("android/os/Environment").ok()?;
+    let kind = env.new_string("Download").ok()?;
+    let file = env
+        .call_static_method(
+            class,
+            "getExternalStoragePublicDirectory",
+            "(Ljava/lang/String;)Ljava/io/File;",
+            &[JValue::Object(&kind)],
+        )
+        .ok()?
+        .l()
+        .ok()?;
+    let path = env
+        .call_method(&file, "getAbsolutePath", "()Ljava/lang/String;", &[])
+        .ok()?
+        .l()
+        .ok()?;
+    let s: String = env.get_string(&JString::from(path)).ok()?.into();
+    Some(PathBuf::from(s))
+}
+
+/// The backup path, or `None` while the grant is missing.
+fn path() -> Option<PathBuf> {
+    with_env(|env, _| {
+        if !is_manager(env) {
+            return None;
+        }
+        downloads_dir(env)
+    })
+    .map(|d| d.join(NAME))
+}
+
+/// True once the user has granted "All files access".
+pub(crate) fn is_granted() -> bool {
+    with_env(|env, _| Some(is_manager(env))).unwrap_or(false)
+}
+
+/// Write `bytes` to `Download/torrentx-config.json`.
+pub(crate) fn save(bytes: &str) -> Option<()> {
+    std::fs::write(path()?, bytes).ok()
+}
+
+/// Read the backup back, or `None` when there is none (or no grant).
+pub(crate) fn load() -> Option<String> {
+    std::fs::read_to_string(path()?).ok()
+}
+
+/// Send the user to the "All files access" toggle for this app. Fire and forget:
+/// the grant is picked up by the next launch, which is when a restore matters.
+pub(crate) fn request_permission() {
+    let _ = with_env(|env, ctx| {
+        let action = env.new_string(ACTION_ALL_FILES).ok()?;
+        let intent = env
+            .new_object(
+                "android/content/Intent",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&action)],
+            )
+            .ok()?;
+        let pkg = env
+            .call_method(ctx, "getPackageName", "()Ljava/lang/String;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        let pkg: String = env.get_string(&JString::from(pkg)).ok()?.into();
+        let uri_str = env.new_string(format!("package:{pkg}")).ok()?;
+        let uri_class = env.find_class("android/net/Uri").ok()?;
+        let uri = env
+            .call_static_method(
+                uri_class,
+                "parse",
+                "(Ljava/lang/String;)Landroid/net/Uri;",
+                &[JValue::Object(&uri_str)],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        env.call_method(
+            &intent,
+            "setData",
+            "(Landroid/net/Uri;)Landroid/content/Intent;",
+            &[JValue::Object(&uri)],
+        )
+        .ok()?;
+        env.call_method(
+            ctx,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&intent)],
+        )
+        .ok()?;
+        Some(())
+    });
+}
