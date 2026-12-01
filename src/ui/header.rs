@@ -360,6 +360,31 @@ impl App {
                 lbl(ui, &text, col, 11.5);
             });
         }
+        // Android only: the backup is a file in Download/, and it exists only
+        // while the All-files grant does. Staying silent here means the user
+        // finds out at the reinstall that costs them the key.
+        #[cfg(target_os = "android")]
+        {
+            ui.add_space(SP4);
+            lbl(ui, "CONFIG BACKUP", self.pal.sub, 12.0);
+            ui.add_space(SP2);
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(SP1);
+                if crate::android_backup::is_granted_cached() {
+                    lbl(
+                        ui,
+                        "backed up to Download/torrentx-config.json",
+                        self.pal.green,
+                        11.5,
+                    );
+                } else if ui
+                    .small_button("not backed up — allow All files access")
+                    .clicked()
+                {
+                    crate::android_backup::request_permission();
+                }
+            });
+        }
         ui.add_space(SP4);
 
         lbl(ui, "CONNECTION", self.pal.sub, 12.0);
