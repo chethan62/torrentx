@@ -1,7 +1,5 @@
 // ─── Jackett types ─────────────────────────────────────────────────────────
 use crate::lock_or_recover;
-use crate::themes::rgb;
-use eframe::egui::Color32;
 use reqwest::blocking::Client;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -291,20 +289,6 @@ pub(crate) fn truncate_magnet(mag: &str, max_bytes: usize) -> String {
     format!("{}…", &mag[..cut])
 }
 
-pub(crate) fn seed_col(s: u32) -> Color32 {
-    if s > 500 {
-        rgb(34, 197, 94)
-    } else if s > 100 {
-        rgb(74, 222, 128)
-    } else if s > 10 {
-        rgb(245, 158, 11)
-    } else if s > 0 {
-        rgb(249, 115, 22)
-    } else {
-        rgb(239, 68, 68)
-    }
-}
-
 pub(crate) fn hlth_lbl(s: u32) -> &'static str {
     if s > 500 {
         "HOT"
@@ -316,19 +300,6 @@ pub(crate) fn hlth_lbl(s: u32) -> &'static str {
         "DYING"
     } else {
         "DEAD"
-    }
-}
-
-pub(crate) fn cat_col(cat: &str) -> Color32 {
-    match cat.split('/').next().unwrap_or("").trim() {
-        "Movies" => rgb(245, 158, 11),
-        "TV" => rgb(59, 130, 246),
-        "Music" => rgb(16, 185, 129),
-        "Games" => rgb(139, 92, 246),
-        "Software" => rgb(6, 182, 212),
-        "Anime" => rgb(236, 72, 153),
-        "Books" => rgb(249, 115, 22),
-        _ => rgb(100, 116, 139),
     }
 }
 

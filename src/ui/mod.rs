@@ -7,6 +7,7 @@ pub(crate) mod button_theme;
 mod detail;
 mod favorites;
 mod filters;
+pub(crate) mod format;
 mod header;
 mod history;
 mod idle;
@@ -19,11 +20,12 @@ mod widgets;
 
 pub(crate) use crate::config::{ROW_HEIGHT_COMPACT, ROW_HEIGHT_NORMAL, ROW_HEIGHT_ROOMY, save_cfg};
 pub(crate) use crate::jackett::{
-    Hlth, SearchState, SortCol, SortDir, Tab, TableCol, TorrentResult, cat_col, fmt_size, hlth_lbl,
-    is_magnet, seed_col, time_ago,
+    Hlth, SearchState, SortCol, SortDir, Tab, TableCol, TorrentResult, fmt_size, hlth_lbl,
+    is_magnet, time_ago,
 };
 pub(crate) use crate::rss::{FeedStatus, RssFeedConfig, RssFeedState, RssItem};
 pub(crate) use crate::themes::{Pal, Theme, rgb, rgba, tint};
+pub(crate) use crate::ui::format::{cat_col, seed_col};
 pub(crate) use crate::{
     CATS, MARGIN_DEFAULT, SvgIcon, act_btn, grid_row, icon_text_btn, icon_text_tab, labeled_input,
     lbl, outline_btn, outline_icon_btn, safe_open, status_icon_pill, svg_btn, svg_icon, svg_image,

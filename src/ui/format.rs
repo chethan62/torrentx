@@ -1,0 +1,64 @@
+//! Presentation of a result: the colours a seed count or a category gets.
+//!
+//! These lived in `jackett.rs`, which meant the search/network layer imported
+//! `egui::Color32` — a headless build would have needed the GUI toolkit to
+//! decide what colour a row is. The bands themselves are still `Hlth`'s (and
+//! `hlth_lbl`'s) business; this module only paints them.
+
+use eframe::egui::Color32;
+
+use crate::themes::rgb;
+
+pub(crate) fn seed_col(s: u32) -> Color32 {
+    if s > 500 {
+        rgb(34, 197, 94)
+    } else if s > 100 {
+        rgb(74, 222, 128)
+    } else if s > 10 {
+        rgb(245, 158, 11)
+    } else if s > 0 {
+        rgb(249, 115, 22)
+    } else {
+        rgb(239, 68, 68)
+    }
+}
+
+pub(crate) fn cat_col(cat: &str) -> Color32 {
+    match cat.split('/').next().unwrap_or("").trim() {
+        "Movies" => rgb(245, 158, 11),
+        "TV" => rgb(59, 130, 246),
+        "Music" => rgb(16, 185, 129),
+        "Games" => rgb(139, 92, 246),
+        "Software" => rgb(6, 182, 212),
+        "Anime" => rgb(236, 72, 153),
+        "Books" => rgb(249, 115, 22),
+        _ => rgb(100, 116, 139),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The colour must follow the same bands as `hlth_lbl`, or a row's badge and
+    /// its dot disagree about the same seed count: DEAD is 0 alone, DYING 1–10,
+    /// SLOW 11–100, GOOD 101–500, HOT above that.
+    #[test]
+    fn seed_colour_follows_the_health_bands() {
+        let c = |s: u32| seed_col(s);
+        assert_ne!(c(0), c(1), "0 is DEAD, 1 is DYING");
+        assert_eq!(c(1), c(10), "1 and 10 are both DYING");
+        assert_ne!(c(10), c(11), "10 vs 11 crosses into SLOW");
+        assert_eq!(c(11), c(100), "11 and 100 are both SLOW");
+        assert_ne!(c(100), c(101), "100 vs 101 crosses into GOOD");
+        assert_eq!(c(101), c(500), "101 and 500 are both GOOD");
+        assert_ne!(c(500), c(501), "500 vs 501 crosses into HOT");
+    }
+
+    #[test]
+    fn a_category_colour_keys_on_the_first_segment() {
+        assert_eq!(cat_col("TV/HD"), cat_col("TV"));
+        assert_ne!(cat_col("TV"), cat_col("Movies"));
+        assert_eq!(cat_col(""), cat_col("Unknown"), "unknown shares one colour");
+    }
+}
