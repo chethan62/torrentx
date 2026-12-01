@@ -1,7 +1,5 @@
 // ─── Jackett types ─────────────────────────────────────────────────────────
 use crate::lock_or_recover;
-use crate::themes::rgb;
-use eframe::egui::Color32;
 use reqwest::blocking::Client;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -291,20 +289,6 @@ pub(crate) fn truncate_magnet(mag: &str, max_bytes: usize) -> String {
     format!("{}…", &mag[..cut])
 }
 
-pub(crate) fn seed_col(s: u32) -> Color32 {
-    if s > 500 {
-        rgb(34, 197, 94)
-    } else if s > 100 {
-        rgb(74, 222, 128)
-    } else if s > 10 {
-        rgb(245, 158, 11)
-    } else if s > 0 {
-        rgb(249, 115, 22)
-    } else {
-        rgb(239, 68, 68)
-    }
-}
-
 pub(crate) fn hlth_lbl(s: u32) -> &'static str {
     if s > 500 {
         "HOT"
@@ -316,19 +300,6 @@ pub(crate) fn hlth_lbl(s: u32) -> &'static str {
         "DYING"
     } else {
         "DEAD"
-    }
-}
-
-pub(crate) fn cat_col(cat: &str) -> Color32 {
-    match cat.split('/').next().unwrap_or("").trim() {
-        "Movies" => rgb(245, 158, 11),
-        "TV" => rgb(59, 130, 246),
-        "Music" => rgb(16, 185, 129),
-        "Games" => rgb(139, 92, 246),
-        "Software" => rgb(6, 182, 212),
-        "Anime" => rgb(236, 72, 153),
-        "Books" => rgb(249, 115, 22),
-        _ => rgb(100, 116, 139),
     }
 }
 
@@ -1645,13 +1616,33 @@ pub(crate) fn read_server_config(path: &std::path::Path) -> Option<(u16, String)
     (!key.is_empty()).then_some((port, key))
 }
 
+/// How a Settings status line should read.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Status {
+    Ok,
+    Warn,
+    Bad,
+}
+
 /// What the configured Jackett actually is, for the Settings line: the local
 /// `ServerConfig.json` says which port it listens on and which key it accepts,
 /// so a wrong paste shows up here instead of as a 401 on every search.
 /// `None` when there is no local Jackett config to compare against (a remote
 /// Jackett is legitimate).
-pub(crate) fn local_status(cfg: &crate::config::Config) -> Option<(String, bool)> {
-    local_status_at(cfg, &user_config())
+pub(crate) fn local_status(cfg: &crate::config::Config) -> Option<(String, Status)> {
+    let path = user_config();
+    let (port, _) = read_server_config(&path)?;
+    let (text, ok) = local_status_at(cfg, &path)?;
+    // A matching key on a client that is not running is not "ready": the line
+    // said "API key matches" in green with Jackett stopped, which is a lie the
+    // user only discovers by searching.
+    if ok && !port_open_cached(port) {
+        return Some((
+            format!("detected http://localhost:{port} — not running"),
+            Status::Warn,
+        ));
+    }
+    Some((text, if ok { Status::Ok } else { Status::Bad }))
 }
 
 /// Split from [`local_status`] so the comparison is testable without a real
@@ -1703,6 +1694,26 @@ fn port_open(host: &str, port: u16) -> bool {
         return false;
     };
     std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok()
+}
+
+/// [`port_open`] with a short cache: the Settings panel asks every frame, and a
+/// connect per frame is a syscall storm. Five seconds is short enough that
+/// starting the client shows up while the user is still looking at the panel.
+pub(crate) fn port_open_cached(port: u16) -> bool {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static CACHE: Mutex<Option<HashMap<u16, (Instant, bool)>>> = Mutex::new(None);
+    let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let map = guard.get_or_insert_with(HashMap::new);
+    if let Some((at, ok)) = map.get(&port)
+        && at.elapsed() < Duration::from_secs(5)
+    {
+        return *ok;
+    }
+    let ok = port_open("127.0.0.1", port);
+    map.insert(port, (Instant::now(), ok));
+    ok
 }
 
 /// Download the official tarball and unpack it into our data dir.

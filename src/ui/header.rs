@@ -337,6 +337,11 @@ impl App {
                         "detected, but its Web UI is off — Tools → Options → Web UI".to_string(),
                         self.pal.red,
                     ),
+                    // A key on a client that is not running is not "ready".
+                    Some(l) if !crate::jackett::port_open_cached(l.port) => (
+                        format!("detected http://localhost:{} — not running", l.port),
+                        self.pal.yellow,
+                    ),
                     Some(l) => {
                         let how = if l.api_key.is_some() {
                             "API key"
@@ -505,8 +510,9 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.add_space(SP1);
             let (text, col) = match crate::jackett::local_status(&self.cfg) {
-                Some((t, true)) => (t, self.pal.green),
-                Some((t, false)) => (t, self.pal.red),
+                Some((t, crate::jackett::Status::Ok)) => (t, self.pal.green),
+                Some((t, crate::jackett::Status::Warn)) => (t, self.pal.yellow),
+                Some((t, crate::jackett::Status::Bad)) => (t, self.pal.red),
                 None => ("no local Jackett config found".to_string(), self.pal.sub),
             };
             lbl(ui, &text, col, 11.5);

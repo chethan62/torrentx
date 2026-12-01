@@ -6,12 +6,13 @@
 
 use crate::config::{Config, Favorite, save_cfg};
 use crate::jackett::{
-    Hlth, SearchState, SortCol, SortDir, TorrentResult, cat_col, dedupe_best_seeded, fmt_size,
+    Hlth, SearchState, SortCol, SortDir, TorrentResult, dedupe_best_seeded, fmt_size,
     group_by_infohash, is_magnet, now_str, pub_date_key, pub_year, set_err, start_search, time_ago,
 };
 use crate::lock_or_recover;
 use crate::rss::{FeedStatus, RssFeedConfig, RssItem, start_rss_fetch};
 use crate::themes::{Pal, Theme, VisualTokens, tint};
+use crate::ui::format::cat_col;
 use crate::{csv_esc, csv_safe, jackett::Tab};
 
 use eframe::egui::{self, Color32, Stroke, Visuals};
