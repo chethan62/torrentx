@@ -232,7 +232,7 @@ impl Qbt {
     pub(crate) fn add_magnet(&self, magnet: &str) -> Result<(), String> {
         // The session cookie is threaded by hand: reqwest's cookie store is a
         // non-default feature, and one `SID` value is the whole protocol.
-        let client = reqwest::blocking::Client::builder()
+        let client = crate::client_builder()
             .timeout(Duration::from_secs(10))
             .build()
             .map_err(|e| format!("qBittorrent client: {e}"))?;

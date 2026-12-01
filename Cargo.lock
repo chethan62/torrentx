@@ -4339,6 +4339,7 @@ dependencies = [
  "tray-icon",
  "url",
  "uuid",
+ "webpki-root-certs",
  "winit",
 ]
 
