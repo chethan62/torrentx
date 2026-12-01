@@ -1510,7 +1510,7 @@ impl App {
     }
 
     pub(crate) fn export_csv(&mut self, rows: &[TorrentResult]) {
-        let path = dirs_next::download_dir()
+        let path = dirs::download_dir()
             .unwrap_or_else(|| std::path::PathBuf::from("."))
             .join(format!(
                 "torrentx_{}.csv",

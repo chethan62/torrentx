@@ -44,6 +44,11 @@ allow = [
     "Ubuntu-font-1.0",
     # CA root certificates shipped by webpki-root-certs.
     "CDLA-Permissive-2.0",
+    # Reviewed and approved: option-ext (via dirs -> dirs-sys) is MPL-2.0, a
+    # file-level copyleft. It imposes nothing on this MIT/Apache-2.0 code — only
+    # on modifications to option-ext's own files, which we never make. Accepted
+    # so the unmaintained dirs-next could be dropped for the maintained dirs.
+    "MPL-2.0",
 ]
 
 [bans]
