@@ -50,7 +50,7 @@ pub(crate) struct LocalQbt {
 }
 
 fn conf_path() -> Option<std::path::PathBuf> {
-    let p = dirs_next::config_dir()?
+    let p = dirs::config_dir()?
         .join("qBittorrent")
         .join("qBittorrent.conf");
     p.is_file().then_some(p)

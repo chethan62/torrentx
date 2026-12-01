@@ -183,7 +183,7 @@ pub(crate) fn cfg_path() -> std::path::PathBuf {
     #[cfg(target_os = "android")]
     let base = crate::android_data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     #[cfg(not(target_os = "android"))]
-    let base = dirs_next::config_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let base = dirs::config_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     let d = base.join("torrentx");
     let _ = fs::create_dir_all(&d);
     d.join("config.json")

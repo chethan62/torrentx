@@ -717,7 +717,7 @@ fn indexer_cache_path(url: &str, key: &str) -> std::path::PathBuf {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x100_0000_01b3);
     }
-    dirs_next::cache_dir()
+    dirs::cache_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("torrentx")
         .join(format!("indexers-{h:016x}.xml"))
@@ -1580,14 +1580,14 @@ pub(crate) static MANAGED_BUSY: AtomicBool = AtomicBool::new(false);
 static JACKETT_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
 
 fn managed_root() -> std::path::PathBuf {
-    dirs_next::data_dir()
+    dirs::data_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("torrentx")
 }
 /// Jackett's own config: the user's existing one if present (it holds their
 /// indexers), else a private one under our data dir.
 fn user_config() -> std::path::PathBuf {
-    dirs_next::config_dir()
+    dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("Jackett/ServerConfig.json")
 }

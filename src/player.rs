@@ -64,7 +64,7 @@ pub(crate) fn parse_info_json(out: &str) -> Vec<FileEntry> {
 
 /// The torrents cache directory (same one `torrent_file` writes to).
 fn torrents_dir() -> PathBuf {
-    dirs_next::cache_dir()
+    dirs::cache_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("torrentx")
         .join("torrents")
@@ -466,7 +466,7 @@ pub(crate) fn torrent_file(magnet: &str, link: Option<&str>) -> Option<PathBuf> 
 
 /// Where webtorrent writes the pieces it streams.
 fn stream_dir() -> PathBuf {
-    dirs_next::cache_dir()
+    dirs::cache_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("torrentx")
         .join("stream")
@@ -545,7 +545,7 @@ static PLAYER: Mutex<Option<Child>> = Mutex::new(None);
 /// trail: webtorrent prints the peer count it is stuck at, which is the only
 /// way to tell a dead swarm from a blocked network.
 pub(crate) fn log_path() -> std::path::PathBuf {
-    dirs_next::cache_dir()
+    dirs::cache_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("torrentx")
         .join("webtorrent.log")
