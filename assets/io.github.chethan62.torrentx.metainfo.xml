@@ -45,6 +45,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.11.0" date="2026-12-01">
+      <description>
+        <p>Send to qBittorrent works with no setup: TorrentX reads the local client's own config and uses its API key, and Settings says what it found.</p>
+        <p>EZTV no longer puts its newest releases in every search, and a wrong qBittorrent password is reported as a password problem.</p>
+      </description>
+    </release>
     <release version="18.10.0" date="2026-11-14">
       <description>
         <p>A right-click menu on the query field: cut, copy, paste, select all, clear.</p>

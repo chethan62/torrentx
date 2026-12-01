@@ -4,9 +4,48 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [18.11.0] — 2026-12-01
 
 ### Added
+- **Send to qBittorrent works without typing anything.** With no URL configured,
+  TorrentX reads the local client's own `qBittorrent.conf` and uses what it
+  offers: the API key (5.2+, stateless `Bearer`, no cookie and no CSRF check), the
+  localhost auth bypass, or the existing login. A client whose Web UI is off is
+  not offered — the row action names the setting to change instead of reporting
+  "unreachable", which was the wrong story for both causes.
+- **Settings says what it found.** One line under the qBittorrent row
+  (`detected http://localhost:8080 — API key`) and one under the Jackett row
+  (`detected http://localhost:9117 — API key matches`), so a key that is not the
+  one the client accepts, or a URL on the wrong port, shows before a search 401s.
+
+### Fixed
+- **EZTV no longer puts its newest releases in every search.** `get-torrents`
+  ignores `q`, `query` and `search` — the same 1,106,813 newest rows come back
+  whatever you ask — so searching "ubuntu" listed Sweetpea episodes. A definition
+  can now opt into `require_query_match`, and a row survives only if its title
+  contains every query token; EZTV opts in. "ubuntu" went from 308 results (100 of
+  them EZTV noise) to 215 real ones.
+- **A wrong qBittorrent password says so.** The login's `Set-Cookie` was required
+  before the body was read, so qBittorrent's real answer — `200 Fails.` with no
+  cookie — surfaced as "did not return a session cookie", blaming the protocol for
+  a bad credential.
+- **`url` 2.5.9** for RUSTSEC-2026-0592 (stack overflow in `Url::origin()` on
+  nested `blob:` URLs); chrono's unmaintained advisory is accepted in `deny.toml`
+  with the migration path named, since no patched release exists.
+
+### Changed
+- **CI runs `cargo audit` next to `cargo-deny`.** The two disagree by design —
+  deny treats `unsound` as a warn-level kind — so an unsoundness advisory could sit
+  in `Cargo.lock` through green CI.
+- **Buttons paint from classes** via egui's `StyleProvider`, and the Search button
+  reserves the width its wider label needs, so "Scanning…" fits at 125% font.
+- `tray-icon` 0.26.1, `android_logger` 0.15.1 and the minor/patch group.
+- `scripts/qbt-clear.sh` clears a local qBittorrent and proves it: a short hash is
+  accepted by `torrents/delete` and deletes nothing, so it sends full hashes and
+  re-reads `torrents/info`.
+
+## [18.10.0] — 2026-11-14
+
 - **A dead runner heals itself.** Three releases in a row lost their macOS job to
   the queue: assigned, not one step executed, cancelled at 15 minutes. Two halves
   now cover it — a `heal` job inside `release.yml` re-runs the failed jobs
@@ -19,8 +58,6 @@ versions follow [SemVer](https://semver.org/).
   does the same for the completeness gate: a full release passes, a release
   missing the dmg and its checksum is rejected by name, and a tag with no release
   fails instead of passing quietly.
-
-## [18.10.0] — 2026-11-14
 
 - **Right-click the query field: Cut / Copy / Paste / Select all / Clear.** The
   clipboard rows go through the platform clipboard (`RequestCut`/`RequestCopy`/
@@ -1268,6 +1305,7 @@ versions follow [SemVer](https://semver.org/).
 - First public release: Jackett/Torznab search, 19 themes, filters, sorting,
   favorites, RSS feeds, batch magnets, CSV export, tray, update checker
 
+[18.11.0]: https://github.com/chethan62/torrentx/releases/tag/v18.11.0
 [18.10.0]: https://github.com/chethan62/torrentx/releases/tag/v18.10.0
 [18.9.2]: https://github.com/chethan62/torrentx/releases/tag/v18.9.2
 [18.9.1]: https://github.com/chethan62/torrentx/releases/tag/v18.9.1
