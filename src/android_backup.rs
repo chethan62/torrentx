@@ -78,6 +78,25 @@ pub(crate) fn is_granted() -> bool {
     with_env(|env, _| Some(is_manager(env))).unwrap_or(false)
 }
 
+/// `is_granted` costs a JNI round-trip and the Settings row asks every frame.
+/// ponytail: 1 s cache — a grant made in Settings shows up within a second.
+pub(crate) fn is_granted_cached() -> bool {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static AT: AtomicU64 = AtomicU64::new(u64::MAX);
+    static VAL: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if AT.load(Ordering::Relaxed) == now {
+        return VAL.load(Ordering::Relaxed) == 1;
+    }
+    let v = is_granted();
+    VAL.store(v as u64, Ordering::Relaxed);
+    AT.store(now, Ordering::Relaxed);
+    v
+}
+
 /// Write `bytes` to `Download/torrentx-config.json`.
 pub(crate) fn save(bytes: &str) -> Option<()> {
     std::fs::write(path()?, bytes).ok()
