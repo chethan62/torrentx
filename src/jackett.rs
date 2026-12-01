@@ -355,6 +355,29 @@ pub(crate) fn shared_client() -> &'static Client {
     })
 }
 
+#[cfg(test)]
+mod tls_tests {
+    use super::shared_client;
+
+    /// reqwest 0.13 verifies with `rustls-platform-verifier` (the roots features
+    /// are gone), so a real handshake is the only proof the stack works on this
+    /// host. Ignored: it needs the network.
+    ///
+    /// ```text
+    /// cargo test --lib tls_tests -- --ignored
+    /// ```
+    #[test]
+    #[ignore = "needs the network"]
+    fn https_through_the_shared_client_verifies() {
+        let r = shared_client()
+            .get("https://api.github.com/")
+            .header("user-agent", "torrentx-test")
+            .send()
+            .expect("TLS handshake + request");
+        assert!(r.status().is_success(), "{}", r.status());
+    }
+}
+
 /// GitHub repo to check for updates (override with `TORRENTX_UPDATE_REPO`).
 const UPDATE_REPO: &str = "chethan62/torrentx";
 
