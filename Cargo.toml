@@ -64,6 +64,12 @@ eframe = { version = "0.37", default-features = false, features = [
 winit = "0.30"
 android_logger = "0.15"
 log = "0.4"
+# reqwest 0.13 verifies with `rustls-platform-verifier`, whose Android backend
+# calls into a Kotlin component shipped as a Gradle/Maven dependency. This
+# project builds its APK with cargo-apk and has no Gradle, so that verifier has
+# no JVM to call — bundled Mozilla roots are the one store that exists on every
+# target we build. See `client_builder` in lib.rs.
+webpki-root-certs = "1"
 
 [dev-dependencies]
 # Glyph-coverage guard for the embedded CJK subsets (already in the tree via egui).

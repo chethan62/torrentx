@@ -176,6 +176,28 @@ pub(crate) fn lock_or_recover<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGua
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// A reqwest builder with TLS roots that exist on this target.
+///
+/// reqwest 0.13 verifies with `rustls-platform-verifier`, whose Android backend
+/// calls into a Kotlin component shipped as a Gradle/Maven dependency. This
+/// project builds its APK with cargo-apk and has no Gradle, so that verifier has
+/// no JVM to call and every handshake fails before it starts. Bundled Mozilla
+/// roots are the one store that exists on every target we build, so Android gets
+/// them explicitly; the desktop targets keep the platform store.
+pub(crate) fn client_builder() -> reqwest::blocking::ClientBuilder {
+    #[allow(unused_mut)]
+    let mut b = reqwest::blocking::Client::builder();
+    #[cfg(target_os = "android")]
+    {
+        b = b.tls_certs_only(
+            webpki_root_certs::TLS_SERVER_ROOT_CERTS
+                .iter()
+                .filter_map(|der| reqwest::Certificate::from_der(der.as_ref()).ok()),
+        );
+    }
+    b
+}
+
 /// Open a URL/URI only if its scheme is safe. Indexer-supplied strings are
 /// untrusted — never hand file:// or arbitrary schemes to xdg-open.
 /// A sibling temp path for an atomic write, unique per call.

@@ -446,7 +446,7 @@ pub(crate) fn torrent_file(magnet: &str, link: Option<&str>) -> Option<PathBuf> 
         return None;
     }
     // Local Jackett: keep the budget short so a hung server cannot stall Play.
-    let client = reqwest::blocking::Client::builder()
+    let client = crate::client_builder()
         .timeout(std::time::Duration::from_secs(5))
         .build()
         .ok()?;

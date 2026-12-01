@@ -348,7 +348,7 @@ pub(crate) fn set_err(st: &Arc<Mutex<SearchState>>, msg: String) {
 pub(crate) fn shared_client() -> &'static Client {
     static CLIENT: std::sync::OnceLock<Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
-        Client::builder()
+        crate::client_builder()
             .timeout(Duration::from_secs(120))
             .build()
             .unwrap_or_else(|_| Client::new())
