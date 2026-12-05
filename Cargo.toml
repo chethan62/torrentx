@@ -73,7 +73,7 @@ webpki-root-certs = "1"
 # The config backup goes to `Download/`, which survives an uninstall where
 # `Android/data/<pkg>` does not. JNI is only used to find that directory and to
 # ask for the "All files access" grant. See `android_backup`.
-jni = "0.21"
+jni = "0.22"
 
 [dev-dependencies]
 # Glyph-coverage guard for the embedded CJK subsets (already in the tree via egui).
