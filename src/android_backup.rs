@@ -14,7 +14,9 @@
 use std::path::PathBuf;
 
 use jni::objects::{JObject, JString, JValue};
+use jni::refs::Reference as _;
 use jni::sys::jobject;
+use jni::{Env, jni_sig, jni_str};
 
 /// The name the file gets in `Download/`.
 const NAME: &str = "torrentx-config.json";
@@ -22,43 +24,62 @@ const NAME: &str = "torrentx-config.json";
 const ACTION_ALL_FILES: &str = "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION";
 
 /// Run `f` with a JNI env and the activity as the Android `Context`.
-fn with_env<T>(f: impl FnOnce(&mut jni::JNIEnv, &JObject) -> Option<T>) -> Option<T> {
+///
+/// jni 0.22 only hands out an `Env` inside a closure, so the context object is
+/// built there too — `JObject::from_raw` needs the env it belongs to.
+fn with_env<T>(f: impl FnOnce(&mut Env, &JObject) -> Option<T>) -> Option<T> {
     let (vm_ptr, ctx_ptr) = crate::android_vm_and_activity()?;
-    let vm = unsafe { jni::JavaVM::from_raw(vm_ptr as *mut jni::sys::JavaVM) }.ok()?;
-    let mut env = vm.attach_current_thread().ok()?;
-    let ctx = unsafe { JObject::from_raw(ctx_ptr as jobject) };
-    f(&mut env, &ctx)
+    let vm = unsafe { jni::JavaVM::from_raw(vm_ptr as *mut jni::sys::JavaVM) };
+    vm.attach_current_thread(|env| -> Result<Option<T>, jni::errors::Error> {
+        let ctx = unsafe { JObject::from_raw(env, ctx_ptr as jobject) };
+        Ok(f(env, &ctx))
+    })
+    .ok()
+    .flatten()
 }
 
 /// `Environment.isExternalStorageManager()` — true once the user grants
 /// "All files access".
-fn is_manager(env: &mut jni::JNIEnv) -> bool {
-    env.find_class("android/os/Environment")
-        .and_then(|c| env.call_static_method(c, "isExternalStorageManager", "()Z", &[]))
+fn is_manager(env: &mut Env) -> bool {
+    env.find_class(jni_str!("android/os/Environment"))
+        .and_then(|c| {
+            env.call_static_method(
+                c,
+                jni_str!("isExternalStorageManager"),
+                jni_sig!("()Z"),
+                &[],
+            )
+        })
         .and_then(|v| v.z())
         .unwrap_or(false)
 }
 
 /// `/storage/emulated/0/Download`, via `Environment.getExternalStoragePublicDirectory`.
-fn downloads_dir(env: &mut jni::JNIEnv) -> Option<PathBuf> {
-    let class = env.find_class("android/os/Environment").ok()?;
+fn downloads_dir(env: &mut Env) -> Option<PathBuf> {
+    let class = env.find_class(jni_str!("android/os/Environment")).ok()?;
     let kind = env.new_string("Download").ok()?;
     let file = env
         .call_static_method(
             class,
-            "getExternalStoragePublicDirectory",
-            "(Ljava/lang/String;)Ljava/io/File;",
+            jni_str!("getExternalStoragePublicDirectory"),
+            jni_sig!("(Ljava/lang/String;)Ljava/io/File;"),
             &[JValue::Object(&kind)],
         )
         .ok()?
         .l()
         .ok()?;
     let path = env
-        .call_method(&file, "getAbsolutePath", "()Ljava/lang/String;", &[])
+        .call_method(
+            &file,
+            jni_str!("getAbsolutePath"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )
         .ok()?
         .l()
         .ok()?;
-    let s: String = env.get_string(&JString::from(path)).ok()?.into();
+    let path = unsafe { JString::from_raw(env, path.into_raw()) };
+    let s = env.get_string(&path).ok()?.to_str().into_owned();
     Some(PathBuf::from(s))
 }
 
@@ -114,24 +135,30 @@ pub(crate) fn request_permission() {
         let action = env.new_string(ACTION_ALL_FILES).ok()?;
         let intent = env
             .new_object(
-                "android/content/Intent",
-                "(Ljava/lang/String;)V",
+                jni_str!("android/content/Intent"),
+                jni_sig!("(Ljava/lang/String;)V"),
                 &[JValue::Object(&action)],
             )
             .ok()?;
         let pkg = env
-            .call_method(ctx, "getPackageName", "()Ljava/lang/String;", &[])
+            .call_method(
+                ctx,
+                jni_str!("getPackageName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )
             .ok()?
             .l()
             .ok()?;
-        let pkg: String = env.get_string(&JString::from(pkg)).ok()?.into();
+        let pkg = unsafe { JString::from_raw(env, pkg.into_raw()) };
+        let pkg = env.get_string(&pkg).ok()?.to_str().into_owned();
         let uri_str = env.new_string(format!("package:{pkg}")).ok()?;
-        let uri_class = env.find_class("android/net/Uri").ok()?;
+        let uri_class = env.find_class(jni_str!("android/net/Uri")).ok()?;
         let uri = env
             .call_static_method(
                 uri_class,
-                "parse",
-                "(Ljava/lang/String;)Landroid/net/Uri;",
+                jni_str!("parse"),
+                jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
                 &[JValue::Object(&uri_str)],
             )
             .ok()?
@@ -139,15 +166,15 @@ pub(crate) fn request_permission() {
             .ok()?;
         env.call_method(
             &intent,
-            "setData",
-            "(Landroid/net/Uri;)Landroid/content/Intent;",
+            jni_str!("setData"),
+            jni_sig!("(Landroid/net/Uri;)Landroid/content/Intent;"),
             &[JValue::Object(&uri)],
         )
         .ok()?;
         env.call_method(
             ctx,
-            "startActivity",
-            "(Landroid/content/Intent;)V",
+            jni_str!("startActivity"),
+            jni_sig!("(Landroid/content/Intent;)V"),
             &[JValue::Object(&intent)],
         )
         .ok()?;
