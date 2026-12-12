@@ -289,7 +289,7 @@ pub(crate) fn page_bounds(n: usize, page_size: usize, page: usize) -> (usize, us
     if s >= n {
         return (0, 0);
     }
-    (s, (s + page_size).min(n))
+    (s, s.saturating_add(page_size).min(n))
 }
 
 #[cfg(test)]
@@ -550,6 +550,18 @@ mod view_tests {
         assert_eq!(page_bounds(30, 25, 1), (25, 30), "last page is partial");
         assert_eq!(page_bounds(30, 25, 2), (0, 0), "stale page index is empty");
         assert_eq!(page_bounds(0, 25, 0), (0, 0));
+    }
+
+    /// `s + page_size` overflowed here: debug panicked on the add, release
+    /// wrapped to `e < s` and the caller's `&v[s..e]` panicked instead. The
+    /// doc comment promises a clamp, not a panic, so it must hold for every
+    /// `usize` — not just the ones a real `Vec` length can produce.
+    #[test]
+    fn page_bounds_stays_ordered_at_the_top_of_the_range() {
+        let n = usize::MAX;
+        let (s, e) = page_bounds(n, n / 2 + 1, 1);
+        assert!(s <= e, "bounds must stay ordered, got {s}..{e}");
+        assert!(e <= n, "the end must stay clamped to n, got {e}");
     }
 }
 
