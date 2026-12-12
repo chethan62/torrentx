@@ -119,8 +119,10 @@ fn resizable_remainder_leaves_dead_space_after_actions() {
 fn non_resizable_remainder_fills_window() {
     let right = wide_frame_actions_right(false);
     println!("non-resizable remainder: Actions right edge at 1920px window = {right:.0}");
+    // egui 0.38 reserves a 4 px gutter the 0.37 table did not, so "fills the
+    // window" is 1916 at 1920 — measured, and width-independent (1000 → 996).
     assert!(
-        right >= 1920.0 - 2.0,
+        right >= 1920.0 - 8.0,
         "non-resizable remainder table did NOT fill the window: Actions right edge {right:.0} < 1920"
     );
 }

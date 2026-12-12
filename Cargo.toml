@@ -21,8 +21,8 @@ path = "src/main.rs"
 # `default-features = false` (its default accesskit conflicts with the
 # native-activity backend), and a shared declaration would unify the features
 # back on.
-egui = { version = "0.37", features = ["experimental"] }
-egui_extras = { version = "0.37", features = ["default", "svg"] }
+egui = { version = "0.38", features = ["experimental"] }
+egui_extras = { version = "0.38", features = ["default", "svg"] }
 # rustls, not native-tls: the Android build cross-compiles without a system
 # OpenSSL to link against, and one TLS stack for both targets is one less
 # difference to debug. The cost is that enterprise MITM roots are not trusted.
@@ -47,14 +47,14 @@ uuid = { version = "1", features = ["v4"] }
 # Desktop only: the tray is a StatusNotifierItem over D-Bus and notify-rust is
 # D-Bus too. Neither exists on Android, and both would fail to link there.
 [target.'cfg(not(target_os = "android"))'.dependencies]
-eframe = { version = "0.37", features = ["default"] }
+eframe = { version = "0.38", features = ["default"] }
 tray-icon = { version = "0.26", default-features = false, features = ["ksni"] }
 notify-rust = "4.11"
 
 # Android: no accesskit (it conflicts with the native-activity backend), and no
 # system font discovery (no fontconfig on the device) — the app embeds its own.
 [target.'cfg(target_os = "android")'.dependencies]
-eframe = { version = "0.37", default-features = false, features = [
+eframe = { version = "0.38", default-features = false, features = [
     "android-native-activity",
     "clipboard",
     "default_fonts",
