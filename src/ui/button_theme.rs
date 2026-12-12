@@ -13,7 +13,6 @@
 //!
 //! Ceiling: `ButtonStyle` carries one `min_size`, so per-row sizes (the Search
 //! button's computed width) stay at the call site. The provider owns paint.
-#![allow(dead_code)] // converted a page at a time
 
 use eframe::egui::class::HasClasses as _;
 use eframe::egui::theme::{DefaultStyle, StyleProvider};
