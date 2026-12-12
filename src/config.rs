@@ -192,7 +192,7 @@ pub(crate) fn cfg_path() -> std::path::PathBuf {
 pub(crate) fn load_cfg() -> Config {
     let path = cfg_path();
     let backup = backup_path();
-    let (raw, restored) = read_config_or_backup(&path, backup.as_deref());
+    let (raw, mut restored) = read_config_or_backup(&path, backup.as_deref());
     let mut c: Config = match &raw {
         Some(s) => match serde_json::from_str(s) {
             Ok(c) => c,
@@ -212,21 +212,32 @@ pub(crate) fn load_cfg() -> Config {
                     .unwrap_or_else(|| std::ffi::OsStr::new("config.json"))
                     .to_os_string();
                 name.push(format!(".corrupt-{ts}"));
-                let backup = path.with_file_name(name);
-                eprintln!(
-                    "torrentx: failed to parse {} ({e}); using defaults",
-                    path.display()
-                );
-                let note = if fs::copy(&path, &backup).is_ok() {
-                    format!(
-                        "Settings unreadable — kept a backup at {}",
-                        backup.display()
-                    )
-                } else {
-                    "Settings unreadable — using defaults".to_string()
+                let corrupt = path.with_file_name(name);
+                eprintln!("torrentx: failed to parse {} ({e})", path.display());
+                let kept = fs::copy(&path, &corrupt).is_ok();
+                // Corrupt is not the same as absent: the backup beside it may
+                // still hold the Jackett key, so try it before giving up.
+                let from_backup = config_from_backup(backup.as_deref());
+                let note = match (&from_backup, kept) {
+                    (Some((b, _)), _) => {
+                        format!("Settings unreadable — restored from {}", b.display())
+                    }
+                    (None, true) => {
+                        format!(
+                            "Settings unreadable — kept a backup at {}",
+                            corrupt.display()
+                        )
+                    }
+                    (None, false) => "Settings unreadable — using defaults".to_string(),
                 };
                 let _ = CONFIG_LOAD_WARNING.set(note);
-                Config::default()
+                match from_backup {
+                    Some((_, c)) => {
+                        restored = true;
+                        c
+                    }
+                    None => Config::default(),
+                }
             }
         },
         None => {
@@ -245,8 +256,8 @@ pub(crate) fn load_cfg() -> Config {
     // next save does not start from defaults again.
     if restored {
         match &backup {
-            Some(b) => eprintln!("torrentx: config missing; restored from {}", b.display()),
-            None => eprintln!("torrentx: config missing; restored from Download/"),
+            Some(b) => eprintln!("torrentx: config unusable; restored from {}", b.display()),
+            None => eprintln!("torrentx: config unusable; restored from Download/"),
         }
         let _ = save_to(&path, &c);
     }
@@ -391,6 +402,16 @@ pub(crate) fn backup_path() -> Option<std::path::PathBuf> {
     {
         cfg_path().parent().map(|d| d.join("config.backup.json"))
     }
+}
+
+/// The backup's config, when it parses. The primary being corrupt is the case
+/// this exists for: a truncated write or a hand-edit typo must not cost the
+/// Jackett key while a good copy sits beside it.
+fn config_from_backup(backup: Option<&std::path::Path>) -> Option<(std::path::PathBuf, Config)> {
+    let b = backup?;
+    let s = fs::read_to_string(b).ok()?;
+    let c = serde_json::from_str(&s).ok()?;
+    Some((b.to_path_buf(), c))
 }
 
 /// Best effort: a failed backup must never fail the save that triggered it.
@@ -571,6 +592,33 @@ mod tests {
         // No config and no backup is the normal first run, not an error.
         let (raw, restored) = read_config_or_backup(&dir.join("absent.json"), None);
         assert!(raw.is_none() && !restored);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A corrupt primary used to fall straight to defaults, throwing away the
+    /// Jackett key even though `config.backup.json` held a good copy.
+    #[test]
+    fn a_corrupt_config_falls_back_to_the_backup() {
+        use super::config_from_backup;
+
+        let dir = std::env::temp_dir().join(format!("tx-cfg-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let backup = dir.join("config.backup.json");
+
+        // No backup at all: nothing to fall back to.
+        assert!(config_from_backup(Some(&backup)).is_none());
+
+        // A backup that is itself unparseable is no better than none.
+        std::fs::write(&backup, "{not json").unwrap();
+        assert!(config_from_backup(Some(&backup)).is_none());
+
+        // A good backup is used, and reports the path it came from.
+        std::fs::write(&backup, r#"{"api_key":"FROM_BACKUP"}"#).unwrap();
+        let (path, c) = config_from_backup(Some(&backup)).expect("good backup");
+        assert_eq!(path, backup);
+        assert_eq!(c.api_key, "FROM_BACKUP");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -319,7 +319,10 @@ impl App {
                 self.toast("Opening magnet…", self.pal.accent);
             }
             ui.add_space(SP2);
-            if crate::qbittorrent::Qbt::from_cfg(&self.cfg).is_some()
+            // One `from_cfg` per frame, not two: it stats the qBittorrent conf
+            // file on every call, and the second call existed only to unwrap
+            // what the first had already proved.
+            if let Some(q) = crate::qbittorrent::Qbt::from_cfg(&self.cfg)
                 && wide_icon_btn(
                     ui,
                     SvgIcon::Download,
@@ -327,7 +330,6 @@ impl App {
                     self.pal.accent,
                 )
             {
-                let q = crate::qbittorrent::Qbt::from_cfg(&self.cfg).unwrap();
                 let m = r.magnet_uri.clone().unwrap_or_default();
                 let tx = self.net.qbt_tx.clone();
                 self.toast("Sending to qBittorrent…", self.pal.accent);
