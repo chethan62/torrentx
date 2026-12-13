@@ -96,6 +96,9 @@ jobs:
       - name: Doc anchors
         run: ./scripts/check-doc-anchors.py
 
+      - name: Doc anchor fixtures
+        run: ./scripts/test-doc-anchors.py
+
       - name: Test
         run: cargo test --all-targets
 

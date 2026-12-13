@@ -31,38 +31,47 @@ def blank(m: re.Match) -> str:
     return re.sub(r"[^\n]", " ", m.group(0))
 
 
+def scan(text: str) -> tuple[list[str], list[str], int]:
+    """Check one document. Returns (broken, warnings, links_checked)."""
+    heads: dict[str, list[int]] = {}
+    for m in re.finditer(r"^#{1,6}\s+(.+)$", text, re.M):
+        heads.setdefault(slug(m.group(1)), []).append(text[: m.start()].count("\n") + 1)
+    # A link inside a fence or a code span is an example, not a link.
+    body = re.sub(r"```.*?```", blank, text, flags=re.S)
+    body = re.sub(r"`[^`\n]*`", blank, body)
+    broken: list[str] = []
+    warnings: list[str] = []
+    warned: set[str] = set()
+    checked = 0
+    for m in re.finditer(r"\]\(#([^)]+)\)", body):
+        checked += 1
+        target = m.group(1)
+        line = text[: m.start()].count("\n") + 1
+        if target not in heads:
+            broken.append(f"{line} -> #{target}")
+        elif len(heads[target]) > 1 and target not in warned:
+            warned.add(target)
+            where = ", ".join(str(n) for n in heads[target])
+            warnings.append(
+                f"{line} -> #{target} is ambiguous (headings at {where}); "
+                "the link reaches only the first"
+            )
+    return broken, warnings, checked
+
+
 def main() -> int:
     files = subprocess.run(
         ["git", "ls-files", "*.md"], capture_output=True, text=True, check=True
     ).stdout.split()
-    broken = []
-    warnings = []
+    broken: list[str] = []
+    warnings: list[str] = []
     checked = 0
     for path in files:
         with open(path, encoding="utf-8") as f:
-            text = f.read()
-        heads = {}
-        for m in re.finditer(r"^#{1,6}\s+(.+)$", text, re.M):
-            heads.setdefault(slug(m.group(1)), []).append(
-                text[: m.start()].count("\n") + 1
-            )
-        # A link inside a fence or a code span is an example, not a link.
-        scan = re.sub(r"```.*?```", blank, text, flags=re.S)
-        scan = re.sub(r"`[^`\n]*`", blank, scan)
-        warned = set()
-        for m in re.finditer(r"\]\(#([^)]+)\)", scan):
-            checked += 1
-            target = m.group(1)
-            line = text[: m.start()].count("\n") + 1
-            if target not in heads:
-                broken.append(f"{path}:{line} -> #{target}")
-            elif len(heads[target]) > 1 and target not in warned:
-                warned.add(target)
-                where = ", ".join(str(n) for n in heads[target])
-                warnings.append(
-                    f'{path}:{line} -> #{target} is ambiguous (headings at {where}); '
-                    "the link reaches only the first"
-                )
+            b, w, n = scan(f.read())
+        broken += [f"{path}:{m}" for m in b]
+        warnings += [f"{path}:{m}" for m in w]
+        checked += n
     for w in warnings:
         print(f"WARN: {w}")
     if broken:
