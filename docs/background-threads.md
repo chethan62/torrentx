@@ -11,6 +11,9 @@ process, with no way back.
 A flag set before spawning must be cleared on **every** exit path, a panic
 included. Either catch it (`catch_unwind`) or release it from a `Drop` guard.
 
+Adding a `thread::spawn` means adding a row to the table below **and** bumping
+`expected` in `scripts/check-thread-audit.sh` — CI fails until both are done.
+
 ## Audit
 
 | thread | stuck state if the worker dies | verdict |
@@ -39,8 +42,7 @@ rounds of fixes. Filter test modules by path, not by grepping the line for
 "test".
 
 `scripts/check-thread-audit.sh` runs in CI and fails when the number of
-production spawn sites changes, so a new worker cannot land unaudited: bump
-`expected` in that script only after adding its row here.
+production spawn sites changes, so a new worker cannot land unaudited.
 
 ## Patterns that are already safe
 
