@@ -1,0 +1,50 @@
+# Background threads
+
+Every `thread::spawn` in `src/`, and what happens if the worker dies without
+reporting. The failure this guards against is always the same shape: a flag is
+set *before* the spawn and cleared only on the worker's normal return, so a
+panic leaves it set — and whatever the flag gates is dead for the life of the
+process, with no way back.
+
+## The rule
+
+A flag set before spawning must be cleared on **every** exit path, a panic
+included. Either catch it (`catch_unwind`) or release it from a `Drop` guard.
+
+## Audit
+
+| thread | stuck state if the worker dies | verdict |
+|---|---|---|
+| RSS fetch (`rss.rs`) | `Loading` forever, blocks retry | fixed in #172 |
+| indexer catalogue (`ui/mod.rs`, `app.rs`) | `indexers_loading` forever, blocks retry and "Refresh list" | fixed in #173 |
+| managed Jackett start/install (`jackett.rs`) | `MANAGED_BUSY` forever, Settings button disabled | fixed in #176 |
+| search fan-out, GUI + CLI (`jackett.rs`, `lib.rs`) | joins every handle; all-panic → `set_err("No indexer answered")` | ok |
+| update check (`ui/mod.rs`) | `update_checked` already true, no state to unstick | benign |
+| qBittorrent send ×2 (`ui/detail.rs`, `ui/results.rs`) | toast has a 2.5 s TTL, no flag | benign |
+| tray setup (`lib.rs`) | `recv_timeout(2 s)`, so a dead thread cannot stall startup | ok |
+| tray menu loop (`lib.rs`) | no flag; a dead loop only stops menu events | benign |
+| "show me" socket server (`lib.rs`) | no flag; a dead loop only stops later launches raising the window | benign |
+| player `list_files` (`player.rs`) | `FlightGuard` decrements on Drop, so a panic still releases it | ok |
+
+## Re-auditing
+
+```bash
+grep -rn "thread::spawn" src/ --include=*.rs
+```
+
+No `head`. The first pass of this audit piped through `| head -10` and never
+reached `jackett.rs:1888`, which is how the managed-Jackett flag survived two
+rounds of fixes. Filter test modules by path, not by grepping the line for
+"test".
+
+## Patterns that are already safe
+
+Three shapes in this codebase need no watchdog — recognise them before
+"fixing" them:
+
+- **Drop guard** — `FlightGuard` in `player.rs` decrements a counter in `Drop`,
+  which runs during unwind.
+- **Bounded receive** — `setup_tray` waits with `recv_timeout(2 s)`, so a
+  worker that never sends costs 2 s, not a hang.
+- **Join every handle** — the search fan-out joins each worker and settles the
+  state from the joined results, so a panic becomes "no indexer answered".

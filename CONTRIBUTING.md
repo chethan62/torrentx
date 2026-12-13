@@ -24,6 +24,14 @@ cargo audit
 warn-level advisory kind, so it prints `advisories ok` for an advisory that audit
 reports. Run both.
 
+## Background threads
+
+A flag set before spawning a worker must be cleared on **every** exit path, a
+panic included — otherwise it outlives the worker and whatever it gates is dead
+for the life of the process. The audit of every `thread::spawn` site, the three
+patterns that are already safe, and how to re-run it are in
+[docs/background-threads.md](docs/background-threads.md).
+
 ## UI rules
 
 - Spacing only from `SP1..SP7` (`src/ui/tokens.rs`), radii only
