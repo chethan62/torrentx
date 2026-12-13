@@ -357,15 +357,19 @@ pub(crate) fn tag_name(raw: &str) -> String {
 }
 
 pub(crate) fn fetch_rss(url: &str, timeout: u64) -> Result<Vec<RssItem>, String> {
+    // Same cap as every other source. `timeout_secs` is settable up to 120,
+    // and this was the one path that spent it: a feed that needs more than
+    // 30 s is broken, not slow.
+    let budget = timeout.min(crate::SOURCE_DEADLINE_SECS);
     let resp = crate::jackett::shared_client()
         .get(url)
-        .timeout(Duration::from_secs(timeout))
+        .timeout(Duration::from_secs(budget))
         .send()
         .map_err(|e| {
             if e.is_connect() {
                 "Cannot reach Jackett. Is it running?".into()
             } else if e.is_timeout() {
-                format!("Timed out after {timeout}s")
+                format!("Timed out after {budget}s")
             } else {
                 // Never surface the URL: it carries the API key.
                 format!("Network error: {}", e.without_url())
