@@ -99,6 +99,17 @@ jobs:
       - name: Doc anchor fixtures
         run: ./scripts/test-doc-anchors.py
 
+      # .gitignore covers the normal case; this catches `git add -f` and a stale
+      # index, which is how #184 shipped a .pyc that no other check looked at.
+      - name: No committed bytecode
+        run: |
+          if git ls-files | grep -qE '(^|/)__pycache__/|\.pyc$'; then
+            echo "FAIL: bytecode is tracked — remove it with: git rm -r --cached <path>"
+            git ls-files | grep -E '(^|/)__pycache__/|\.pyc$'
+            exit 1
+          fi
+          echo "no-bytecode: ok"
+
       - name: Test
         run: cargo test --all-targets
 
