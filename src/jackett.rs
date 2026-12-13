@@ -1886,11 +1886,25 @@ pub(crate) fn start_local_async(url: String, key: String) {
     }
     *lock_or_recover(&MANAGED) = None;
     thread::spawn(move || {
-        let r = start_local(&url, &key, 60);
-        *lock_or_recover(&MANAGED) = Some(r);
-        MANAGED_BUSY.store(false, Ordering::SeqCst);
-        crate::wake_ui();
+        // A panic in here would leave `MANAGED_BUSY` set forever, and every
+        // later attempt early-returns on it: the Settings button stays disabled
+        // with no way back. Catch it and report it as the failure instead.
+        let r =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start_local(&url, &key, 60)))
+                .unwrap_or_else(|_| Err("the Jackett start worker panicked".to_string()));
+        finish_managed(r);
     });
+}
+
+/// Publish one managed-Jackett attempt and clear the busy flag.
+///
+/// Split out so the flag can be tested directly: a leaked `MANAGED_BUSY`
+/// disables the Settings button for the life of the process, and the worker
+/// can die two ways — a panic inside `start_local`, or an early return.
+fn finish_managed(r: Result<(String, String), String>) {
+    *lock_or_recover(&MANAGED) = Some(r);
+    MANAGED_BUSY.store(false, Ordering::SeqCst);
+    crate::wake_ui();
 }
 
 /// Stop the Jackett we started (no-op if we didn't start one). Called on exit.
@@ -3294,5 +3308,47 @@ mod tests {
         assert!(body.is_char_boundary(body.len()));
         // Re-slice the body must not panic.
         let _ = &body[..body.len()];
+    }
+}
+
+#[cfg(test)]
+mod managed_watchdog_tests {
+    use super::{MANAGED, MANAGED_BUSY, finish_managed};
+    use std::sync::atomic::Ordering;
+
+    /// The busy flag gates every later attempt (`start_local_async` early-returns
+    /// on it) and disables the Settings button. A worker that dies without
+    /// clearing it bricks the feature for the life of the process, so finishing
+    /// must always clear it — whatever the outcome was.
+    #[test]
+    fn finishing_an_attempt_always_clears_the_busy_flag() {
+        MANAGED_BUSY.store(true, Ordering::SeqCst);
+        finish_managed(Err("the Jackett start worker panicked".into()));
+
+        assert!(
+            !MANAGED_BUSY.load(Ordering::SeqCst),
+            "a leaked flag disables Settings with no way back"
+        );
+        let published = super::lock_or_recover(&MANAGED);
+        assert!(
+            matches!(published.as_ref(), Some(Err(_))),
+            "the failure must be published for the panel to show"
+        );
+    }
+
+    /// A panic inside the worker must arrive as an error, not unwind past the
+    /// flag clear. This is the shape `start_local_async` uses.
+    #[test]
+    fn a_panicking_worker_becomes_an_error() {
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+            || -> Result<(String, String), String> { panic!("boom") },
+        ))
+        .unwrap_or_else(|_| Err("the Jackett start worker panicked".to_string()));
+
+        assert!(r.is_err(), "a panic must become an error, not a leak");
+        assert!(
+            r.unwrap_err().contains("panicked"),
+            "the message must say what happened"
+        );
     }
 }
