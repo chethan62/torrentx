@@ -49,11 +49,26 @@ pub(crate) struct LocalQbt {
     pub enabled: bool,
 }
 
+/// Config paths to try, in order: the Flatpak's own copy first, then the
+/// native one. The Flatpak keeps its config under `~/.var/app/...` and is the
+/// client most people actually run, so it wins when both exist.
+///
+/// ponytail: nothing observable distinguishes "which one is running" — both
+/// default to port 8080 — so a user running the native build alongside a
+/// Flatpak one sets `qbittorrent_url` explicitly.
+fn conf_candidates() -> Vec<std::path::PathBuf> {
+    let mut v = Vec::with_capacity(2);
+    if let Some(h) = dirs::home_dir() {
+        v.push(h.join(".var/app/org.qbittorrent.qBittorrent/config/qBittorrent/qBittorrent.conf"));
+    }
+    if let Some(d) = dirs::config_dir() {
+        v.push(d.join("qBittorrent").join("qBittorrent.conf"));
+    }
+    v
+}
+
 fn conf_path() -> Option<std::path::PathBuf> {
-    let p = dirs::config_dir()?
-        .join("qBittorrent")
-        .join("qBittorrent.conf");
-    p.is_file().then_some(p)
+    conf_candidates().into_iter().find(|p| p.is_file())
 }
 
 /// QSettings writes `WebUI/Port` as `[WebUI]` + `Port=`, so a bare `Port=` under
@@ -458,6 +473,26 @@ mod tests {
         .expect("qBittorrent should accept the magnet");
     }
 
+    /// The Flatpak keeps its own config under `~/.var/app/...`; a native
+    /// install keeps one under `~/.config`. Both can exist, and the Flatpak is
+    /// the one people run, so it must be tried first.
+    #[test]
+    fn the_flatpak_config_is_tried_before_the_native_one() {
+        let c = super::conf_candidates();
+        assert_eq!(c.len(), 2, "{c:?}");
+        assert!(
+            c[0].to_string_lossy()
+                .contains(".var/app/org.qbittorrent.qBittorrent"),
+            "flatpak first: {:?}",
+            c[0]
+        );
+        assert!(
+            !c[1].to_string_lossy().contains(".var/app"),
+            "native second: {:?}",
+            c[1]
+        );
+    }
+
     /// Live check that the detection plumbing finds a real config file — the
     /// parser above is unit-tested, but a wrong path would silently do nothing.
     ///
@@ -469,6 +504,7 @@ mod tests {
     #[ignore = "needs a real qBittorrent config; point XDG_CONFIG_HOME at one"]
     fn local_detection_reads_the_real_config() {
         let l = local().expect("no qBittorrent.conf under XDG_CONFIG_HOME");
+        println!("detected {:?} from {:?}", l, super::conf_path());
         assert!(l.port > 0, "{l:?}");
         assert!(l.enabled, "the probe config enables the Web UI: {l:?}");
     }
