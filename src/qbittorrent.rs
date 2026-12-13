@@ -191,6 +191,12 @@ pub(crate) struct Qbt {
 impl Qbt {
     /// `None` when there is nothing to send to, i.e. the feature is off.
     pub(crate) fn from_cfg(cfg: &Config) -> Option<Qbt> {
+        // An explicit URL means detection never runs, so it must not probe the
+        // local config — and must not warn about an ambiguity it will not
+        // resolve. `from_cfg_with` returns on the URL before touching `local`.
+        if !cfg.qbittorrent_url.trim().is_empty() {
+            return Self::from_cfg_with(cfg, None);
+        }
         Self::from_cfg_with(cfg, local())
     }
 
@@ -634,6 +640,20 @@ mod tests {
             "a disabled Web UI is not a usable client"
         );
         assert!(Qbt::from_cfg_with(&cfg, None).is_none());
+    }
+
+    /// A URL in the config means detection never runs — so it must not stat the
+    /// local configs, and must not warn about the two-config ambiguity.
+    #[test]
+    fn an_explicit_url_does_not_probe_the_local_config() {
+        let cfg = Config {
+            qbittorrent_url: "http://127.0.0.1:9999".into(),
+            ..Config::default()
+        };
+        let q = Qbt::from_cfg(&cfg).expect("the URL alone is enough");
+        assert_eq!(q.base, "http://127.0.0.1:9999");
+        assert!(q.local_auth, "a configured URL keeps the login path");
+        assert!(q.api_key.is_none());
     }
 
     #[test]
