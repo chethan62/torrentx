@@ -79,6 +79,15 @@ fn pick_config(
     (Some(chosen), found)
 }
 
+/// `true` only the first time it is called in this process. The ambiguity
+/// warning sits on the per-frame path, so it must not repeat.
+fn first_time() -> bool {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    let mut first = false;
+    WARNED.call_once(|| first = true);
+    first
+}
+
 fn conf_path() -> Option<std::path::PathBuf> {
     let found: Vec<_> = conf_candidates()
         .into_iter()
@@ -88,16 +97,14 @@ fn conf_path() -> Option<std::path::PathBuf> {
     // Once per process: `conf_path` runs on every frame the detail panel draws.
     if let Some(c) = &chosen
         && !ignored.is_empty()
+        && first_time()
     {
-        static WARNED: std::sync::Once = std::sync::Once::new();
-        WARNED.call_once(|| {
-            let also: Vec<String> = ignored.iter().map(|p| p.display().to_string()).collect();
-            eprintln!(
-                "torrentx: two qBittorrent configs found; using {}, ignoring {} — set qbittorrent_url to choose",
-                c.display(),
-                also.join(", ")
-            );
-        });
+        let also: Vec<String> = ignored.iter().map(|p| p.display().to_string()).collect();
+        eprintln!(
+            "torrentx: two qBittorrent configs found; using {}, ignoring {} — set qbittorrent_url to choose",
+            c.display(),
+            also.join(", ")
+        );
     }
     chosen
 }
@@ -527,6 +534,17 @@ mod tests {
             !c[1].to_string_lossy().contains(".var/app"),
             "native second: {:?}",
             c[1]
+        );
+    }
+
+    /// The warning sits on the per-frame path, so it must print exactly once
+    /// per process. Without the `Once` this counts 50.
+    #[test]
+    fn the_ambiguity_warning_fires_once_per_process() {
+        let printed = (0..50).filter(|_| super::first_time()).count();
+        assert_eq!(
+            printed, 1,
+            "the warning must print exactly once per process"
         );
     }
 
