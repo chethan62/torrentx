@@ -790,6 +790,10 @@ pub(crate) const PICK_CANCELLED: &str = "Cancelled — Retry to list files";
 /// Toast when a listing is abandoned before it finished.
 pub(crate) const PICK_STOPPED: &str = "Stopped listing files";
 
+/// Shown on a feed whose worker died without reporting. The watchdog in
+/// `poll_rss` fails the feed so the normal backoff retries it.
+pub(crate) const RSS_WATCHDOG_MSG: &str = "The feed fetch stopped responding";
+
 #[derive(Clone, Default)]
 pub(crate) struct PickFiles {
     /// Result title the list belongs to.
@@ -1267,6 +1271,14 @@ impl App {
             // the state own the failure counter that drives the backoff.
             self.rss.rss_feeds[idx].apply_result(result);
         }
+        // Watchdog. A worker that panicked never sends, and the feed would sit
+        // in Loading forever: `refresh_feed` early-returns on Loading and
+        // auto-refresh only wakes to drain. Fail it so the backoff can retry.
+        crate::rss::reap_stuck(
+            &mut self.rss.rss_feeds,
+            &self.rss.rss_last_refresh,
+            RSS_WATCHDOG_MSG,
+        );
     }
 
     /// Load the file list for one result (background; polled by `poll_pick`).

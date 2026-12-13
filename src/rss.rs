@@ -51,6 +51,35 @@ pub(crate) enum FeedStatus {
     Error,
 }
 
+/// How long a feed may sit in [`FeedStatus::Loading`] before the watchdog
+/// calls it dead.
+///
+/// A fetch is bounded by `SOURCE_DEADLINE_SECS`, so twice that is comfortably
+/// past any legitimate wait. A feed still loading after it never sent its
+/// result — the worker panicked, or the send failed — and without this it is
+/// stuck `Loading` forever: `refresh_feed` early-returns on `Loading`, and
+/// auto-refresh only ever wakes to drain a result that will never come.
+pub(crate) const WATCHDOG: std::time::Duration =
+    std::time::Duration::from_secs(crate::SOURCE_DEADLINE_SECS * 2);
+
+/// Whether a feed has outlived its fetch budget while still loading.
+pub(crate) fn is_stuck(status: &FeedStatus, elapsed: std::time::Duration) -> bool {
+    *status == FeedStatus::Loading && elapsed > WATCHDOG
+}
+
+/// Fail every feed that outlived its fetch budget while still loading.
+///
+/// `started` is the per-feed fetch timestamp. A feed with no timestamp is left
+/// alone: the two lists are kept in sync, but a mismatch must not panic.
+pub(crate) fn reap_stuck(feeds: &mut [RssFeedState], started: &[std::time::Instant], msg: &str) {
+    for (i, feed) in feeds.iter_mut().enumerate() {
+        let Some(t) = started.get(i) else { continue };
+        if is_stuck(&feed.status, t.elapsed()) {
+            feed.apply_result(Err(msg.to_string()));
+        }
+    }
+}
+
 /// How long to wait before re-fetching this feed.
 ///
 /// A failing indexer used to be retried on every tick forever (and at a short
@@ -403,6 +432,66 @@ pub(crate) fn start_rss_fetch(
 #[cfg(test)]
 mod tests {
     use super::{RssFeedConfig, build_rss_url, fetch_rss, parse_torznab_xml};
+
+    /// The watchdog must never fire inside a legitimate fetch window, and must
+    /// never touch a feed that already settled.
+    #[test]
+    fn the_watchdog_only_fails_a_feed_that_is_still_loading() {
+        use super::{FeedStatus, WATCHDOG, is_stuck};
+        use std::time::Duration;
+
+        // A fetch is bounded by SOURCE_DEADLINE_SECS; firing inside that
+        // window would kill a request that is still legitimately running.
+        assert!(
+            WATCHDOG > Duration::from_secs(crate::SOURCE_DEADLINE_SECS),
+            "watchdog {WATCHDOG:?} must outlast the fetch budget"
+        );
+        assert!(!is_stuck(&FeedStatus::Loading, WATCHDOG));
+        assert!(is_stuck(
+            &FeedStatus::Loading,
+            WATCHDOG + Duration::from_secs(1)
+        ));
+        // A settled feed keeps its result, however old.
+        for settled in [FeedStatus::Idle, FeedStatus::Ok, FeedStatus::Error] {
+            assert!(!is_stuck(&settled, WATCHDOG * 2), "{settled:?}");
+        }
+    }
+
+    /// End to end: a stuck feed is failed so the backoff retries it, a settled
+    /// one keeps its result, and a short timestamp list does not panic.
+    #[test]
+    fn a_stuck_feed_is_failed_and_the_rest_are_left_alone() {
+        use super::{FeedStatus, RssFeedState, WATCHDOG, reap_stuck};
+        use std::time::{Duration, Instant};
+
+        let mut feeds = vec![
+            RssFeedState::new(RssFeedConfig::new_default()),
+            RssFeedState::new(RssFeedConfig::new_default()),
+        ];
+        feeds[0].status = FeedStatus::Loading;
+        feeds[1].status = FeedStatus::Ok;
+        let old = Instant::now() - WATCHDOG - Duration::from_secs(1);
+
+        reap_stuck(&mut feeds, &[old, old], "stopped responding");
+
+        assert_eq!(feeds[0].status, FeedStatus::Error);
+        assert_eq!(feeds[0].error.as_deref(), Some("stopped responding"));
+        assert_eq!(
+            feeds[0].failures, 1,
+            "the backoff needs the failure counted"
+        );
+        assert_eq!(
+            feeds[1].status,
+            FeedStatus::Ok,
+            "a settled feed keeps its result"
+        );
+
+        // A feed with no timestamp is left alone rather than panicking.
+        let mut lone = vec![RssFeedState::new(RssFeedConfig::new_default())];
+        lone[0].status = FeedStatus::Loading;
+        reap_stuck(&mut lone, &[], "x");
+        assert_eq!(lone[0].status, FeedStatus::Loading);
+    }
 
     /// Wire-level: a real HTTP response → body checks → parse → rows. The parser
     /// tests above feed it `&str` directly, which cannot catch a status check or
