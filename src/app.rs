@@ -656,6 +656,9 @@ pub(crate) struct NetState {
     /// Earliest time to retry after a failed fetch (Jackett may still be
     /// booting); None = retry allowed immediately.
     pub(crate) indexers_retry_at: Option<Instant>,
+    /// When the in-flight indexer fetch started, so a worker that died without
+    /// reporting can be reaped instead of leaving `indexers_loading` set.
+    pub(crate) indexers_started: Option<Instant>,
     pub(crate) update_checked: bool,
     pub(crate) update_tx: std::sync::mpsc::Sender<Option<String>>,
     pub(crate) update_rx: std::sync::mpsc::Receiver<Option<String>>,
@@ -684,6 +687,7 @@ impl Default for NetState {
             indexers_rx,
             indexers_fetched_for: None,
             indexers_retry_at: None,
+            indexers_started: None,
             update_checked: false,
             update_tx,
             update_rx,
@@ -968,6 +972,7 @@ impl App {
         );
         self.net.indexers_fetched_for = Some((url.clone(), key.clone()));
         self.net.indexers_loading = true;
+        self.net.indexers_started = Some(Instant::now());
         std::thread::spawn(move || {
             let list = crate::jackett::fetch_indexers(&url, &key);
             let _ = handle.send(list);
