@@ -11,8 +11,9 @@ process, with no way back.
 A flag set before spawning must be cleared on **every** exit path, a panic
 included. Either catch it (`catch_unwind`) or release it from a `Drop` guard.
 
-Adding a `thread::spawn` means adding a row to the table below **and** bumping
-`expected` in `scripts/check-thread-audit.sh` — CI fails until both are done.
+Adding a `thread::spawn` means adding a row to the [audit table](#audit) **and**
+bumping `expected` in `scripts/check-thread-audit.sh` — CI fails until both are
+done.
 
 ## Audit
 
