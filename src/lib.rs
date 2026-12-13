@@ -189,6 +189,14 @@ pub(crate) const REQUEST_BUDGET: std::time::Duration = std::time::Duration::from
 /// [`REQUEST_BUDGET`], or the download is cut off mid-file.
 pub(crate) const DOWNLOAD_BUDGET: std::time::Duration = std::time::Duration::from_secs(600);
 
+/// The cap on one *source* request — a tracker search or an RSS feed.
+///
+/// `timeout_secs` is user-settable up to 120, but a source that needs more
+/// than this is broken, not slow, and the fan-out waits on the slowest one.
+/// Must not exceed [`REQUEST_BUDGET`], or the per-request floor would cut a
+/// source off before its own budget expired.
+pub(crate) const SOURCE_DEADLINE_SECS: u64 = 30;
+
 /// A reqwest builder with TLS roots that exist on this target.
 ///
 /// reqwest 0.13 verifies with `rustls-platform-verifier`, whose Android backend
@@ -1811,6 +1819,18 @@ mod connect_timeout_tests {
             "download {:?} must exceed the default {:?}",
             crate::DOWNLOAD_BUDGET,
             crate::REQUEST_BUDGET
+        );
+    }
+
+    /// A source may narrow the budget but never exceed the per-request floor,
+    /// or the floor would cut it off before its own deadline expired.
+    #[test]
+    fn no_source_outlives_the_request_floor() {
+        assert!(
+            crate::SOURCE_DEADLINE_SECS <= crate::REQUEST_BUDGET.as_secs(),
+            "source deadline {}s exceeds the request floor {}s",
+            crate::SOURCE_DEADLINE_SECS,
+            crate::REQUEST_BUDGET.as_secs()
         );
     }
 }

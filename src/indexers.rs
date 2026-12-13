@@ -398,7 +398,9 @@ pub(crate) fn fetch(
         req = req.header(k, v);
     }
     let body = req
-        .timeout(std::time::Duration::from_secs(timeout.min(30)))
+        .timeout(std::time::Duration::from_secs(
+            timeout.min(crate::SOURCE_DEADLINE_SECS),
+        ))
         .send()
         .map_err(|e| format!("{}: {}", def.id, crate::sources::net_err(e, timeout)))
         .and_then(|r| {

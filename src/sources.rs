@@ -129,7 +129,7 @@ pub(crate) fn fetch(
     cat: &str,
     timeout: u64,
 ) -> Result<Vec<TorrentResult>, String> {
-    let budget = Duration::from_secs(timeout.min(30));
+    let budget = Duration::from_secs(timeout.min(crate::SOURCE_DEADLINE_SECS));
     match id {
         "apibay" => {
             let url = format!(
