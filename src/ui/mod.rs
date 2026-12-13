@@ -249,12 +249,7 @@ impl eframe::App for App {
         // would stay set forever — blocking both the retry above and the manual
         // "Refresh list". Fail it and back off exactly like an unreachable
         // Jackett, so the next attempt is a normal retry rather than a stuck flag.
-        if self.net.indexers_loading && crate::fetch_expired(self.net.indexers_started) {
-            self.net.jackett_ok = Some(false);
-            self.net.indexers_retry_at = Some(Instant::now() + Duration::from_secs(60));
-            self.net.indexers_loading = false;
-            self.net.indexers_started = None;
-        }
+        Self::reap_indexers(&mut self.net);
 
         // Check for updates once at startup (background); show a toast when
         // found. Opt-out via Settings (check_updates).
