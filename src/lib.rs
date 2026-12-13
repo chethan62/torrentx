@@ -197,6 +197,21 @@ pub(crate) const DOWNLOAD_BUDGET: std::time::Duration = std::time::Duration::fro
 /// source off before its own budget expired.
 pub(crate) const SOURCE_DEADLINE_SECS: u64 = 30;
 
+/// How long a background fetch may stay in flight before the UI calls it dead.
+///
+/// A fetch is bounded by [`SOURCE_DEADLINE_SECS`], so twice that is comfortably
+/// past any legitimate wait. A worker that panicked never reports back, and the
+/// "loading" flag it set before spawning would otherwise stay set forever —
+/// blocking both the retry and the manual refresh.
+pub(crate) const FETCH_WATCHDOG: std::time::Duration =
+    std::time::Duration::from_secs(SOURCE_DEADLINE_SECS * 2);
+
+/// Whether a background fetch that started at `started` has outlived its
+/// budget. `None` means nothing is in flight.
+pub(crate) fn fetch_expired(started: Option<std::time::Instant>) -> bool {
+    started.is_some_and(|t| t.elapsed() > FETCH_WATCHDOG)
+}
+
 /// A reqwest builder with TLS roots that exist on this target.
 ///
 /// reqwest 0.13 verifies with `rustls-platform-verifier`, whose Android backend
@@ -1831,6 +1846,22 @@ mod connect_timeout_tests {
             "source deadline {}s exceeds the request floor {}s",
             crate::SOURCE_DEADLINE_SECS,
             crate::REQUEST_BUDGET.as_secs()
+        );
+    }
+
+    /// The shared watchdog predicate: nothing in flight is never expired, a
+    /// fresh fetch is never expired, and one past the budget always is.
+    #[test]
+    fn only_a_fetch_past_the_watchdog_expires() {
+        use std::time::{Duration, Instant};
+
+        assert!(!crate::fetch_expired(None), "nothing in flight");
+        assert!(!crate::fetch_expired(Some(Instant::now())), "just started");
+        assert!(
+            crate::fetch_expired(Some(
+                Instant::now() - crate::FETCH_WATCHDOG - Duration::from_secs(1)
+            )),
+            "past the budget"
         );
     }
 }

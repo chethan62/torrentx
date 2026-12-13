@@ -213,6 +213,7 @@ impl eframe::App for App {
             let key = self.cfg.api_key.clone();
             let handle = self.net.indexers_handle.clone();
             self.net.indexers_loading = true;
+            self.net.indexers_started = Some(Instant::now());
             std::thread::spawn(move || {
                 // Disk cache first: 2.3 MB of XML per launch is pure waste when
                 // Jackett's indexer set has not changed. "Refresh list" in the
@@ -242,6 +243,17 @@ impl eframe::App for App {
                 }
             }
             self.net.indexers_loading = false;
+            self.net.indexers_started = None;
+        }
+        // Watchdog: a worker that panicked never sends, and `indexers_loading`
+        // would stay set forever — blocking both the retry above and the manual
+        // "Refresh list". Fail it and back off exactly like an unreachable
+        // Jackett, so the next attempt is a normal retry rather than a stuck flag.
+        if self.net.indexers_loading && crate::fetch_expired(self.net.indexers_started) {
+            self.net.jackett_ok = Some(false);
+            self.net.indexers_retry_at = Some(Instant::now() + Duration::from_secs(60));
+            self.net.indexers_loading = false;
+            self.net.indexers_started = None;
         }
 
         // Check for updates once at startup (background); show a toast when

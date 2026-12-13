@@ -51,20 +51,9 @@ pub(crate) enum FeedStatus {
     Error,
 }
 
-/// How long a feed may sit in [`FeedStatus::Loading`] before the watchdog
-/// calls it dead.
-///
-/// A fetch is bounded by `SOURCE_DEADLINE_SECS`, so twice that is comfortably
-/// past any legitimate wait. A feed still loading after it never sent its
-/// result — the worker panicked, or the send failed — and without this it is
-/// stuck `Loading` forever: `refresh_feed` early-returns on `Loading`, and
-/// auto-refresh only ever wakes to drain a result that will never come.
-pub(crate) const WATCHDOG: std::time::Duration =
-    std::time::Duration::from_secs(crate::SOURCE_DEADLINE_SECS * 2);
-
 /// Whether a feed has outlived its fetch budget while still loading.
 pub(crate) fn is_stuck(status: &FeedStatus, elapsed: std::time::Duration) -> bool {
-    *status == FeedStatus::Loading && elapsed > WATCHDOG
+    *status == FeedStatus::Loading && elapsed > crate::FETCH_WATCHDOG
 }
 
 /// Fail every feed that outlived its fetch budget while still loading.
@@ -437,7 +426,8 @@ mod tests {
     /// never touch a feed that already settled.
     #[test]
     fn the_watchdog_only_fails_a_feed_that_is_still_loading() {
-        use super::{FeedStatus, WATCHDOG, is_stuck};
+        use super::{FeedStatus, is_stuck};
+        use crate::FETCH_WATCHDOG as WATCHDOG;
         use std::time::Duration;
 
         // A fetch is bounded by SOURCE_DEADLINE_SECS; firing inside that
@@ -461,7 +451,8 @@ mod tests {
     /// one keeps its result, and a short timestamp list does not panic.
     #[test]
     fn a_stuck_feed_is_failed_and_the_rest_are_left_alone() {
-        use super::{FeedStatus, RssFeedState, WATCHDOG, reap_stuck};
+        use super::{FeedStatus, RssFeedState, reap_stuck};
+        use crate::FETCH_WATCHDOG as WATCHDOG;
         use std::time::{Duration, Instant};
 
         let mut feeds = vec![
