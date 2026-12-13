@@ -104,6 +104,27 @@ Each takes the state in `stateV2 (frameV2 defId b i l) cm m` form plus
 `getElem?`/`setElem?`/`deallocateLocal` facts, and returns the next state — so
 the locals list `l` must be tracked step by step.
 
+**What actually discharges the side conditions** (measured on the first three
+steps of `page_count`'s block 0):
+
+```lean
+refine runsV2_step (evalStepV2_storageLive_uninit (p := Captured.program)
+  (defId := 0) (b := 0) (i := 0) (lid := 3) rfl rfl rfl rfl rfl rfl rfl) ?_
+```
+
+`storageLive`/`storageDead` need nothing but `rfl` — the body is concrete, so
+`getElem?`/`setElem?`/`deallocateLocal` all compute. Three of those chain
+cleanly.
+
+**`assign` is the exception.** `evalStepV2_assign_local` needs `hRv`
+(`evalRvalueV2`) and `hW` (`writePlaceDestV2`) as *explicit witnesses*: the
+copied value comes from `q.args`, so it is symbolic and neither hypothesis is
+`rfl`-able. `rfl` there fails with *"Application type mismatch … expected
+`writePlaceDestV2 … = Except.ok (?, ?)`"*, and `decide` fails with *"Expected
+type must not contain metavariables"*. Both `v`/`l1`/`m1` and `l2`/`m2` have to
+be written out by hand. `page_count` has 8 `assign`s, so that is the bulk of the
+remaining work.
+
 ### Superseded: the guard grind
 
 Kept only as a record of what does **not** need doing. `simp only
