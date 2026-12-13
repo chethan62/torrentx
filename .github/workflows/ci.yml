@@ -93,6 +93,9 @@ jobs:
       - name: Thread audit
         run: ./scripts/check-thread-audit.sh
 
+      - name: Doc anchors
+        run: ./scripts/check-doc-anchors.py
+
       - name: Test
         run: cargo test --all-targets
 
