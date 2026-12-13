@@ -37,6 +37,10 @@ function's doc comment is how the `page_bounds` overflow was found: capture runs
 `UnitTheoremV2` decomposition that actually checks:
 
 ```lean
+-- `wellFormedV2_of_runsV2` lives in V2StepShield, which `Anneal.MirWp` does
+-- not re-export; without this import the proof fails with "Unknown identifier".
+import Anneal.MirWp.V2StepShield
+
 refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_, True.intro⟩   -- scope + 5 ProgramVerifiedV2 conjuncts + property
 intro defId body found
 cases defId with
@@ -59,14 +63,24 @@ program has no call to an `unsafe fn` (the `CallSiteSafetyV2` conjunct is vacuou
 scope and returns the whole entry state:
 
 ```lean
+dsimp only [entryProgForBody] at ⊢          -- or `p` stays wrapped
+let s₀ : State :=
+  ⟨[⟨0, 0, 0,
+      initLocalsLoop Captured.program.bodies[0] q.args 0 Captured.program.bodies[0].locals,
+      none, none, none⟩],
+    q.callerMem,
+    entryMemoryForArgsV2 q.callerMem
+      ((Captured.program.bodies[0].locals.drop 1).take
+        Captured.program.bodies[0].argumentCount) q.args⟩
 refine wellFormedV2_of_runsV2 (s₀ := s₀) (post := fun _ => True) ?_ ?_
 · exact initStateV2_ok_of_admitted found rfl valid   -- hEntry, hAdm (rfl!), hValid
 ```
 
 `hAdm` is `rfl` because `BodyStaticAdmittedV2` is definitional for a captured
 body. The 12-guard `decide` grind below is unnecessary — it was the wrong path.
-State `s₀` must still be written out by hand (`initLocalsLoop` + `entryMemoryForArgsV2`),
-and `dsimp only [entryProgForBody] at ⊢` first, or `p` stays wrapped.
+The `s₀` term must be written out: `initStateV2_ok_of_admitted`'s conclusion is
+the only thing that pins it, and leaving it as `?_` fails with *"don't know how
+to synthesize implicit argument `s₀`"*.
 
 **`hRuns` is the only remaining goal.** `RunsV2 p post s := ∃ fuel,
  execOutcomeStateV2 p post (fun _ => False) fuel s`, and `evalStepV2` steps **one
