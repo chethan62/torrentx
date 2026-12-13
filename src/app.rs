@@ -980,6 +980,23 @@ impl App {
         });
     }
 
+    /// Fail an indexer fetch whose worker died without reporting.
+    ///
+    /// `indexers_loading` is set before the worker spawns and cleared only when
+    /// a result arrives, so a panicking worker would block both the automatic
+    /// retry and [`App::refresh_indexers`] for the life of the process. Failing
+    /// it the same way an unreachable Jackett is failed turns that into a
+    /// normal retry instead of a stuck flag.
+    pub(crate) fn reap_indexers(net: &mut NetState) {
+        if !net.indexers_loading || !crate::fetch_expired(net.indexers_started) {
+            return;
+        }
+        net.jackett_ok = Some(false);
+        net.indexers_retry_at = Some(Instant::now() + Duration::from_secs(60));
+        net.indexers_loading = false;
+        net.indexers_started = None;
+    }
+
     /// Switch tabs, persisting the choice so the next launch reopens here.
     pub(crate) fn set_tab(&mut self, tab: Tab) {
         self.cfg.last_tab = Some(tab.key().to_string());
@@ -1724,5 +1741,69 @@ mod csv_pick_tests {
         // A tick left over from a longer list must not panic or invent a row.
         let stale: HashSet<usize> = [9usize].into_iter().collect();
         assert!(csv_picks(&rows, &stale).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod indexer_watchdog_tests {
+    use super::{App, NetState};
+    use std::time::{Duration, Instant};
+
+    /// A worker that died leaves `indexers_loading` set. The reap must clear it
+    /// and back off, or the picker can never be reloaded: `refresh_indexers`
+    /// early-returns on the flag and the automatic retry is gated on it too.
+    #[test]
+    fn a_dead_indexer_fetch_is_reaped_and_backed_off() {
+        let mut net = NetState {
+            indexers_loading: true,
+            indexers_started: Some(Instant::now() - crate::FETCH_WATCHDOG - Duration::from_secs(1)),
+            ..NetState::default()
+        };
+
+        App::reap_indexers(&mut net);
+
+        assert!(
+            !net.indexers_loading,
+            "the flag must clear or every retry stays blocked"
+        );
+        assert_eq!(net.jackett_ok, Some(false), "reported as unreachable");
+        assert!(
+            net.indexers_retry_at.is_some(),
+            "must back off before retrying"
+        );
+        assert!(
+            net.indexers_started.is_none(),
+            "the timestamp must not linger"
+        );
+    }
+
+    /// A fetch still inside its budget is left alone — reaping it would kill a
+    /// request that is legitimately in flight.
+    #[test]
+    fn a_live_indexer_fetch_is_not_reaped() {
+        let mut net = NetState {
+            indexers_loading: true,
+            indexers_started: Some(Instant::now()),
+            ..NetState::default()
+        };
+
+        App::reap_indexers(&mut net);
+
+        assert!(net.indexers_loading, "a live fetch must keep running");
+        assert!(
+            net.indexers_retry_at.is_none(),
+            "no backoff while in flight"
+        );
+        assert!(net.indexers_started.is_some());
+    }
+
+    /// Nothing in flight: the reap is a no-op, including with no timestamp.
+    #[test]
+    fn an_idle_state_is_untouched() {
+        let mut net = NetState::default();
+        App::reap_indexers(&mut net);
+        assert!(!net.indexers_loading);
+        assert!(net.indexers_retry_at.is_none());
+        assert!(net.jackett_ok.is_none());
     }
 }
