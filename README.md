@@ -321,7 +321,8 @@ Gates CI runs: `cargo fmt --all --check`, `cargo test --all-targets`,
 `cargo clippy --all-targets --all-features -- -D warnings`, `./scripts/ui-standards.sh`,
 `cargo deny …`. Build-time measurements live in
 [docs/build-performance.md](docs/build-performance.md); the Android build (APK from the same source)
-in [docs/android.md](docs/android.md).
+in [docs/android.md](docs/android.md); the Anneal formal-verification notes (what the MIR capture
+found, and where the proof stalls) in [docs/anneal.md](docs/anneal.md).
 
 ## Platforms
 
