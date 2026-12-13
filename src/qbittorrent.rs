@@ -398,6 +398,8 @@ mod tests {
     /// PBKDF2 hash.
     ///
     /// ```text
+    /// TX_QBT_URL=http://localhost:8080 TX_QBT_LOCAL=1 \
+    ///   cargo test --lib qbittorrent -- --ignored
     /// TX_QBT_URL=http://localhost:8080 TX_QBT_API_KEY=qbt_… \
     ///   cargo test --lib qbittorrent -- --ignored
     /// TX_QBT_URL=http://localhost:8080 TX_QBT_USER=admin TX_QBT_PASS=… \
@@ -407,24 +409,39 @@ mod tests {
     /// It adds a torrent with a dummy hash, so delete `torrentx-live-test`
     /// afterwards.
     #[test]
-    #[ignore = "needs a running qBittorrent; set TX_QBT_URL plus TX_QBT_API_KEY or TX_QBT_USER/TX_QBT_PASS"]
+    #[ignore = "needs a running qBittorrent; set TX_QBT_URL plus TX_QBT_LOCAL=1, TX_QBT_API_KEY, or TX_QBT_USER/TX_QBT_PASS"]
     fn a_real_webui_accepts_the_magnet() {
         let Ok(url) = std::env::var("TX_QBT_URL") else {
-            panic!("set TX_QBT_URL, plus TX_QBT_API_KEY or TX_QBT_USER + TX_QBT_PASS");
+            panic!(
+                "set TX_QBT_URL, plus TX_QBT_LOCAL=1, TX_QBT_API_KEY, or TX_QBT_USER + TX_QBT_PASS"
+            );
         };
-        let q = match std::env::var("TX_QBT_API_KEY") {
-            Ok(key) => Qbt {
+        let q = match (
+            std::env::var("TX_QBT_LOCAL").is_ok(),
+            std::env::var("TX_QBT_API_KEY"),
+        ) {
+            // Localhost bypass: the client already treats us as authenticated.
+            // This is the mode a default Flatpak install runs in, and the only
+            // one that works when the Web UI has neither a password nor a key.
+            (true, _) => Qbt {
+                base: url,
+                user: String::new(),
+                pass: String::new(),
+                api_key: None,
+                local_auth: false,
+            },
+            (false, Ok(key)) => Qbt {
                 base: url,
                 user: String::new(),
                 pass: String::new(),
                 api_key: Some(key),
                 local_auth: false,
             },
-            Err(_) => {
+            (false, Err(_)) => {
                 let (Ok(user), Ok(pass)) =
                     (std::env::var("TX_QBT_USER"), std::env::var("TX_QBT_PASS"))
                 else {
-                    panic!("set TX_QBT_API_KEY, or TX_QBT_USER + TX_QBT_PASS");
+                    panic!("set TX_QBT_LOCAL=1, TX_QBT_API_KEY, or TX_QBT_USER + TX_QBT_PASS");
                 };
                 Qbt {
                     base: url,
