@@ -188,7 +188,12 @@ pub(crate) fn lock_or_recover<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGua
 /// them explicitly; the desktop targets keep the platform store.
 pub(crate) fn client_builder() -> reqwest::blocking::ClientBuilder {
     #[allow(unused_mut)]
-    let mut b = reqwest::blocking::Client::builder();
+    let mut b = reqwest::blocking::Client::builder()
+        // The total timeout covers connect + TLS + body, so without this a
+        // black-holed SYN eats the whole budget: `shared_client` would sit for
+        // its full 120 s on a host that is simply gone. Ten seconds still
+        // tolerates two SYN retransmits, which is what a lossy link needs.
+        .connect_timeout(std::time::Duration::from_secs(10));
     #[cfg(target_os = "android")]
     {
         b = b.tls_certs_only(
@@ -1706,5 +1711,36 @@ mod tmp_tests {
         // Hidden and .tmp-suffixed so a `*.json` / `*.xml` glob never sees it.
         let name = a.file_name().unwrap().to_string_lossy();
         assert!(name.starts_with('.') && name.ends_with(".tmp"), "{name}");
+    }
+}
+
+#[cfg(test)]
+mod connect_timeout_tests {
+    use std::time::{Duration, Instant};
+
+    /// A host that never answers must fail on the connect budget, not on the
+    /// request budget. `192.0.2.1` is TEST-NET-1 (RFC 5737) — never a real
+    /// host — so the SYN is dropped and only `connect_timeout` ends the wait.
+    /// Without it this test would sit for the full 60 s request budget.
+    #[test]
+    fn a_black_holed_host_fails_on_the_connect_budget() {
+        let client = crate::client_builder()
+            .timeout(Duration::from_secs(60))
+            .build()
+            .expect("client");
+        let started = Instant::now();
+        let err = client
+            .get("http://192.0.2.1:81/")
+            .send()
+            .expect_err("a black-holed host must not answer");
+        let took = started.elapsed();
+        assert!(
+            err.is_connect() || err.is_timeout(),
+            "expected a connect/timeout error, got: {err}"
+        );
+        assert!(
+            took < Duration::from_secs(20),
+            "took {took:?}: the 60 s request budget was not cut short by connect_timeout"
+        );
     }
 }
