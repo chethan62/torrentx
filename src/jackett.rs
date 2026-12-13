@@ -348,8 +348,11 @@ pub(crate) fn set_err(st: &Arc<Mutex<SearchState>>, msg: String) {
 pub(crate) fn shared_client() -> &'static Client {
     static CLIENT: std::sync::OnceLock<Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
+        // No timeout here: `client_builder` already caps connect at 10 s and
+        // the whole request at 30 s, and every search caller narrows it
+        // further. The one transfer that needs longer — the ~48 MB Jackett
+        // tarball — builds its own client instead of raising this one.
         crate::client_builder()
-            .timeout(Duration::from_secs(120))
             .build()
             .unwrap_or_else(|_| Client::new())
     })
@@ -1772,7 +1775,13 @@ fn install() -> Result<std::path::PathBuf, String> {
         })
         .ok_or_else(|| format!("no {want} asset in the latest Jackett release"))?;
 
-    let mut resp = shared_client().get(url).send().map_err(|e| e.to_string())?;
+    // ~48 MB streamed from GitHub: the default budget would cut it off
+    // mid-file, so this one transfer carries its own.
+    let dl = crate::client_builder()
+        .timeout(crate::DOWNLOAD_BUDGET)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut resp = dl.get(url).send().map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("download failed: HTTP {}", resp.status()));
     }

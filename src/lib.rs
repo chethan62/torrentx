@@ -178,6 +178,17 @@ pub(crate) fn lock_or_recover<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGua
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The default budget for one request: connect, TLS and body together.
+///
+/// Matches the app's own search budget (`timeout_secs` defaults to 30). A
+/// caller with a real reason to wait longer sets its own — see
+/// [`DOWNLOAD_BUDGET`].
+pub(crate) const REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The budget for the ~48 MB Jackett tarball. It must outlive
+/// [`REQUEST_BUDGET`], or the download is cut off mid-file.
+pub(crate) const DOWNLOAD_BUDGET: std::time::Duration = std::time::Duration::from_secs(600);
+
 /// A reqwest builder with TLS roots that exist on this target.
 ///
 /// reqwest 0.13 verifies with `rustls-platform-verifier`, whose Android backend
@@ -190,10 +201,15 @@ pub(crate) fn client_builder() -> reqwest::blocking::ClientBuilder {
     #[allow(unused_mut)]
     let mut b = reqwest::blocking::Client::builder()
         // The total timeout covers connect + TLS + body, so without this a
-        // black-holed SYN eats the whole budget: `shared_client` would sit for
-        // its full 120 s on a host that is simply gone. Ten seconds still
-        // tolerates two SYN retransmits, which is what a lossy link needs.
-        .connect_timeout(std::time::Duration::from_secs(10));
+        // black-holed SYN eats the whole budget and the request never starts.
+        // Ten seconds still tolerates two SYN retransmits, which is what a
+        // lossy link needs.
+        .connect_timeout(std::time::Duration::from_secs(10))
+        // A floor for every caller that does not set its own. A host that
+        // connects and then trickles bytes would otherwise hold a worker for
+        // as long as it likes. Callers with a real reason to wait longer —
+        // the Jackett tarball — set their own.
+        .timeout(REQUEST_BUDGET);
     #[cfg(target_os = "android")]
     {
         b = b.tls_certs_only(
@@ -1741,6 +1757,60 @@ mod connect_timeout_tests {
         assert!(
             took < Duration::from_secs(20),
             "took {took:?}: the 60 s request budget was not cut short by connect_timeout"
+        );
+    }
+
+    /// A host that connects and then stalls mid-body must be cut off by the
+    /// request budget, not held open. The default is 30 s; the override here
+    /// keeps the test fast while exercising the same builder path.
+    #[test]
+    fn a_stalled_body_is_cut_off_at_the_request_budget() {
+        use std::io::Write;
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        std::thread::spawn(move || {
+            use std::io::Read;
+            if let Ok((mut s, _)) = listener.accept() {
+                // Read the request first: answering before it arrives is what
+                // hyper reports as UnexpectedMessage.
+                let mut buf = [0u8; 1024];
+                let _ = s.read(&mut buf);
+                // Promise 100 bytes, deliver one, then go quiet.
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nx");
+                let _ = s.flush();
+                std::thread::sleep(Duration::from_secs(30));
+            }
+        });
+
+        let client = crate::client_builder()
+            .timeout(Duration::from_secs(2))
+            .build()
+            .expect("client");
+        let started = Instant::now();
+        let resp = client
+            .get(format!("http://{addr}/"))
+            .send()
+            .expect("headers arrive; the body is what stalls");
+        let err = resp.text().expect_err("a stalled body must not complete");
+        let took = started.elapsed();
+        assert!(err.is_timeout(), "expected a timeout, got: {err}");
+        assert!(
+            took < Duration::from_secs(10),
+            "took {took:?}: the request budget did not cut the stalled body"
+        );
+    }
+
+    /// The tarball download must outlive the default, or the 30 s floor cuts a
+    /// ~48 MB transfer off mid-file. This is the invariant, not a timing test.
+    #[test]
+    fn the_download_budget_outlives_the_default() {
+        assert!(
+            crate::DOWNLOAD_BUDGET > crate::REQUEST_BUDGET,
+            "download {:?} must exceed the default {:?}",
+            crate::DOWNLOAD_BUDGET,
+            crate::REQUEST_BUDGET
         );
     }
 }
