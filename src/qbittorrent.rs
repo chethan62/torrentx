@@ -448,6 +448,33 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 1, "no add after a failed login");
     }
 
+    /// The production path: nothing configured, so the client comes from
+    /// detection. Proves the detected config is *usable*, not merely parseable —
+    /// the parse is unit-tested, and `local_detection_reads_the_real_config`
+    /// only checks the fields.
+    ///
+    /// ```text
+    /// XDG_CONFIG_HOME=$HOME/.config cargo test --lib \
+    ///   qbittorrent::tests::a_detected_client -- --ignored
+    /// ```
+    ///
+    /// It adds a torrent with a dummy hash, so delete `torrentx-live-test`
+    /// afterwards.
+    #[test]
+    #[ignore = "needs a running qBittorrent that the local config points at"]
+    fn a_detected_client_accepts_the_magnet() {
+        let cfg = Config::default();
+        assert!(
+            cfg.qbittorrent_url.trim().is_empty(),
+            "this test is about detection, not a configured URL"
+        );
+        let q = Qbt::from_cfg(&cfg).expect("no local qBittorrent detected");
+        q.add_magnet(
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=torrentx-live-test",
+        )
+        .expect("the detected client should accept the magnet");
+    }
+
     /// Live check against a real qBittorrent (the mock above proves the request
     /// shape; this proves qBittorrent accepts it). Ignored by default.
     ///
