@@ -7,8 +7,12 @@ for that.
 
 Only intra-document links (`](#anchor)`) are checked: the repo has no
 cross-file anchors today, and resolving relative paths would buy nothing.
-ponytail: duplicate headings get `-1` suffixes on GitHub and are not modelled
-here — none exist, and the fix is to rename one of them.
+
+A link whose anchor matches more than one heading is reported as a warning, not
+a failure: GitHub numbers the second one `#foo-1`, so the link reaches only the
+first. Only *linked* duplicates are reported — CHANGELOG repeats `### Added`
+under every release by convention, and nothing links to it, so warning on the
+headings alone would be noise nobody reads.
 """
 import re
 import subprocess
@@ -32,19 +36,35 @@ def main() -> int:
         ["git", "ls-files", "*.md"], capture_output=True, text=True, check=True
     ).stdout.split()
     broken = []
+    warnings = []
     checked = 0
     for path in files:
         with open(path, encoding="utf-8") as f:
             text = f.read()
-        anchors = {slug(h) for h in re.findall(r"^#{1,6}\s+(.+)$", text, re.M)}
+        heads = {}
+        for m in re.finditer(r"^#{1,6}\s+(.+)$", text, re.M):
+            heads.setdefault(slug(m.group(1)), []).append(
+                text[: m.start()].count("\n") + 1
+            )
         # A link inside a fence or a code span is an example, not a link.
         scan = re.sub(r"```.*?```", blank, text, flags=re.S)
         scan = re.sub(r"`[^`\n]*`", blank, scan)
+        warned = set()
         for m in re.finditer(r"\]\(#([^)]+)\)", scan):
             checked += 1
-            if m.group(1) not in anchors:
-                line = text[: m.start()].count("\n") + 1
-                broken.append(f"{path}:{line} -> #{m.group(1)}")
+            target = m.group(1)
+            line = text[: m.start()].count("\n") + 1
+            if target not in heads:
+                broken.append(f"{path}:{line} -> #{target}")
+            elif len(heads[target]) > 1 and target not in warned:
+                warned.add(target)
+                where = ", ".join(str(n) for n in heads[target])
+                warnings.append(
+                    f'{path}:{line} -> #{target} is ambiguous (headings at {where}); '
+                    "the link reaches only the first"
+                )
+    for w in warnings:
+        print(f"WARN: {w}")
     if broken:
         print(f"FAIL: {len(broken)} of {checked} intra-doc anchors point at no heading")
         for b in broken:
