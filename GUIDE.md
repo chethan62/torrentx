@@ -158,7 +158,10 @@ format — copy it as a starting point.
 This covers sites whose search is already JSON. An HTML site needs Jackett's
 Cardigann definitions instead (see [Known limitations](#known-limitations)).
 
-### Filters (apply within results, no new request)
+### Filters & sorting
+
+Filters apply within the results already fetched — changing one does not issue a
+new request.
 
 | Filter | Meaning |
 |--------|---------|
