@@ -90,6 +90,9 @@ jobs:
       - name: UI standards
         run: ./scripts/ui-standards.sh
 
+      - name: Thread audit
+        run: ./scripts/check-thread-audit.sh
+
       - name: Test
         run: cargo test --all-targets
 

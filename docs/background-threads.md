@@ -25,6 +25,7 @@ included. Either catch it (`catch_unwind`) or release it from a `Drop` guard.
 | tray menu loop (`lib.rs`) | no flag; a dead loop only stops menu events | benign |
 | "show me" socket server (`lib.rs`) | no flag; a dead loop only stops later launches raising the window | benign |
 | player `list_files` (`player.rs`) | `FlightGuard` decrements on Drop, so a panic still releases it | ok |
+| player stream-cache cleanup (`player.rs`) | fire-and-forget, no flag | benign |
 
 ## Re-auditing
 
@@ -36,6 +37,10 @@ No `head`. The first pass of this audit piped through `| head -10` and never
 reached `jackett.rs:1888`, which is how the managed-Jackett flag survived two
 rounds of fixes. Filter test modules by path, not by grepping the line for
 "test".
+
+`scripts/check-thread-audit.sh` runs in CI and fails when the number of
+production spawn sites changes, so a new worker cannot land unaudited: bump
+`expected` in that script only after adding its row here.
 
 ## Patterns that are already safe
 

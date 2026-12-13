@@ -12,6 +12,7 @@ cargo test --all-targets
 cargo test --test cli                                  # CLI surface + fan-out = native + Jackett, against a mock server
 cargo clippy --all-targets --all-features -- -D warnings
 ./scripts/ui-standards.sh                              # must print: ui-standards: ok
+./scripts/check-thread-audit.sh                        # every production thread::spawn is in docs/background-threads.md
 ./scripts/smoke-search.sh                              # CLI end to end against a local mock (no Jackett)
 ./scripts/smoke-unproductive.sh                        # slow-and-empty demotion, ~28 s by design
 ./scripts/test-release-watchdog.sh                     # stale-release re-run decisions, stubbed gh
