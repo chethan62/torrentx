@@ -14,6 +14,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 ./scripts/ui-standards.sh                              # must print: ui-standards: ok
 ./scripts/check-thread-audit.sh                        # every production thread::spawn is in docs/background-threads.md
 ./scripts/check-doc-anchors.py                         # every `](#anchor)` link points at a real heading
+./scripts/test-doc-anchors.py                          # the anchor checker's own decisions, no files needed
 ./scripts/smoke-search.sh                              # CLI end to end against a local mock (no Jackett)
 ./scripts/smoke-unproductive.sh                        # slow-and-empty demotion, ~28 s by design
 ./scripts/test-release-watchdog.sh                     # stale-release re-run decisions, stubbed gh
