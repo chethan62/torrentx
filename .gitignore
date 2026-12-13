@@ -5,3 +5,7 @@
 .cargo/
 *.exe
 torrentx-linux-amd64
+
+# Python bytecode from the scripts/ checks
+__pycache__/
+*.pyc
