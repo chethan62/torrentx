@@ -67,11 +67,16 @@ fn conf_candidates() -> Vec<std::path::PathBuf> {
     v
 }
 
-/// The config to use, and whether more than one was found. Split out so the
-/// ambiguity branch is checkable without touching the real filesystem.
-fn pick_config(found: Vec<std::path::PathBuf>) -> (Option<std::path::PathBuf>, bool) {
-    let ambiguous = found.len() > 1;
-    (found.into_iter().next(), ambiguous)
+/// The config to use, plus any that were ignored. Split out so the ambiguity
+/// branch is checkable without touching the real filesystem.
+fn pick_config(
+    mut found: Vec<std::path::PathBuf>,
+) -> (Option<std::path::PathBuf>, Vec<std::path::PathBuf>) {
+    if found.is_empty() {
+        return (None, Vec::new());
+    }
+    let chosen = found.remove(0);
+    (Some(chosen), found)
 }
 
 fn conf_path() -> Option<std::path::PathBuf> {
@@ -79,14 +84,18 @@ fn conf_path() -> Option<std::path::PathBuf> {
         .into_iter()
         .filter(|p| p.is_file())
         .collect();
-    let (chosen, ambiguous) = pick_config(found);
+    let (chosen, ignored) = pick_config(found);
     // Once per process: `conf_path` runs on every frame the detail panel draws.
-    if ambiguous && let Some(c) = &chosen {
+    if let Some(c) = &chosen
+        && !ignored.is_empty()
+    {
         static WARNED: std::sync::Once = std::sync::Once::new();
         WARNED.call_once(|| {
+            let also: Vec<String> = ignored.iter().map(|p| p.display().to_string()).collect();
             eprintln!(
-                "torrentx: two qBittorrent configs found; using {} — set qbittorrent_url to choose",
-                c.display()
+                "torrentx: two qBittorrent configs found; using {}, ignoring {} — set qbittorrent_url to choose",
+                c.display(),
+                also.join(", ")
             );
         });
     }
@@ -521,24 +530,24 @@ mod tests {
         );
     }
 
-    /// Two configs on disk is ambiguous: the first candidate wins, and the
-    /// caller must be told so it can warn once.
+    /// Two configs on disk is ambiguous: the first candidate wins, the rest are
+    /// named so the warning can say what it ignored.
     #[test]
     fn two_configs_are_reported_as_ambiguous() {
         use super::pick_config;
         let a = std::path::PathBuf::from("/a/qBittorrent.conf");
         let b = std::path::PathBuf::from("/b/qBittorrent.conf");
 
-        let (chosen, ambiguous) = pick_config(vec![a.clone()]);
+        let (chosen, ignored) = pick_config(vec![a.clone()]);
         assert_eq!(chosen, Some(a.clone()));
-        assert!(!ambiguous, "one config is not ambiguous");
+        assert!(ignored.is_empty(), "one config ignores nothing");
 
-        let (chosen, ambiguous) = pick_config(vec![a.clone(), b]);
+        let (chosen, ignored) = pick_config(vec![a.clone(), b.clone()]);
         assert_eq!(chosen, Some(a), "the first candidate wins");
-        assert!(ambiguous, "two configs must be reported");
+        assert_eq!(ignored, vec![b], "the other one is named");
 
-        let (chosen, ambiguous) = pick_config(Vec::new());
-        assert!(chosen.is_none() && !ambiguous, "no config is not ambiguous");
+        let (chosen, ignored) = pick_config(Vec::new());
+        assert!(chosen.is_none() && ignored.is_empty(), "no config at all");
     }
 
     /// Live check that the detection plumbing finds a real config file — the
