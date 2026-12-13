@@ -390,28 +390,50 @@ mod tests {
     }
 
     /// Live check against a real qBittorrent (the mock above proves the request
-    /// shape; this proves qBittorrent accepts it). Ignored by default:
+    /// shape; this proves qBittorrent accepts it). Ignored by default.
+    ///
+    /// Two auth routes, because both ship: an API key (5.2+, one Bearer
+    /// request, no login) or user/password (login cookie). The key route is the
+    /// one that works on a box where the Web UI password is only stored as a
+    /// PBKDF2 hash.
     ///
     /// ```text
+    /// TX_QBT_URL=http://localhost:8080 TX_QBT_API_KEY=qbt_… \
+    ///   cargo test --lib qbittorrent -- --ignored
     /// TX_QBT_URL=http://localhost:8080 TX_QBT_USER=admin TX_QBT_PASS=… \
     ///   cargo test --lib qbittorrent -- --ignored
     /// ```
+    ///
+    /// It adds a torrent with a dummy hash, so delete `torrentx-live-test`
+    /// afterwards.
     #[test]
-    #[ignore = "needs a running qBittorrent; set TX_QBT_URL/USER/PASS"]
+    #[ignore = "needs a running qBittorrent; set TX_QBT_URL plus TX_QBT_API_KEY or TX_QBT_USER/TX_QBT_PASS"]
     fn a_real_webui_accepts_the_magnet() {
-        let (Ok(url), Ok(user), Ok(pass)) = (
-            std::env::var("TX_QBT_URL"),
-            std::env::var("TX_QBT_USER"),
-            std::env::var("TX_QBT_PASS"),
-        ) else {
-            panic!("set TX_QBT_URL, TX_QBT_USER and TX_QBT_PASS");
+        let Ok(url) = std::env::var("TX_QBT_URL") else {
+            panic!("set TX_QBT_URL, plus TX_QBT_API_KEY or TX_QBT_USER + TX_QBT_PASS");
         };
-        let q = Qbt {
-            base: url,
-            user,
-            pass,
-            api_key: None,
-            local_auth: true,
+        let q = match std::env::var("TX_QBT_API_KEY") {
+            Ok(key) => Qbt {
+                base: url,
+                user: String::new(),
+                pass: String::new(),
+                api_key: Some(key),
+                local_auth: false,
+            },
+            Err(_) => {
+                let (Ok(user), Ok(pass)) =
+                    (std::env::var("TX_QBT_USER"), std::env::var("TX_QBT_PASS"))
+                else {
+                    panic!("set TX_QBT_API_KEY, or TX_QBT_USER + TX_QBT_PASS");
+                };
+                Qbt {
+                    base: url,
+                    user,
+                    pass,
+                    api_key: None,
+                    local_auth: true,
+                }
+            }
         };
         q.add_magnet(
             "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=torrentx-live-test",
