@@ -484,6 +484,28 @@ mod tests {
         assert_eq!(lone[0].status, FeedStatus::Loading);
     }
 
+    /// A fetch still inside its budget must survive the reap: killing it would
+    /// throw away a request that is legitimately in flight, and count a failure
+    /// against a feed that has not failed.
+    #[test]
+    fn a_live_feed_fetch_is_not_reaped() {
+        use super::{FeedStatus, RssFeedState, reap_stuck};
+        use std::time::Instant;
+
+        let mut feeds = vec![RssFeedState::new(RssFeedConfig::new_default())];
+        feeds[0].status = FeedStatus::Loading;
+
+        reap_stuck(&mut feeds, &[Instant::now()], "stopped responding");
+
+        assert_eq!(
+            feeds[0].status,
+            FeedStatus::Loading,
+            "a live fetch must keep running"
+        );
+        assert_eq!(feeds[0].failures, 0, "a live fetch has not failed");
+        assert!(feeds[0].error.is_none());
+    }
+
     /// Wire-level: a real HTTP response → body checks → parse → rows. The parser
     /// tests above feed it `&str` directly, which cannot catch a status check or
     /// the "not a feed" guard rejecting a valid feed.
