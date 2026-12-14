@@ -18,6 +18,11 @@ impl App {
                     .inner_margin(margin(PANEL_MARGIN_X as f32, SP2)),
             )
             .show(ui, |ui| {
+                // Phone width: Prev + the page pills + Next already fill the row,
+                // so the trailing count wrapped and left an orphan "4" on a second
+                // line below the 34 pt panel (measured at 412 pt). The current
+                // page pill is accent-filled anyway — the label is redundant there.
+                let with_count = !narrow(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     if icon_text_btn(ui, SvgIcon::ChevronLeft, "Prev", self.pal.sub, pg > 0) {
                         self.search.page -= 1;
@@ -56,12 +61,14 @@ impl App {
                     ) {
                         self.search.page += 1;
                     }
-                    lbl(
-                        ui,
-                        &format!("  Page {} of {max_p}", pg + 1),
-                        self.pal.dim,
-                        fs - 1.0,
-                    );
+                    if with_count {
+                        lbl(
+                            ui,
+                            &format!("  Page {} of {max_p}", pg + 1),
+                            self.pal.dim,
+                            fs - 1.0,
+                        );
+                    }
                 });
             });
     }
