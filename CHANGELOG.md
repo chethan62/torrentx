@@ -7,6 +7,15 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **Recent searches drifted right and sat centred in the dropdown.** Each
+  history row reserved 18 px for its remove button but the button is
+  `18 + 2 × button_padding` wide (34 px), so every row overflowed by
+  `item_spacing` (8 px); inside the `ScrollArea` that fed back — the next row's
+  `available_width()` grew by 8, so the list marched right row by row and the
+  `×` column ended 90 px off. The label was also centred because egui's
+  `Button` lays out with `main_align: Center`; it now sits in a left-aligned
+  layout. Measured: text x=37 and `×` x=1261 on every row (was text x 556→642,
+  `×` 1266→1354).
 - **Phone width clipped the Actions header and wrapped the pager.** The column
   fit was computed from the panel width minus the scrollbar, while the table
   itself is sized to `panel − bar − 20`; `base_w.max(...)` then won, leaving the
