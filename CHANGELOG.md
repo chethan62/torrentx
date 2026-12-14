@@ -4,6 +4,21 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Phone width clipped the Actions header and wrapped the pager.** The column
+  fit was computed from the panel width minus the scrollbar, while the table
+  itself is sized to `panel − bar − 20`; `base_w.max(...)` then won, leaving the
+  columns 20 pt wider than the scroll area, so `Actions` read `Action:` at 412 pt
+  and 360 pt. Both numbers now come from `table_width_budget`, and the test
+  asserts columns + reserves fit the panel (feeding the raw panel width used to
+  pass while the app still overflowed).
+- **The pager's `Page N of M` wrapped onto a second line at phone width.** Prev,
+  the page pills and Next already fill the row; the label is now drawn only when
+  it fits, which costs nothing there because the current page pill is
+  accent-filled.
+
 ## [18.11.0] — 2026-12-01
 
 ### Added
