@@ -7,6 +7,11 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **The Recent searches list drew a scrollbar for entries that fit.** The cap
+  was a fixed `max_height(320.0)`, but 12 rows measure 332 pt — so a 12-entry
+  history overflowed by 12 pt and showed a bar inside a dropdown that had 260 pt
+  of empty window under it. The cap now follows the space under the search bar,
+  so a list that fits the window never scrolls; a longer one still does.
 - **Recent searches drifted right and sat centred in the dropdown.** Each
   history row reserved 18 px for its remove button but the button is
   `18 + 2 × button_padding` wide (34 px), so every row overflowed by

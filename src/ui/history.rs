@@ -64,11 +64,15 @@ impl App {
                             });
                             ui.add_space(SP2);
                             // Show the whole stored history (20 entries), not the
-                            // first 10 — the rest was unreachable. Capped in height
-                            // so a full history cannot overflow the window.
+                            // first 10 — the rest was unreachable. Capped to the
+                            // space actually under the dropdown, not a fixed 320:
+                            // 12 rows measure 332 pt, so a 320 cap drew a bar for
+                            // a list that fits the window — the scrollbar the user
+                            // saw. Whatever still does not fit scrolls.
+                            let list_h = (scr.max.y - pos.y - 24.0).max(160.0);
                             egui::ScrollArea::vertical()
                                 .id_salt("hist_list")
-                                .max_height(320.0)
+                                .max_height(list_h)
                                 .show(ui, |ui| {
                                     for h in hist.iter() {
                                         // One row: the entry fills the width, the
