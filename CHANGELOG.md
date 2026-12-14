@@ -7,6 +7,10 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **A long history scrolled with no visible scrollbar.** The dropdown inherited
+  the theme's floating bars — dormant until hovered — so 30 entries showed 14
+  rows with nothing to say the rest existed. The list now uses solid bars with
+  the `dim` handle, the same treatment the results table already had.
 - **The Recent searches list drew a scrollbar for entries that fit.** The cap
   was a fixed `max_height(320.0)`, but 12 rows measure 332 pt — so a 12-entry
   history overflowed by 12 pt and showed a bar inside a dropdown that had 260 pt
