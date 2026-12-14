@@ -122,8 +122,20 @@ copied value comes from `q.args`, so it is symbolic and neither hypothesis is
 `rfl`-able. `rfl` there fails with *"Application type mismatch … expected
 `writePlaceDestV2 … = Except.ok (?, ?)`"*, and `decide` fails with *"Expected
 type must not contain metavariables"*. Both `v`/`l1`/`m1` and `l2`/`m2` have to
-be written out by hand. `page_count` has 8 `assign`s, so that is the bulk of the
-remaining work.
+be written out by hand.
+
+**The structural blocker.** The natural fix is to make `q.args` concrete:
+`checkArgsMatchV2_pair_inv valid.2.1` does yield `q.args = [v0, v1]`. But
+`ValidEntryArgsV2 body q` and `WellFormedV2 p q` mention **`q` as a whole**, so
+`rw [hArgs]` fails with *"Did not find an occurrence of the pattern `q.args`"*.
+Reaching the field means rebuilding `q` record-wise (or case-splitting the
+`Query` structure) before any step lemma applies — this, not step count, is what
+makes hand-written `hRuns` expensive.
+
+Under `prelude`, `obtain` is unavailable and `cases h := f x with` does not
+bind — write `have h := f x` then `cases h with | intro …`, and keep every
+subsequent tactic inside that `cases` branch (a `let` after the branch closes
+lands in the wrong goal).
 
 ### Superseded: the guard grind
 
