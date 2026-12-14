@@ -6,6 +6,15 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [18.12.0] — 2026-12-14
+
+### Added
+- **FreeBSD x86-64 build.** Published as `torrentx-v<version>-x86_64-freebsd.tar.gz`
+  with its own checksum file. There is no hosted FreeBSD runner, so the build runs
+  inside a FreeBSD VM on a Linux runner; a cross-compile is not possible because
+  `aws-lc-sys` compiles C against the target's headers. The XDG autostart pill is
+  Linux-only and stays absent here rather than being a control that does nothing.
+
 ### Fixed
 - **A long history scrolled with no visible scrollbar.** The dropdown inherited
   the theme's floating bars — dormant until hovered — so 30 entries showed 14

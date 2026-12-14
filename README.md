@@ -145,6 +145,7 @@ chmod +x TorrentX-*-x86_64.AppImage
 | Linux (binary) | `torrentx-v<version>-x86_64-linux.tar.gz` | ~17 MB |
 | Windows (x64) | `TorrentX-<version>-windows-x64.zip` | ~14 MB (static CRT) |
 | macOS (Apple silicon) | `TorrentX-<version>-arm64-mac.dmg` | ~14 MB |
+| FreeBSD (x86-64) | `torrentx-v<version>-x86_64-freebsd.tar.gz` | ~17 MB |
 
 The `.deb`/`.rpm` put the binary in `/usr/bin`, with the desktop entry, icon and metainfo, so the app
 appears in the launcher. They are **built on Ubuntu 24.04**, so they need glibc ≥ 2.39 — on anything
@@ -332,6 +333,7 @@ found, and where the proof stalls) in [docs/anneal.md](docs/anneal.md).
 | Android (arm64) | **Builds and runs** from the same source; the APK is not published — see [docs/android.md](docs/android.md). Player, tray, notifications and the single-instance socket are desktop-only |
 | Windows x64 | **Published** as a static-CRT zip; launches in CI, not hand-tested on Windows |
 | macOS (arm64) | **Published** — `.dmg` built on every release; compiles on every PR. Ad-hoc signed, not notarised (right-click → Open on first launch) |
+| FreeBSD x86-64 | **Published** as a tarball, built in a FreeBSD VM on every release. The XDG autostart pill is Linux-only and absent here |
 
 ## Tech
 

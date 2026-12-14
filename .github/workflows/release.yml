@@ -262,6 +262,61 @@ jobs:
             dist/sha256sums-macos.txt
 
 
+  # FreeBSD has no hosted runner, so the build runs inside a FreeBSD VM on a
+  # Linux runner. A cross-compile is not an option: `aws-lc-sys` compiles C
+  # against the target's headers, and zig 0.17 dropped FreeBSD as a target OS.
+  build-freebsd:
+    name: FreeBSD binary (x86_64)
+    needs: [build-linux]
+    # `always()` for the same reason as macOS: a dispatch run skips build-linux.
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.build-linux.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build in a FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          # clang and make are in the base system; cmake is what aws-lc-sys
+          # drives, and perl is what its build scripts run.
+          prepare: pkg install -y rust cmake perl5 pkgconf
+          run: |
+            set -e
+            cargo build --release
+            ./target/release/torrentx --version
+
+      - name: Package tarball + checksum
+        run: |
+          set -e
+          # A dispatch run has only a branch name, so it takes the crate version
+          # rather than shipping `torrentx-main-...`.
+          ver=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')
+          if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+          fi
+          echo "packaging torrentx $ver for FreeBSD"
+          mkdir -p dist
+          tar czf "dist/torrentx-v$ver-x86_64-freebsd.tar.gz" -C target/release torrentx
+          cd dist && sha256sum ./*-freebsd.tar.gz > sha256sums-freebsd.txt && cd ..
+          ls -l dist/
+
+      - name: Upload the tarball as a run artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: torrentx-freebsd
+          path: |
+            dist/*-freebsd.tar.gz
+            dist/sha256sums-freebsd.txt
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/*-freebsd.tar.gz
+            dist/sha256sums-freebsd.txt
+
   # Instant cask bump. The tap pins a sha256, so it can only move once the .dmg
   # exists — this fires right after the release is published. The tap also polls
   # hourly, which catches a dispatch that never lands; this is only the fast path.
@@ -272,7 +327,7 @@ jobs:
   # release done — `bump-cask` waits on it, so brew never gets a half release.
   check-release:
     name: every artefact is on the release
-    needs: [build-linux, build-windows, build-macos]
+    needs: [build-linux, build-windows, build-macos, build-freebsd]
     if: always() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
