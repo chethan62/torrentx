@@ -70,6 +70,13 @@ impl App {
                             // a list that fits the window — the scrollbar the user
                             // saw. Whatever still does not fit scrolls.
                             let list_h = (scr.max.y - pos.y - 24.0).max(160.0);
+                            // The theme's scrollbars are floating: dormant until
+                            // hovered, so a 30-entry history showed 14 rows and no
+                            // bar at all — nothing said the rest existed. Solid
+                            // bars stay visible (same fix as the results table).
+                            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                            ui.visuals_mut().widgets.inactive.bg_fill = self.pal.dim;
+                            ui.visuals_mut().widgets.hovered.bg_fill = self.pal.sub;
                             egui::ScrollArea::vertical()
                                 .id_salt("hist_list")
                                 .max_height(list_h)
