@@ -78,19 +78,41 @@ impl App {
                                         // was twice as tall and misaligned.
                                         ui.horizontal(|ui| {
                                             let gap = ui.spacing().item_spacing.x;
-                                            let bw = (ui.available_width() - 18.0 - gap).max(80.0);
-                                            if ui
-                                                .add(
-                                                    egui::Button::new(
-                                                        RichText::new(h.as_str())
-                                                            .font(FontId::proportional(fs))
-                                                            .color(self.pal.text),
+                                            // The remove button's real width is its 18 px
+                                            // min_size PLUS the GHOST class's inner margin
+                                            // (button_padding each side). Reserving 18 alone
+                                            // left every row 8 px (item_spacing) too wide;
+                                            // inside the ScrollArea that fed back — the next
+                                            // row's available_width() grew by 8, so entries
+                                            // drifted right row by row.
+                                            let x_w = 18.0 + 2.0 * ui.spacing().button_padding.x;
+                                            let bw = (ui.available_width() - x_w - gap).max(80.0);
+                                            // A Button's own layout is `left_to_right` with
+                                            // `main_align: Center`, so a button stretched to
+                                            // `bw` centred its label mid-row — and each row
+                                            // inside the ScrollArea grew by `pad` (8.8 px),
+                                            // drifting right. Put the button in a left-aligned
+                                            // layout so the label sits at the row's start.
+                                            let btn = ui
+                                                .with_layout(
+                                                    egui::Layout::left_to_right(
+                                                        egui::Align::Center,
                                                     )
-                                                    .with_class(button_theme::GHOST)
-                                                    .min_size(egui::vec2(bw, 24.0)),
+                                                    .with_main_align(egui::Align::Min),
+                                                    |ui| {
+                                                        ui.add(
+                                                            egui::Button::new(
+                                                                RichText::new(h.as_str())
+                                                                    .font(FontId::proportional(fs))
+                                                                    .color(self.pal.text),
+                                                            )
+                                                            .with_class(button_theme::GHOST)
+                                                            .min_size(egui::vec2(bw, 24.0)),
+                                                        )
+                                                    },
                                                 )
-                                                .clicked()
-                                            {
+                                                .inner;
+                                            if btn.clicked() {
                                                 clicked = Some(h.clone());
                                             }
                                             if ui
