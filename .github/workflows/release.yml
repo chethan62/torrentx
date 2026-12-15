@@ -67,12 +67,10 @@ jobs:
           TX_VERSION="${TX_VERSION#v}" nfpm pkg --config packaging/nfpm.yaml --packager rpm --target dist/
           ls -l dist/
 
-      - name: Package raw binary + checksums
+      - name: Package raw binary
         run: |
           cd target/release
           tar czf ../../dist/torrentx-${GITHUB_REF_NAME}-x86_64-linux.tar.gz torrentx
-          cd ../../dist
-          sha256sum * > sha256sums.txt
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
@@ -131,7 +129,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "--version exited $($p.ExitCode) (a panic is 101)" }
           if ($v -notmatch 'TorrentX 18\.') { throw "unexpected --version output: $v" }
 
-      - name: Package zip + checksum
+      - name: Package zip
         shell: pwsh
         run: |
           $ver = "${{ github.ref_name }}".TrimStart('v')
@@ -142,7 +140,6 @@ jobs:
         with:
           files: |
             dist/TorrentX-*-windows-x64.zip
-            dist/sha256sums-windows.txt
 
   # A bare binary is not a Mac app: Finder needs a bundle with an Info.plist, and
   # Apple silicon refuses to start an unsigned arm64 executable, so the bundle is
@@ -221,11 +218,6 @@ jobs:
 
           hdiutil create -volname "TorrentX $ver" -srcfolder "$app" \
             -ov -format UDZO "dist/TorrentX-$ver-arm64-mac.dmg"
-          # Bare filenames, like sha256sums.txt on the Linux side: `shasum -c`
-          # resolves each path relative to the file, so a `dist/` prefix makes
-          # every user's check fail with "FAILED open or read".
-          cd dist && shasum -a 256 ./*.dmg > sha256sums-macos.txt && cd ..
-          tail -1 dist/sha256sums-macos.txt
           ls -l dist/ "$app/Contents/MacOS/"
 
       # The claim is "the .dmg mounts and the binary inside runs", so mount it.
@@ -246,9 +238,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: torrentx-macos-dmg
-          path: |
-            dist/*-mac.dmg
-            dist/sha256sums-macos.txt
+          path: dist/*-mac.dmg
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -259,7 +249,6 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/*-mac.dmg
-            dist/sha256sums-macos.txt
 
 
   # FreeBSD has no hosted runner, so the build runs inside a FreeBSD VM on a
@@ -286,7 +275,7 @@ jobs:
             cargo build --release
             ./target/release/torrentx --version
 
-      - name: Package tarball + checksum
+      - name: Package tarball
         run: |
           set -e
           # A dispatch run has only a branch name, so it takes the crate version
@@ -298,16 +287,13 @@ jobs:
           echo "packaging torrentx $ver for FreeBSD"
           mkdir -p dist
           tar czf "dist/torrentx-v$ver-x86_64-freebsd.tar.gz" -C target/release torrentx
-          cd dist && sha256sum ./*-freebsd.tar.gz > sha256sums-freebsd.txt && cd ..
           ls -l dist/
 
       - name: Upload the tarball as a run artefact
         uses: actions/upload-artifact@v7
         with:
           name: torrentx-freebsd
-          path: |
-            dist/*-freebsd.tar.gz
-            dist/sha256sums-freebsd.txt
+          path: dist/*-freebsd.tar.gz
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -315,7 +301,6 @@ jobs:
         with:
           files: |
             dist/*-freebsd.tar.gz
-            dist/sha256sums-freebsd.txt
 
   # Instant cask bump. The tap pins a sha256, so it can only move once the .dmg
   # exists — this fires right after the release is published. The tap also polls
@@ -332,6 +317,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # One sha256sums.txt covering every platform. The build jobs publish
+      # binaries only — each used to carry its own checksum file because it
+      # could only hash what it had just built, leaving four to pick from.
+      - name: One checksum file for the whole release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: ./scripts/release-checksums.sh
       - name: Release is complete
         env:
           GH_TOKEN: ${{ github.token }}

@@ -75,6 +75,7 @@ jobs:
         run: |
           ./scripts/test-release-watchdog.sh
           ./scripts/test-check-release-assets.sh
+          ./scripts/test-release-checksums.sh
 
       # Doc-only commits must arrive through a PR (CONTRIBUTING.md). Runs first:
       # it is seconds of API calls, and a doc push that skipped review should fail

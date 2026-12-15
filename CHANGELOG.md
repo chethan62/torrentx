@@ -23,6 +23,18 @@ versions follow [SemVer](https://semver.org/).
   std's OS-seeded `RandomState`, which is the only thing it was used for.
 - Player and Jackett share one `free_port`; the theme table is one data table
   instead of four parallel 19-arm matches (palettes verified byte-identical).
+- Column layout is one `columns` list in the config (`name`, `shown`, `width`)
+  instead of `col_order` + `col_widths` + six `col_*` booleans; an old config is
+  folded into it on load, and the Settings reorder swaps entries in the list
+  directly (no `apply_col_order` pass).
+- One `sha256sums.txt` for the whole release, covering all seven binaries, built
+  once by `scripts/release-checksums.sh` after the four build jobs — they publish
+  binaries only. The per-platform `sha256sums-{macos,windows,freebsd}.txt` files
+  are gone; the macOS and generic `sha256sum -c` lines in the README use the one
+  file.
+- Deleted the three egui-probe tests that never imported `torrentx`
+  (`click_repro`, `row_hit_bands`, `favorites_row_hit`) and the stale
+  `.interface-design/` note (it described egui 0.36 on a 0.38 tree).
 
 ## [18.12.0] — 2026-12-14
 

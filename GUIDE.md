@@ -286,7 +286,7 @@ your API key). All fields are managed by the UI; the notable ones:
 | `history` | last 20 searches |
 | `favorites` | saved torrents |
 | `theme`, `accent` | appearance |
-| `col_order` | visible-column order (Name always first slot) |
+| `columns` | results columns, left to right: `{name, shown, width}` (Name and Seeds stay pinned in the Settings reorder) |
 | `rss_feeds`, `rss_refresh_secs` | RSS tab |
 | `check_updates` | startup release check |
 | `last_tab`, `win_size` | session restore |

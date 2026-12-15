@@ -19,6 +19,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 ./scripts/smoke-unproductive.sh                        # slow-and-empty demotion, ~28 s by design
 ./scripts/test-release-watchdog.sh                     # stale-release re-run decisions, stubbed gh
 ./scripts/test-check-release-assets.sh                 # incomplete-release rejection, stubbed gh
+./scripts/test-release-checksums.sh                    # the one sha256sums.txt, stubbed gh
 cargo deny --all-features check licenses advisories bans sources
 cargo audit
 ```
