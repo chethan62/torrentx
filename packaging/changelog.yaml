@@ -1,3 +1,12 @@
+- semver: 18.14.0-1
+  date: 2026-12-15T00:00:00Z
+  packager: "chethan62 <chethan62@users.noreply.github.com>"
+  deb:
+    urgency: medium
+    distributions: [unstable]
+  changes:
+    - note: "Windows arm64 zip: `TorrentX-<version>-windows-arm64.zip`, built\nnatively on GitHub's `windows-11-arm` runner with the same static-CRT\nflags as x64 and included in `sha256sums.txt` and the release\ncompleteness check (10 assets)."
+    - note: "Docker images for `linux/amd64` and `linux/arm64` on GHCR\n(`ghcr.io/chethan62/torrentx:<version>` and `:latest`, multi-arch\nmanifest): `Dockerfile` (headless CLI, `/config` volume) and\n`.github/workflows/docker.yml` build each arch on a native runner and\nmerge them on a tag."
 - semver: 18.13.1-1
   date: 2026-12-15T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"

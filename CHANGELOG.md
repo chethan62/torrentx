@@ -4,7 +4,7 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [18.14.0] — 2026-12-15
 
 ### Added
 - Windows arm64 zip: `TorrentX-<version>-windows-arm64.zip`, built natively on
@@ -1409,6 +1409,7 @@ versions follow [SemVer](https://semver.org/).
 - First public release: Jackett/Torznab search, 19 themes, filters, sorting,
   favorites, RSS feeds, batch magnets, CSV export, tray, update checker
 
+[18.14.0]: https://github.com/chethan62/torrentx/releases/tag/v18.14.0
 [18.13.1]: https://github.com/chethan62/torrentx/releases/tag/v18.13.1
 [18.13.0]: https://github.com/chethan62/torrentx/releases/tag/v18.13.0
 [18.12.0]: https://github.com/chethan62/torrentx/releases/tag/v18.12.0
