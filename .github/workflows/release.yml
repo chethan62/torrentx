@@ -145,6 +145,77 @@ jobs:
           files: |
             dist/TorrentX-*-windows-x64.zip
 
+  # Windows arm64: the same native MSVC build on GitHub's arm64 Windows runner
+  # (windows-11-arm, public repos). The image carries the arm64 MSVC toolchain,
+  # so a plain `cargo build --release` is enough.
+  build-windows-arm64:
+    name: Windows binary (arm64)
+    needs: [build-linux]
+    # always() like macOS/FreeBSD/Android: a dispatch run skips build-linux.
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.build-linux.result == 'success')
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-arm64-release-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-arm64-release-cargo-
+
+      # Static CRT: a downloaded zip must run without the VC++ redistributable.
+      - name: Build (static CRT)
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release
+
+      - name: The exe answers --version
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD 'ver.txt'
+          $p = Start-Process -FilePath .\target\release\torrentx.exe -ArgumentList '--version' `
+                -PassThru -Wait -RedirectStandardOutput $out
+          $v = (Get-Content $out -Raw).Trim()
+          "version output: $v"
+          if ($p.ExitCode -ne 0) { throw "--version exited $($p.ExitCode) (a panic is 101)" }
+          if ($v -notmatch 'TorrentX 18\.') { throw "unexpected --version output: $v" }
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
+          if ("${{ github.ref }}" -like 'refs/tags/*') {
+            $tag = "${{ github.ref_name }}".TrimStart('v')
+            if ($tag -ne $ver) { throw "tag v$tag but Cargo.toml says $ver - bump the version first" }
+            $ver = $tag
+          }
+          ./scripts/package-windows.ps1 -Version $ver -Arch arm64
+
+      - name: Upload the zip as a run artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: TorrentX-windows-arm64
+          path: dist/TorrentX-*-windows-arm64.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/TorrentX-*-windows-arm64.zip
+
   # A bare binary is not a Mac app: Finder needs a bundle with an Info.plist, and
   # Apple silicon refuses to start an unsigned arm64 executable, so the bundle is
   # ad-hoc signed (`codesign -s -`). That is enough to run locally and NOT enough
@@ -402,7 +473,7 @@ jobs:
   # release done — `bump-cask` waits on it, so brew never gets a half release.
   check-release:
     name: every artefact is on the release
-    needs: [build-linux, build-windows, build-macos, build-freebsd, build-android]
+    needs: [build-linux, build-windows, build-windows-arm64, build-macos, build-freebsd, build-android]
     if: always() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

@@ -4,7 +4,8 @@
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [string]$Exe = "target/release/torrentx.exe",
-  [string]$OutDir = "dist"
+  [string]$OutDir = "dist",
+  [ValidateSet("x64", "arm64")][string]$Arch = "x64"
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,7 +24,7 @@ Copy-Item $Exe $stage
 Copy-Item LICENSE-MIT, LICENSE-APACHE $stage
 
 $readme = @"
-TorrentX $Version (Windows x64)
+TorrentX $Version (Windows $Arch)
 
 Run torrentx.exe. On first start it writes %APPDATA%\torrentx\config.json.
 
@@ -43,7 +44,7 @@ Source: https://github.com/chethan62/torrentx
 "@
 Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding utf8
 
-$zip = Join-Path $OutDir "TorrentX-$Version-windows-x64.zip"
+$zip = Join-Path $OutDir "TorrentX-$Version-windows-$Arch.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
 

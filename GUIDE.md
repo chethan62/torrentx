@@ -371,8 +371,8 @@ Deliberate, not bugs — each line says what to do instead.
 - **Direct play needs `webtorrent-cli` on `PATH`** and outbound BitTorrent. On a
   network that blocks tracker/DHT ports the picker reports
   "the torrent's peers are unreachable" instead of hanging.
-- **Windows**: published since 18.7.0 as `TorrentX-<version>-windows-x64.zip`
-  (static CRT). It is compiled, packaged and launched on a real Windows runner in
+- **Windows**: published since 18.7.0 as `TorrentX-<version>-windows-x64.zip`,
+  and `-windows-arm64.zip` from 18.14.0 (both static CRT). It is compiled, packaged and launched on a real Windows runner in
   CI (`.github/workflows/windows-native.yml` — a window titled TorrentX appears,
   the config lands in `%APPDATA%`), but no interactive pass (menus, playback,
   pickers) has been driven by hand there, so treat the exe as tested by CI only.

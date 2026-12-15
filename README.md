@@ -144,6 +144,7 @@ chmod +x TorrentX-*-x86_64.AppImage
 | Fedora / openSUSE | `torrentx-<version>-1.x86_64.rpm` | ~18 MB |
 | Linux (binary) | `torrentx-v<version>-x86_64-linux.tar.gz` | ~17 MB |
 | Windows (x64) | `TorrentX-<version>-windows-x64.zip` | ~14 MB (static CRT) |
+| Windows (arm64) | `TorrentX-<version>-windows-arm64.zip` | ~14 MB (static CRT) |
 | macOS (Apple silicon) | `TorrentX-<version>-arm64-mac.dmg` | ~14 MB |
 | FreeBSD (x86-64) | `torrentx-v<version>-x86_64-freebsd.tar.gz` | ~17 MB |
 | Android (arm64) | `TorrentX-<version>-arm64-android.apk` | ~13 MB (signed) |

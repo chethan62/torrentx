@@ -35,7 +35,8 @@ chmod +x "$STUB/bin/gh"
 V=1.0.0
 for f in "TorrentX-$V-x86_64.AppImage" "torrentx-v$V-x86_64-linux.tar.gz" \
          "torrentx_${V}_amd64.deb" "torrentx-$V-1.x86_64.rpm" \
-         "TorrentX-$V-windows-x64.zip" "TorrentX-$V-arm64-mac.dmg" \
+         "TorrentX-$V-windows-x64.zip" "TorrentX-$V-windows-arm64.zip" \
+         "TorrentX-$V-arm64-mac.dmg" \
          "torrentx-v$V-x86_64-freebsd.tar.gz" \
          "TorrentX-$V-arm64-android.apk"; do
     echo "$f" > "$STORE/$f"
@@ -45,12 +46,12 @@ echo stale > "$STORE/sha256sums.txt"
 
 run() { STORE="$STORE" PATH="$STUB/bin:$PATH" "$@"; }
 
-# 1. Complete: one file, all eight binaries, and it verifies.
+# 1. Complete: one file, all nine binaries, and it verifies.
 out=$(run ./scripts/release-checksums.sh v$V)
-printf '%s\n' "$out" | grep -q 'covers 8 artefacts' \
+printf '%s\n' "$out" | grep -q 'covers 9 artefacts' \
     || { echo "checksums: wrong count: $out" >&2; exit 1; }
-[ "$(wc -l < "$STORE/sha256sums.txt" | tr -d ' ')" = 8 ] \
-    || { echo "checksums: expected 8 lines" >&2; exit 1; }
+[ "$(wc -l < "$STORE/sha256sums.txt" | tr -d ' ')" = 9 ] \
+    || { echo "checksums: expected 9 lines" >&2; exit 1; }
 ! grep -q 'sha256sums.txt' "$STORE/sha256sums.txt" \
     || { echo "checksums: file hashed itself" >&2; exit 1; }
 (cd "$STORE" && sha256sum -c sha256sums.txt >/dev/null) \
@@ -83,4 +84,4 @@ if [ $# -ge 1 ]; then
     echo "checksums: ok — $f ($(wc -l < "$f" | tr -d ' ') entries) verifies"
 fi
 
-echo "checksums: ok — 8-artefact file verifies, missing asset rejected by name"
+echo "checksums: ok — 9-artefact file verifies, missing asset rejected by name"
