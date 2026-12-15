@@ -63,4 +63,23 @@ fi
 printf '%s\n' "$out" | grep -q 'is missing: .*arm64-mac.dmg' \
     || { echo "checksums: the missing asset was not named: $out" >&2; exit 1; }
 
+# 3. A given checksum file (e.g. dist/sha256sums.txt from a local build) is held
+#    to the same shape release-checksums.sh writes: bare sorted names, 64-hex
+#    hashes, no self-entry, and every hash matches the file beside it.
+if [ $# -ge 1 ]; then
+    f=$1
+    [ -f "$f" ] || { echo "checksums: no such file: $f" >&2; exit 1; }
+    [ "$(wc -l < "$f" | tr -d ' ')" -gt 0 ] \
+        || { echo "checksums: $f is empty" >&2; exit 1; }
+    bad=$(grep -nvE '^[0-9a-f]{64}  [^/]+$' "$f" || true)
+    [ -z "$bad" ] || { echo "checksums: malformed lines in $f:" >&2; echo "$bad" >&2; exit 1; }
+    LC_ALL=C sort -k2 -c "$f" 2>/dev/null \
+        || { echo "checksums: $f is not sorted by file name" >&2; exit 1; }
+    ! grep -q '  sha256sums\.txt$' "$f" \
+        || { echo "checksums: $f hashes itself" >&2; exit 1; }
+    (cd "$(dirname "$f")" && sha256sum -c "$(basename "$f")" >/dev/null) \
+        || { echo "checksums: $f does not verify" >&2; exit 1; }
+    echo "checksums: ok — $f ($(wc -l < "$f" | tr -d ' ') entries) verifies"
+fi
+
 echo "checksums: ok — 7-artefact file verifies, missing asset rejected by name"
