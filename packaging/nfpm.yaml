@@ -31,7 +31,8 @@ contents:
   - src: assets/io.github.chethan62.torrentx.metainfo.xml
     dst: /usr/share/metainfo/io.github.chethan62.torrentx.metainfo.xml
   # man pages ship gzipped (lintian: uncompressed-manual-page); the .gz is
-  # generated from packaging/torrentx.1 beside the changelog YAML.
+  # rendered from packaging/torrentx.1 with @VERSION@/@DATE@ substituted at
+  # package time, beside the changelog YAML.
   - src: packaging/torrentx.1.gz
     dst: /usr/share/man/man1/torrentx.1.gz
     packager: deb

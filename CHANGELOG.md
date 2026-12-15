@@ -4,6 +4,13 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- The man page shipped in the 18.13.0 .deb/.rpm still named `torrentx 18.12.0`
+  in its header (version and date were hard-coded when the page was written);
+  they are now filled from the release version at package time.
+
 ## [18.13.0] — 2026-12-15
 
 ### Fixed
