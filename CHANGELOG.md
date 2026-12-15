@@ -4,6 +4,13 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Windows arm64 zip: `TorrentX-<version>-windows-arm64.zip`, built natively on
+  GitHub's `windows-11-arm` runner with the same static-CRT flags as x64 and
+  included in `sha256sums.txt` and the release completeness check (10 assets).
+
 ## [18.13.1] — 2026-12-15
 
 ### Fixed

@@ -18,6 +18,7 @@ torrentx-v$v-x86_64-linux.tar.gz
 torrentx_${v}_amd64.deb
 torrentx-$v-1.x86_64.rpm
 TorrentX-$v-windows-x64.zip
+TorrentX-$v-windows-arm64.zip
 TorrentX-$v-arm64-mac.dmg
 torrentx-v$v-x86_64-freebsd.tar.gz
 TorrentX-$v-arm64-android.apk
