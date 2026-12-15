@@ -9,3 +9,6 @@ torrentx-linux-amd64
 # Python bytecode from the scripts/ checks
 __pycache__/
 *.pyc
+
+# generated at package time from packaging/torrentx.1
+packaging/torrentx.1.gz

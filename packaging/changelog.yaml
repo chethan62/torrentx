@@ -1,4 +1,4 @@
-- semver: 18.12.0
+- semver: 18.12.0-1
   date: 2026-12-14T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -11,7 +11,7 @@
     - note: "**Recent searches drifted right and sat centred in the dropdown.**\nEach history row reserved 18 px for its remove button but the button\nis `18 + 2 × button_padding` wide (34 px), so every row overflowed by\n`item_spacing` (8 px); inside the `ScrollArea` that fed back — the\nnext row's `available_width()` grew by 8, so the list marched right\nrow by row and the `×` column ended 90 px off. The label was also\ncentred because egui's `Button` lays out with `main_align: Center`; it\nnow sits in a left-aligned layout. Measured: text x=37 and `×` x=1261\non every row (was text x 556→642, `×` 1266→1354)."
     - note: "**Phone width clipped the Actions header and wrapped the pager.** The\ncolumn fit was computed from the panel width minus the scrollbar,\nwhile the table itself is sized to `panel − bar − 20`;\n`base_w.max(...)` then won, leaving the columns 20 pt wider than the\nscroll area, so `Actions` read `Action:` at 412 pt and 360 pt. Both\nnumbers now come from `table_width_budget`, and the test asserts\ncolumns + reserves fit the panel (feeding the raw panel width used to\npass while the app still overflowed)."
     - note: "**The pager's `Page N of M` wrapped onto a second line at phone\nwidth.** Prev, the page pills and Next already fill the row; the label\nis now drawn only when it fits, which costs nothing there because the\ncurrent page pill is accent-filled."
-- semver: 18.11.0
+- semver: 18.11.0-1
   date: 2026-12-01T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -27,7 +27,7 @@
     - note: "**Buttons paint from classes** via egui's `StyleProvider`, and the\nSearch button reserves the width its wider label needs, so \"Scanning…\"\nfits at 125% font."
     - note: "`tray-icon` 0.26.1, `android_logger` 0.15.1 and the minor/patch group."
     - note: "`scripts/qbt-clear.sh` clears a local qBittorrent and proves it: a\nshort hash is accepted by `torrents/delete` and deletes nothing, so it\nsends full hashes and re-reads `torrents/info`."
-- semver: 18.10.0
+- semver: 18.10.0-1
   date: 2026-11-14T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -40,7 +40,7 @@
     - note: "**The in-field clear button is 28 px (was 18) and sits on the text\nline** instead of the widget rect, which put the × about 8 px low:\nmeasured text ink y 78–93 against × ink y 81–90, a 0.0 px centre\ndelta, on the installed build."
     - note: "**Less chrome**: the result count on the Search tab (the summary row\nand the status line already say it) and the status bar's `Keys:` strip\n(documented in About) are gone."
     - note: "`cargo deny` failed on yanked `async-executor 1.14.0`; `cargo audit`\non `quinn-proto 0.11.18` (RUSTSEC-2026-0523, RUSTSEC-2026-0524) and\n`rustix 1.1.4` (RUSTSEC-2026-0486, xattr unsoundness). Patch-bumped to\n1.14.1, 0.11.19 (+ `quinn-udp` 0.5.16) and 1.1.6. Four `unmaintained`\nadvisories remain — ttf-parser, zbus_names, zvariant, zvariant_derive\n— with no patched version upstream."
-- semver: 18.9.2
+- semver: 18.9.2-1
   date: 2026-11-02T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -52,7 +52,7 @@
     - note: "**A release is checked for completeness before it is called done.**\n18.9.1's first run published without the `.dmg` (macOS job cancelled\nwith zero steps executed) and `bump the cask` was merely skipped —\nnothing failed. `scripts/check-release-assets.sh` asserts all nine\nartefacts are on the release, runs `if: always()`, and `bump-cask` now\nwaits on it, so a half release never reaches `brew`."
     - note: "**The release `heal` job could not re-run anything.** `release.yml`\ngrants only `contents: write`, and `gh run rerun` is an Actions write,\nso the job that exists to recover a dead-runner release would itself\nhave failed with a 403. It now carries `permissions: actions: write`\n(job-scoped, not workflow-wide)."
     - note: "The headless run never seeded the failure streaks from the config, so\n\"three in a row\" could not happen across invocations: each `--search`\nstarted from zero and paid the slow source's full timeout every time."
-- semver: 18.9.1
+- semver: 18.9.1-1
   date: 2026-11-02T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -70,7 +70,7 @@
     - note: "RSS feed errors wrap, toasts wrap at 280 px and keep the whole message\non hover, and a refused open (no `magnet:` handler) says so instead of\ndoing nothing."
     - note: "Streak persistence sat below an early return, so it only ran when a\nsource was being switched off — a source that failed twice last\nsession restarted at zero."
     - note: "The indexer picker refetches Jackett's list when it opens (once per\nsession) instead of trusting the on-disk cache: removing an indexer\nused to need `rm ~/.cache/torrentx/indexers-*.xml` and a relaunch\nbefore the picker agreed."
-- semver: 18.9.0
+- semver: 18.9.0-1
   date: 2026-10-30T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -80,7 +80,7 @@
     - note: "**A macOS build — `TorrentX-<version>-arm64-mac.dmg`.** `TorrentX.app`\nwith an `Info.plist`, ad-hoc signed (Apple silicon refuses to start an\nunsigned executable) and packed with `hdiutil` on a `macos-latest`\nrunner. The job mounts the dmg it just wrote and runs `--version` from\ninside it, so the artefact is checked rather than assumed; `ci.yml`\nalso compiles macOS on every PR. Not notarised — first open needs\nright-click → Open (`xattr -d com.apple.quarantine`)."
     - note: "**Homebrew cask.** `brew install --cask chethan62/tap/torrentx`. The\ntap pins the version and sha256 and installs the cask on a macOS\nrunner to prove the pin is right, and re-pins itself hourly in case a\nrelease slips past."
     - note: "**A cask bump the moment a release lands.** Publishing dispatches to\nthe tap, so a new version reaches `brew` in minutes instead of up to\nan hour. Pre-release tags (`v18.9.0-rc.1`) are marked as such, so they\nnever become \"latest\" and never reach cask users."
-- semver: 18.8.0
+- semver: 18.8.0-1
   date: 2026-10-29T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -89,7 +89,7 @@
   changes:
     - note: "**Results grouped by infohash.** The same torrent listed by five\nindexers is now one row: the best-seeded copy survives and the Tracker\ncell reads `knaben +2` (hover lists them, the detail panel has an\n\"Also on\" line). Exact where the name-based merge is not — it joins\nthe same release even when a tracker appends its own tag, and it never\nmerges two different torrents that share a title. Rows without a\nmagnet or a `btih` pass through untouched. Grouping runs before name\ndedupe, so a merged row keeps the other trackers instead of losing\nthem."
     - note: "**Send to qBittorrent.** The row menu and the detail panel hand a\nmagnet to a qBittorrent Web API: `qbittorrent_url`, `qbittorrent_user`\nand `qbittorrent_pass` in Settings (an empty URL hides the action).\nWorks with the 4.x and 5.x API shapes — 4.x answers `200 Ok.` to\n`auth/login`, 5.x answers `204` with an empty body and names the\ncookie `QBT_SID_<port>` instead of `SID`, both handled. Verified\nagainst a real qBittorrent 5.3 in a container: the magnet lands with\nthe right infohash. Unit tests cover the request shape (form encoding\nof the magnet, `Referer`, session cookie carried to `torrents/add`)\nand the wrong-password path."
-- semver: 18.7.1
+- semver: 18.7.1-1
   date: 2026-10-28T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -100,7 +100,7 @@
     - note: "**README rewritten around what the app does**, not around its themes:\na platform table, a requirements table marking\nJackett/`webtorrent-cli`/mpv as optional, one install command with the\n`INSTALL_DIR`/`sudo` cases collapsed, a working custom-indexer\nexample, a `curl | sh` caveat and a disclaimer. The Android and\nlicence material moved to `docs/android.md` and `docs/licenses.md`."
     - note: "**Phone width: the results table now fits the window.** At 412 pt it\nkept the stored desktop column widths, so it overflowed and showed a\nhorizontal scrollbar with every title clipped to `Slow Hors…`. Under\nthe 720 pt breakpoint it now keeps Name, Seeds and Size fitted to the\nscroll area (Name takes the remainder), drops the Copy and Detail row\nbuttons — a tap on the row opens the panel — and the horizontal bar is\ngone. `phone_col_widths` has a test pinning both constraints: no\ncolumn under `COL_MIN_W` (below that `Column::exact` panics inside\negui_extras) and the sum never exceeding the available width. Under\n~326 pt the Actions column gives up its own width first\n(`phone_action_w`), so at 360 pt the header still reads `Actions`\ninstead of `Actio`."
     - note: "**Android: the app no longer draws under the status bar.** egui-winit\npublishes safe-area insets on iOS only, so on a phone the header sat\nbehind the clock and notification icons. The frame now reserves that\nstrip (and the gesture strip at the bottom) from `android_inset_top` /\n`android_inset_bottom` in the config, in points: 40 and 16, measured\nwith `dumpsys window` on a 1080x2376 density-480 device (status bar\n120 px, navigation 48 px). Verified on that device: header text starts\nat y=141 px, below the 120 px status bar."
-- semver: 18.7.0
+- semver: 18.7.0-1
   date: 2026-10-28T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -122,7 +122,7 @@
     - note: "**One-command install.** `curl -fsSL .../scripts/install.sh | sh`\nresolves the latest release, verifies the AppImage against the\nrelease's `sha256sums.txt` and drops it in `~/Applications`\n(`INSTALL_DIR` overrides). A checksum mismatch aborts before anything\nis written into place."
     - note: "**Every push to `main` now gets a CI verdict.** `cancel-in-progress`\napplied to every event, so a push that landed while the previous run\nwas still building cancelled it: one commit reached `main` with UI\nstandards, Test, Clippy, Format, Lock and cargo-deny all skipped (a\nreal clippy failure). Cancellation is now limited to pull requests,\nwhere the superseded attempt genuinely does not matter."
     - note: "**No more grid lines down the results table.** Every column boundary\nhad a permanent full-height rule, so the table read as a spreadsheet\nand the lines ran on past the last row into the empty area. A divider\nis now drawn only while the pointer is on the boundary (1 px `sub`) or\ndragging it (2 px accent, plus the rubber band); the resize cursor is\nwhat advertises the grab when nothing is drawn. The rule is also\nclipped to the list itself — header through the last row — instead of\nthe whole scroll viewport, so it no longer runs on into the empty\nspace under the results. Verified: no divider at rest, `(169,177,214)`\nline on hover at x=600, 2 px accent at 679-680 mid-drag, width\npersisted 545.45 → 618.18; after the clip the hover line and the drag\nguide both span y 313–501 (header + 171 pt of content), not the 615 px\nviewport."
-- semver: 18.6.25
+- semver: 18.6.25-1
   date: 2026-10-25T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -133,7 +133,7 @@
     - note: "**The horizontal scrollbar now exists when the columns don't fit.** It\nwas never missing — it was egui's default `ScrollStyle::floating()`,\nwhich draws a dormant 2 px line in the handle colour (this theme sets\nthat to the border colour) that only grows while hovered. A table 1426\npt wide in a 985 pt viewport therefore looked like it had no scrollbar\nand could not be scrolled sideways at all. The results table now uses\nsolid 6 px bars (HSCROLL_ROOM already reserved the space), restored\nafterwards so the rest of the UI keeps its floating bars. Verified\nlive: bar visible at the table bottom, dragging it scrolled the\ncolumns (dividers 795/921/998 → 310/437/514/602/676/764/866) with\n**no** width written, and a divider drag just above the bar still\nresizes. The handle also takes `dim` instead of `surface`, scoped to\nthe bar: measured on every theme, `surface`-on-`background` was 1.06:1\n(Light) and ~1.1:1 (Latte, Gruvbox Light) — a 6px band you cannot see.\nWith `dim` every theme lands between 4.50:1 and 4.66:1 — `Pal::from`\nheals `dim` to at least 4.5:1 against `bg` on all 19 themes\n(`every_theme_passes_aa_for_all_three_text_tiers` already enforces\nit), so the light and dark themes needed no per-theme colours. The\ntable's own widget fills are untouched (surface pixel count in the\nbody identical before/after: 90,265)."
     - note: "**Column dividers are draggable along their whole line.** The grab\nband was the 30 px header strip only, while the divider was painted\ntop to bottom — so every line below the header looked draggable and\ndid nothing. The band now runs to the bottom of the table (stopped\nabove the reserved scrollbar room, which is what forced the\nheader-only band). Handles also take their x from the header cells'\nrendered rects instead of the stored widths, and a drag scales its\ndelta by stored/rendered so the line tracks the pointer on a\nwidth-squeezed layout. Verified live: divider at 990 px dragged from\n400 px and again from 520 px down the column, widths persisted both\ntimes."
     - note: "**Stored column widths load inside the render bounds.** A width saved\nby an older build (Name stretched to 1143) made the first drag jump to\nthe clamp instead of following the pointer; `heal_col_widths` clamps\non load, with a test."
-- semver: 18.6.24
+- semver: 18.6.24-1
   date: 2026-10-24T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -155,7 +155,7 @@
     - note: "Any dismissal that kills a listing says so: \"Stopped listing files\".\nThe toast lives in `close_detail()` itself, so Escape, the ✕, Cancel,\na row switch, a view change and a new search all get it from one place\n(a spinner vanishing with no word reads as a bug). Paging no longer\ncloses the pane itself — it lets the view-signature path do it, so the\nmessage fires there too."
     - note: "Switching rows also says so, and it cannot stack: `toast()` replaces a\ntoast with the same text, so six quick switches show one \"Stopped\nlisting files\", not six."
     - note: "Closing the detail pane now finishes while the app is idle: the fade\nused to freeze mid-way because the UI loop parks, so the pane stayed\non screen (and kept the table narrowed) until the next event. The\nanimation drives its own repaints and the cached row is dropped once\nit reaches zero."
-- semver: 18.6.23
+- semver: 18.6.23-1
   date: 2026-10-24T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -165,7 +165,7 @@
     - note: "**The file list loads when a row is selected, not when you click\n\"Choose episode/file…\".** The metadata round trip is the whole cost of\nthe picker (5.2 s cold on a live swarm; 0.4 s to reuse it), so it now\nstarts while you are reading the detail pane — the chooser opens in\nunder 0.4 s, and a cold list is ready in 1.7–4.1 s. The loading label\ncounts up instead of claiming \"up to 30 s\"."
     - note: "A metadata fetch that finishes under an unexpected filename no longer\nhands back the **previous** pick's `.torrent` (or a 46-byte stub): the\nfallback only trusts a file this run wrote, so the picker cannot list\nanother film's files."
     - note: "Only two listings run at a time, so arrowing through results cannot\nleave a dozen `webtorrent` processes each waiting 30 s for peers."
-- semver: 18.6.22
+- semver: 18.6.22-1
   date: 2026-10-24T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -176,7 +176,7 @@
     - note: "**`\"Error\": null` no longer breaks a search.** Jackett sends null for\na healthy indexer; typing the field as `String` made serde reject the\nwhole body, so every working indexer came back as an error (caught by\nthe new test before it shipped)."
     - note: "`fan_out_records_which_indexer_failed` and\n`a_null_indexer_error_still_parses` pin both behaviours;\n`scrub_indexer_error` keeps the .NET message to one line and strips\n`apikey=…`."
     - note: "**Catalogue groups in the indexer window.** With 635 unconfigured\nentries the real question is \"which one is worth adding\", so the\ncatalogue now opens with group chips and counts — Popular 8, Anime 6,\nIndian / Desi 2, Games 2, Books / Audio 4, Music 3 — and a chip\nnarrows the list (the filter box narrows it further). A group only\nlists ids Jackett actually returns, so a removed indexer disappears\ninstead of advertising a dead name. Honest limit: Jackett ships **no\nTelugu, Tamil or Malayalam indexer** — the only desi definitions in\nits 644-entry catalogue are `desigaane` and `desitorrents-api`. The\nIndian / Desi group says so in the window, because those releases\narrive through the general trackers (1337x, knaben, TPB) rather than a\nlanguage-specific one."
-- semver: 18.6.21
+- semver: 18.6.21-1
   date: 2026-10-24T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -184,7 +184,7 @@
     distributions: [unstable]
   changes:
     - note: "**A Windows artefact is built and published from the tag.**\n`release.yml` gained a `windows-latest` job that builds the MSVC\nbinary with a static CRT (so the zip needs no VC++ redistributable),\nasserts `--version` answers, and packages\n`TorrentX-<ver>-windows-x64.zip` (exe, both licences, a README stating\nthe tray and `Play` are Linux-only) plus its own\n`sha256sums-windows.txt` (`scripts/package-windows.ps1`).\n`windows-native.yml` runs the same packaging step on a dispatch, so\nthe zip is provable without cutting a release. The first run caught a\npre-existing Windows-only build break: `extern \"system\"` needs\n`unsafe` under Rust 2024, and the workflow's two-command build step\nhad been reporting only its last command's exit code, so the failing\nrelease build looked green."
-- semver: 18.6.20
+- semver: 18.6.20-1
   date: 2026-10-24T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -194,7 +194,7 @@
     - note: "**The search bar is on one grid.** Row 1: the field and the Search\nbutton are the same box (y=64–99, 36 px). Row 2: Category, its 120 px\ndropdown, Indexer, its 120 px dropdown, and `Indexers 9/9` are all 28\npx tall on one baseline, with 4 px from a label to its control and\n12–16 px between groups. `item_spacing.x` is zeroed in both rows\nbecause egui added its own spacing around every `add_space`, so the\nsame token rendered as 12 px in one place and 20 px in another. The\ncombos used to be 115 and 130 px wide, which pushed every downstream\nedge out of line."
     - note: "**The Search button no longer jumps to a second line.** The search\nfield's width came from `available - 505`, a number that had to be\nre-measured every time a control was added beside it; the indexer chip\npushed the button onto its own row, where it rendered at x=5. The row\nis now split: the field and a **fixed-width** (132 px) Search button\non line one, and Category / Indexer / the indexer button on line two.\nField width is derived from the button, not guessed. Measured: field\nfill spans x=24–1768, the button x=1784–1916 at the same y, window\n1920 wide."
     - note: "**The indexer list is cached on disk for a day.** Every launch fetched\nJackett's whole `t=indexers` document — 644 entries, 2.34 MB — just to\nlearn which nine are configured. It is now read from\n`~/.cache/torrentx/indexers-<hash>.xml` (hash of URL+key, so another\nJackett or key cannot inherit a stale list, and the key never appears\nin a path) and refetched when older than 24 h or unparseable. \"Refresh\nlist\" in the indexer window always bypasses it. Measured against a\nstub server serving the real 2.34 MB body: launch 1 = one request +\ncache written; launch 2 = zero requests, chip still `9/9`; \"Refresh\nlist\" = one request and the cache rewritten; a cache aged two days =\none request, timestamp refreshed."
-- semver: 18.6.19
+- semver: 18.6.19-1
   date: 2026-10-24T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -211,7 +211,7 @@
     - note: "**The table still fills a fresh window.** With fixed widths the table\nended where the columns ended and left a dead gap; `Name` now absorbs\nthe leftover until the user resizes it, after which the widths are\nexactly what was dragged (Excel-like)."
     - note: "Column dividers are drawn by the app now (egui_extras only paints them\non a resizable table), so the header keeps its grid lines."
     - note: "**Dedupe is on by default.** The same release routinely comes back\nfrom two indexers (TheRARBG and The Pirate Bay, for instance) and both\nrows took a slot in the table. The merge keeps the best-seeded copy;\nexisting configs that pin `dedupe: false` keep their choice, and a\nconfig without the field now reads as on."
-- semver: 18.6.18
+- semver: 18.6.18-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -220,7 +220,7 @@
   changes:
     - note: "**Dragging a column separator resizes the column again.** Every table\ncell — header and body — puts a full-rect click layer on top (row\nselection, sort, right-click menu). egui_extras registers its resize\nhandle *before* the cell content, so that layer covered the divider:\nthe drag selected a row or re-sorted the column and the width never\nchanged. The hit rect now stops at the handle band (`cell_rect`),\nwhich gives the drag back to the table. `Name` stays the column that\nabsorbs a resize (it is the table's only remainder), so widening any\nother column makes it narrower by the same amount."
     - note: "**egui 0.36 → 0.37** (eframe and egui_extras with it). One source\nchange: `Id::new` is now an alias for `Id::unique`. `clipboard-win`,\npulled in by egui-winit, had to move off a yanked release (5.4.1 →\n5.4.3). Column resizing is unchanged: 0.37 still builds the table\nwithout horizontal scrolling, and double-click-to-autosize already\nexisted."
-- semver: 18.6.17
+- semver: 18.6.17-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -228,7 +228,7 @@
     distributions: [unstable]
   changes:
     - note: "**Streamed data no longer accumulates.** webtorrent keeps every piece\nit downloads in `--out`, and nothing ever removed it: one season-pack\nsession left **3.1 GB** in `~/.cache/torrentx/stream`, and the next\nPlay then stalled re-verifying it. The directory belongs to the single\nstream the app runs, so it is now cleared when a stream stops\n(off-thread — it can be gigabytes) and once at startup, which also\ncleans up after a crash or a kill."
-- semver: 18.6.16
+- semver: 18.6.16-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -242,7 +242,7 @@
     - note: "**Play passes a free `--port`.** webtorrent's default 8000 was held by\na leftover WebTorrent, and a squatter there hangs the stream with no\nplayer and no error."
     - note: "**The cached `.torrent` is keyed on the infohash everywhere**, so Play\nreuses the file the picker fetched instead of paying the metadata\nround trip again."
     - note: "picker: 8 entries with real names and sizes (cold 14 s, warm 6 s);\npicking \"S01E01 - Pilot\" showed `…Silence).mkv (1.56 GB)` in the\npanel; Play opened **mpv in 0.66 s** from the cached `.torrent` over a\nfree port, and webtorrent reported data arriving from 7/10 peers."
-- semver: 18.6.15
+- semver: 18.6.15-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -252,7 +252,7 @@
     - note: "**One slow tracker no longer defines the search.** The \"All\" fan-out\njoins every indexer before reporting Done, so a laggard *is* the\nsearch duration — and with a raised timeout the worst case was two\nminutes. Each indexer now gets at most 20 s in an All search (a\nsingle-indexer search still honours the Timeout setting). The status\nline also names the wait: `Searching \"x\" — 36 so far  2.5s · 8/9\nindexers`."
     - note: "Default **Timeout** is 30 s (was 45); the field is still 5–120 and now\nsays the All-search cap in its tooltip."
     - note: "Live Jackett, 9 configured indexers, cold queries: 8 answer in ≤1.2 s,\n`anisource` takes 12.3–17.6 s and returns nothing for TV/movie\nqueries. A fresh query showed `8/9 indexers` at 2.5 s and finished at\n12.65 s with 36 rows — previously that wait read as an unexplained\n`Scanning…`."
-- semver: 18.6.14
+- semver: 18.6.14-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -263,7 +263,7 @@
     - note: "**Settings › DISPLAY is two lines.** Seven groups (Rows, Scale, Page,\nUpdates, At login, Cat bar, Accent) on one row read as a dense wall;\nthe toggles now sit on their own line."
     - note: "The category sub-label under a result name went from `fs − 2.5` to `fs\n− 1.5` — 11.5 px at the default size, for a value people actually\nread."
     - note: "**The Search button wrapped onto a second line.** The row's field is\n`available − 505`, and the constants had drifted: after the labels\ngrew, the total (`field + chrome`) overflowed by a few pixels, which\nis all egui needs to wrap the button. Re-measured; verified one line\nwith the button ending 15 px inside the right padding."
-- semver: 18.6.13
+- semver: 18.6.13-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -273,7 +273,7 @@
     - note: "**A Scale control, so the whole interface can be made bigger.**\nSettings › DISPLAY gets 80 / 90 / 100 / 110 / 125 / 150 % presets, and\n**Ctrl +** / **Ctrl −** step by 5 % (Ctrl 0 resets). It is applied as\npixels-per-point, so text, rows, icons and spacing grow together — the\nold Font S/M/L buttons only moved body text and left the 10 px section\nlabels, chips and toolbar at their fixed sizes. Verified at 160 % with\nresults on screen: no clipped tracker names, badges or action icons,\nand the search row still fits on one line."
     - note: "The Font S/M/L buttons are gone (Scale supersedes them); a saved text\nsize stays as the base the scale multiplies."
     - note: "Zoom keys count key events rather than `key_pressed`, so several\npresses in one frame (a fast double tap, a held key) no longer\ncollapse into a single step."
-- semver: 18.6.12
+- semver: 18.6.12-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -283,7 +283,7 @@
     - note: "**Clicking a past search did nothing.** The recent-searches popup is\ndrawn at the end of the search row, but the field's focus-loss handler\nran first and closed it — and clicking the popup IS a focus loss, so\nthe popup was never drawn in that frame and the click never landed. It\nnow stays up when the pointer is inside the rect it reported last\nframe, and still closes on any other focus loss so a click meant for a\nfilter cannot silently re-run an entry. The entry sets the query,\nfills the search box and runs the search."
     - note: "**The clear button sits inside the field and clears the search.** It\nused to come after the Search button in a wrapping row and fell onto a\nsecond line; and it cleared only the text, leaving the table and the\nstatus line still describing the old query. It is now the usual\nin-field × at the field's right edge, and it drops the results,\nreturns to the welcome screen and invalidates any search still in\nflight. Esc uses the same reset."
     - note: "Removed-history buttons were laid out on the line below each entry, so\nevery row of the popup was double height and misaligned."
-- semver: 18.6.11
+- semver: 18.6.11-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -301,7 +301,7 @@
     - note: "**`windows-native` workflow** — builds the `.exe` natively on a\nGitHub-hosted Windows VM, checks `--version`, and asserts a window\ntitled TorrentX actually appears (wgpu adapter, embedded fonts,\n`%APPDATA%` config). Dispatch-only, because it costs ~8 minutes and\nproves a claim rather than gating every push."
     - note: "`tests/cli.rs` spawns the binary and pins `--version` (exact string)\nand `--help` (every flag listed) — the CLI had no automated check on\nLinux."
     - note: "**Edition 2024** (rustc 1.97), with the let-chains it unlocks. `gen`\nis a reserved keyword now (the search epoch guard uses `generation`),\nand `env::set_var` is unsafe."
-- semver: 18.6.10
+- semver: 18.6.10-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -309,7 +309,7 @@
     distributions: [unstable]
   changes:
     - note: "**The \"At login\" pill is Linux-only now.** It was compiled on every\ntarget but writes an XDG autostart file, so on Windows/macOS it was a\ncontrol that silently did nothing. Hidden there rather than left lying\n(no build ships for either)."
-- semver: 18.6.9
+- semver: 18.6.9-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -319,7 +319,7 @@
     - note: "**The Jackett API key could appear on screen.** A failed decode\nprinted reqwest's error verbatim, which appends ` for url\n(…&apikey=<KEY>…)` — an HTML login wall or a schema change therefore\nshowed the key in the results area, and in any screenshot or pasted\nbug report. Decode errors now use `without_url()` and name the likely\ncause instead, with a test that answers with HTML and asserts the\nmessage carries neither `apikey` nor the key."
     - note: "\"At login\" is compiled only on Linux (XDG autostart); elsewhere it is\nabsent rather than a control that writes a file nothing reads."
     - note: "Fault-injection pass against the stub (500 / 401 / HTML / 30 s / empty\n/ garbage / all-500): every other path already reported a\nplain-language message."
-- semver: 18.6.8
+- semver: 18.6.8-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -330,7 +330,7 @@
     - note: "CI gains a \"Lock convention\" step: `if let Ok(..) = X.lock()` and\n`.lock().map(..)` fail the build — both silently drop an update on a\npoisoned mutex."
     - note: "**A poisoned state lock no longer strands the UI.** 21 sites used `if\nlet Ok(...)` / `.map(..).unwrap_or(0)`, which silently dropped the\nupdate: the status stayed \"Searching\" after an error, the result\ncounter read 0 over a populated table, and Stop Stream found no child.\nEvery lock now goes through one crate-root `lock_or_recover()`; no raw\n`lock()` remains outside tests."
     - note: "Test poisons the search-state mutex and asserts the error still lands."
-- semver: 18.6.6
+- semver: 18.6.6-1
   date: 2026-10-23T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -340,7 +340,7 @@
     - note: "**Right-click menu works on every column.** The tracking cell was the\nonly cell with a full-rect hit layer; the other data cells had one too\nbut never handed their response to the menu, so right-clicking Seeds,\nSize, Health or Date did nothing. Actions keeps its own buttons."
     - note: "**A panicking worker thread no longer kills the app** — the state\nmutexes in `jackett.rs` and the Settings spinner are locked through\n`lock_or_recover()`, which takes the data out of a poisoned lock\ninstead of panicking again on the next search."
     - note: "GUIDE: named two more limits — Jackett-only endpoints (Prowlarr will\nnot connect) and one request per indexer per search (the page buttons\nslice the returned set, they do not fetch more)."
-- semver: 18.6.5
+- semver: 18.6.5-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -355,7 +355,7 @@
     - note: "**The result count, the badge and the table agree** — deduplication\nruns once when results are finalised instead of per frame only."
     - note: "**The build script never calls `sudo`** and treats the Windows bundle\nas best-effort, so a Linux build cannot be derailed by a missing cross\ntoolchain."
     - note: "**`deny.toml` licence allow-list wired into CI.** `cargo deny` gates\nboth advisories and licences on every push, alongside `cargo audit`."
-- semver: 18.6.4
+- semver: 18.6.4-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -368,7 +368,7 @@
     - note: "**Batch selection moved to the right end of the filter row** — Select\nwith Copy/All/Clear sits by the results, Health chips keep the left\nedge."
     - note: "**The search row stays on one line**, with the button pinned to the\nwindow edge, and idle-state recent-search pills are centred."
     - note: "**9 RUSTSEC advisories cleared** by lockfile-only dependency bumps:\n`rustls` 0.23.46, `rustls-webpki` 0.103.16, `quinn-proto` 0.11.18,\n`webpki-root-certs` 1.0.10, and `chacha20` 0.10.2 (0.10.1 was yanked).\n`cargo audit` now reports 0 vulnerabilities. Four unmaintained-crate\nwarnings remain (`ttf-parser` via `egui`;\n`zbus_names`/`zvariant`/`zvariant_derive` via `accesskit`) — no\npatched release exists, so clearing them needs an upstream major bump."
-- semver: 18.6.3
+- semver: 18.6.3-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -386,7 +386,7 @@
     - note: "**Row hover is instant and pointer-driven** — it follows the pointer\ninstead of fading in behind it."
     - note: "**Icons repinned to Lucide 1.61** and the `.torrent`/Play path from\n18.6.2 is unchanged."
     - note: "**WCAG AA contrast in all 19 themes.** Dim/secondary text measured\n1.9–3.4:1 against its background (One Dark's `sub` was 3.98:1) — all\nbelow the 4.5:1 AA floor for body text. `src/themes.rs` now clamps\nevery theme's muted tones to AA at load time, so a theme added later\ncannot regress below it."
-- semver: 18.6.2
+- semver: 18.6.2-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -394,7 +394,7 @@
     distributions: [unstable]
   changes:
     - note: "**Play starts from the result's `.torrent`, not the magnet.** Jackett\nalready caches the torrent file for results that carry a link, so\nwebtorrent gets the file names immediately instead of waiting for a\nmetadata round trip: mpv opened in 1.0 s vs 3.0 s on a real swarm, and\nthe episode picker now lists files on swarms that never hand out\nmetadata."
-- semver: 18.6.1
+- semver: 18.6.1-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -407,7 +407,7 @@
     - note: "**Search results arrive as each indexer answers.** A search used to be\none aggregate Jackett request that waited for the slowest tracker\nbefore showing anything. It now fans out one request per configured\nindexer and appends each answer as it lands, so the first page is\nusable while the rest is still scanning. One chosen indexer is still a\nsingle request; a tracker that fails does not hide the others (the\nerror only shows if every one failed)."
     - note: "**One status line while scanning** — the status bar now reads\n`Searching \"q\" — 127 so far  2.4s`; the extra banner row above the\ntable is gone, so the layout no longer jumps when the last indexer\nlands."
     - note: "**Icon stroke weight unified** at 2.0 across all 21 SVGs (8 were 2.4)."
-- semver: 18.6.0
+- semver: 18.6.0-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -416,7 +416,7 @@
   changes:
     - note: "**Episode picker for multi-file torrents.** Direct play streamed a\npack's largest file and nothing else, so a season pack gave you\nwhichever episode happened to be biggest. The detail panel now lists\nthe torrent's files (index, name, size) in a filterable chooser, and\nPlay passes `--select <index>`. \"Largest file (default)\" restores\nwebtorrent's behaviour; the list needs peers (it comes from torrent\nmetadata) and reports that when the swarm is unreachable."
     - note: "**Stop stream** in the detail panel while a stream is running; the\nbutton only appears when a streamer we started is still alive."
-- semver: 18.5.1
+- semver: 18.5.1-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -424,7 +424,7 @@
     distributions: [unstable]
   changes:
     - note: "**A silent Play gave no way to diagnose it.** The streamer's output\nwent to `/dev/null`, so when no player window appeared the user saw\nnothing — and the one line that explains it (webtorrent's `Peers:\n0/0`) was discarded. Output now goes to\n`~/.cache/torrentx/webtorrent.log`, GUIDE's troubleshooting covers\n\"nothing plays\", and the spawn test asserts the redirect (reverting to\n`Stdio::null()` fails it)."
-- semver: 18.5.0
+- semver: 18.5.0-1
   date: 2026-10-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -438,7 +438,7 @@
     - note: "**RSS deduplication merged different episodes.** The feed list still\nkeyed on `normalize(title)` (first four words), the exact heuristic\nfixed for search results in 18.4.1 — so episodes 1177/1178 or two\nfilms sharing an opening collapsed into one row. RSS now uses the same\ncontent-marker `dedupe_key` (guid when present) and keeps the\nbest-seeded copy in feed order."
     - note: "**Direct play.** A **Play** button in the detail panel (and `P`)\nstreams a result's largest file to mpv or vlc through\n`webtorrent-cli`, without waiting for the whole torrent — seeking\nworks because webtorrent serves the file over localhost HTTP with\nrange requests. The player is chosen in **Settings → Play with**; a\nsecond Play replaces the first stream and quitting the app stops it.\nMissing `webtorrent-cli` is reported as an actionable toast, not a\nsilent failure."
     - note: "**Embedded CJK font data shrank by 3.2 MB** (9.23 MB → 6.03 MB: JP\n4.90 MB + KR 1.13 MB). The subsets drop vertical-layout tables and\nhinting, which egui never uses, so the shipped bytes track what the\napp renders."
-- semver: 18.4.1
+- semver: 18.4.1-1
   date: 2026-09-15T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -446,7 +446,7 @@
     distributions: [unstable]
   changes:
     - note: "**Deduplication was hiding real results.** The key was\n`normalize(title)` — the first four words once quality noise is\nstripped — so different releases sharing an opening collapsed into one\nrow and only the best-seeded survived. Measured against live Jackett\noutput: - `One Piece Episode of East Blue (2017)`, `… Sabo (2015)` and\n`… Skypiea (2018)` — three different films, one visible row; -\nepisodes **1177 and 1178** merged; episodes **227-259, 260-292 and\n293-325** merged; - `ubuntu 22.04.3` merged with `ubuntu 23.10`. That\nsample had 12 such merges out of 382 results, and 10 out of 141 for\n`ubuntu`. The key is now the same normalised title **plus content\nmarkers** — episode numbers in any of their usual forms (`s02e07`,\n`ep1178`, `1x02`, bare `1177`), years, and other numbers that are not\nencoding — so those cases separate (0 wrong merges in both samples)\nwhile the same release in another encoding still collapses.\nResolutions and codec numbers (`1080`, `720`, `264`, `265`, …) are\nexplicitly excluded from the markers, because they differ between two\ncopies of the *same* release and must not split them."
-- semver: 18.4.0
+- semver: 18.4.0-1
   date: 2026-09-15T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -456,7 +456,7 @@
     - note: "**Settings can start a local Jackett for you.** No more installing and\nrunning one by hand: if nothing answers at the configured URL, the\nbutton starts the Jackett copy already on your machine, or — with a\nsingle click — downloads the official build once into\n`~/.local/share/torrentx`. It waits for it to come up, fills in the\nURL, and reads the generated API key from Jackett's own\n`ServerConfig.json`. It binds localhost only, reuses your existing\nJackett config when there is one (so your indexers come with it), and\nis stopped when the app exits — the app only ever kills the instance\nit started itself. Jackett is deliberately **not** bundled: 48MB\npacked / 116MB unpacked and GPL-2.0 against this MIT app, and an\nAppImage payload is a read-only squashfs that Jackett could never\nupdate itself from."
     - note: "An **Open Jackett** button beside it, for adding indexers in Jackett's\nown page."
     - note: "The \"cannot reach Jackett\" message now points at Settings → Start\nJackett before falling back to the systemd command."
-- semver: 18.3.1
+- semver: 18.3.1-1
   date: 2026-09-15T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -464,7 +464,7 @@
     distributions: [unstable]
   changes:
     - note: "**Scroll-list rows gave their clicks to the wrong row — 18.3.0's fix\nfor this was incomplete.** `ui.max_rect()` is the *available* rect,\nnot the row's rect: inside a Frame inside a ScrollArea it reaches the\nbottom of the list, so **every** row's click layer covered every later\nrow as well. egui settles a hit on the last layer registered, so: -\nthe Favorites list still opened the **last** favourite's magnet when\nyou clicked any row (18.3.0 only moved the layer inside the frame,\nwhich shortened it but did not make the layers disjoint), and its\nMagnet/Download/Remove buttons only worked on the last row; - the RSS\nfeed list selected the **last** feed on any click, and the selected\nfeed's Refresh/Edit/Delete buttons never fired unless it happened to\nbe the last feed. Rows now allocate their own band up front and draw\ninto it, so the layers are disjoint *and* the row's own buttons still\nwin their clicks. Regression-tested: `tests/row_hit_bands.rs` asserts\ndisjoint bands, correct routing and that an inner button receives its\nclick — and asserts that the previous pattern *fails* those same\nexpectations, so the test cannot silently stop covering the bug."
-- semver: 18.3.0
+- semver: 18.3.0-1
   date: 2026-09-14T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -497,7 +497,7 @@
     - note: "Category-bar toggle appeared twice, so the second click undid the\nfirst."
     - note: "CI: `Cargo.lock` is committed and used for the cargo cache key, the\nworkflow has read-only permissions and concurrency cancellation, and\ndependabot no longer has to be told to ignore gtk."
     - note: "Real-feed parser tests added against live Torznab output (175 items,\nHTML entities, attribute coverage)."
-- semver: 18.2.2
+- semver: 18.2.2-1
   date: 2026-08-30T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -505,7 +505,7 @@
     distributions: [unstable]
   changes:
     - note: "**Actions column clipped off-screen** (search + RSS tabs): at narrow\nwindow widths the fixed columns plus the Actions icon buttons exceeded\nthe table viewport. egui_extras hardcodes horizontal scroll OFF inside\ntables, so the buttons were pushed past the right edge — unreachable.\nThe search results table is now wrapped in a both-axis scroll area\n(narrow windows scroll horizontally), and the RSS Title remainder\ncolumn is non-resizable so it re-fills after resize (regression-tested\noffscreen)."
-- semver: 18.2.1
+- semver: 18.2.1-1
   date: 2026-08-30T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -514,7 +514,7 @@
   changes:
     - note: "**Results table dead space**: after a window resize/maximize, the\ntable ended early and left a large empty band after the Actions\ncolumn. The Name remainder column is now non-resizable, so egui\nre-computes it every frame to fill the window (regression-tested via\noffscreen render)."
     - note: "**Settings Save button**: right-aligned on its own row — no more\norphaned button floating mid-panel on wide windows."
-- semver: 18.2.0
+- semver: 18.2.0-1
   date: 2026-08-25T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -538,7 +538,7 @@
     - note: "User guide (`GUIDE.md`), bug-report & feature templates, dependabot,\nautomated release workflow (binary + AppImage + sha256sums per tag)"
     - note: "Performance: one filter/sort pass per frame shared by all consumers;\nresults shared via `Arc` (refcount bumps instead of deep copies);\nper-frame `Config` clone removed from the table hot path"
     - note: "Dependencies: reqwest 0.13, quick-xml 0.41, tray-icon 0.24"
-- semver: 18.1.5
+- semver: 18.1.5-1
   date: 2026-08-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -546,7 +546,7 @@
     distributions: [unstable]
   changes:
     - note: "SVG-only controls and data typography finished"
-- semver: 18.1.4
+- semver: 18.1.4-1
   date: 2026-08-22T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -554,7 +554,7 @@
     distributions: [unstable]
   changes:
     - note: "Replaced all remaining font glyphs with Lucide SVG icons"
-- semver: 18.1.3
+- semver: 18.1.3-1
   date: 2026-08-21T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -562,7 +562,7 @@
     distributions: [unstable]
   changes:
     - note: "HTML entity decoding in titles + design-review fixes"
-- semver: 18.1.2
+- semver: 18.1.2-1
   date: 2026-08-21T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
@@ -570,7 +570,7 @@
     distributions: [unstable]
   changes:
     - note: "Full-row clickability on favorites; headless click-registration tests"
-- semver: 18.1.1
+- semver: 18.1.1-1
   date: 2026-08-21T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:

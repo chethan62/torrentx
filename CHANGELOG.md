@@ -38,8 +38,11 @@ versions follow [SemVer](https://semver.org/).
 - Package metadata: the .deb carries `copyright` and the nfpm-generated
   `changelog.Debian.gz`; the .rpm marks `/usr/share/doc/torrentx/*` `%doc` and
   has a `%changelog`, produced from CHANGELOG.md by `scripts/changelog-yaml.py`
-  (`packaging/changelog.yaml`, checked by CI). lintian and rpmlint now exit 0
-  (were 2 and 64).
+  (`packaging/changelog.yaml`, checked by CI). The changelog entry carries the
+  RPM release (`18.12.0-1`) so rpmlint no longer reports
+  `incoherent-version-in-changelog`, and both packages ship a compressed
+  `torrentx.1` man page (`packaging/torrentx.1`). lintian and rpmlint now exit
+  0 (were 2 and 64).
 
 ## [18.12.0] — 2026-12-14
 
