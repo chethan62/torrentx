@@ -1,3 +1,19 @@
+- semver: 18.13.0-1
+  date: 2026-12-15T00:00:00Z
+  packager: "chethan62 <chethan62@users.noreply.github.com>"
+  deb:
+    urgency: medium
+    distributions: [unstable]
+  changes:
+    - note: "**The release \"heal\" job could never work.** It called `gh run rerun`\nfrom inside the very run it wanted to re-run, and GitHub refuses that\n(\"cannot be rerun; This workflow is already running\") — both times it\nfired it exited 1 and left the release incomplete until someone\npressed re-run by hand. It is gone; the watchdog workflow now also\ntriggers on `workflow_run` completion of Release, which is a separate\nrun and is allowed to re-run the failed one, while the 30-minute cron\nstays as the fallback."
+    - note: "One `send_text` helper replaces six copies of the request → status →\nbody error chain in the native sources and JSON indexers; every\nfailure still reads `<source>: <why>` with the URL stripped."
+    - note: "The `uuid` dependency is gone — the About panel's install ID is 32 hex\nchars from std's OS-seeded `RandomState`, which is the only thing it\nwas used for."
+    - note: "Player and Jackett share one `free_port`; the theme table is one data\ntable instead of four parallel 19-arm matches (palettes verified\nbyte-identical)."
+    - note: "Column layout is one `columns` list in the config (`name`, `shown`,\n`width`) instead of `col_order` + `col_widths` + six `col_*` booleans;\nan old config is folded into it on load, and the Settings reorder\nswaps entries in the list directly (no `apply_col_order` pass)."
+    - note: "One `sha256sums.txt` for the whole release, covering all seven\nbinaries, built once by `scripts/release-checksums.sh` after the four\nbuild jobs — they publish binaries only. The per-platform\n`sha256sums-{macos,windows,freebsd}.txt` files are gone; the macOS and\ngeneric `sha256sum -c` lines in the README use the one file."
+    - note: "Deleted the three egui-probe tests that never imported `torrentx`\n(`click_repro`, `row_hit_bands`, `favorites_row_hit`) and the stale\n`.interface-design/` note (it described egui 0.36 on a 0.38 tree)."
+    - note: "The Android APK is published on every release as\n`TorrentX-<version>-arm64-android.apk`: a `build-android` job in\n`release.yml` builds it signed (keystore in the\n`ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` repo secrets),\nverifies the signature and manifest version with `apksigner`/`aapt2`,\nand uploads it; `sha256sums.txt` and the completeness gate now cover\nit too."
+    - note: "Package metadata: the .deb carries `copyright` and the nfpm-generated\n`changelog.Debian.gz`; the .rpm marks `/usr/share/doc/torrentx/*`\n`%doc` and has a `%changelog`, produced from CHANGELOG.md by\n`scripts/changelog-yaml.py` (`packaging/changelog.yaml`, checked by\nCI). The changelog entry carries the RPM release (`18.12.0-1`) so\nrpmlint no longer reports `incoherent-version-in-changelog`, and both\npackages ship a compressed `torrentx.1` man page\n(`packaging/torrentx.1`). lintian and rpmlint now exit 0 (were 2 and\n64)."
 - semver: 18.12.0-1
   date: 2026-12-14T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"

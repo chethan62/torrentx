@@ -45,6 +45,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.13.0" date="2026-12-15">
+      <description>
+        <p>A signed Android APK is published with every release, alongside one sha256sums.txt covering all eight binaries.</p>
+        <p>The .deb and .rpm carry a copyright file, a changelog and a torrentx(1) man page; column layout is one config list and the theme table is data.</p>
+      </description>
+    </release>
     <release version="18.12.0" date="2026-12-14">
       <description>
         <p>A FreeBSD x86-64 build, published as a tarball alongside the Linux, Windows and macOS artefacts.</p>
