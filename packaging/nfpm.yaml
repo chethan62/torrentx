@@ -7,13 +7,16 @@ section: net
 priority: optional
 maintainer: chethan62 <chethan62@users.noreply.github.com>
 description: |
-  Torrent search client for Jackett.
-  Native egui window over your Jackett indexers (or the two sources built in),
-  with results streaming in per tracker, filters, favourites, RSS and a detail
+  Torrent search client for Jackett
+  Native desktop window over your Jackett indexers (or the two sources built in),
+  with results streaming in per tracker, filters, favorites, RSS and a detail
   panel. No Electron, no browser.
 vendor: chethan62
 homepage: https://github.com/chethan62/torrentx
 license: MIT OR Apache-2.0
+# chglog YAML from scripts/changelog-yaml.py: nfpm writes the RPM %changelog
+# and the Debian changelog.gz from it.
+changelog: packaging/changelog.yaml
 # The release binary links only libgcc/libm/libc — winit, xkbcommon and ALSA come
 # in statically — so there is no library list to declare.
 contents:
@@ -27,15 +30,55 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/torrentx.svg
   - src: assets/io.github.chethan62.torrentx.metainfo.xml
     dst: /usr/share/metainfo/io.github.chethan62.torrentx.metainfo.xml
+  # /usr/share/doc files: nfpm's `type: doc` exists only for RPM (it marks the
+  # entry %doc, which rpmlint requires); in a deb the same files must be plain
+  # entries, so each one appears twice under its own packager.
+  - src: packaging/copyright
+    dst: /usr/share/doc/torrentx/copyright
+    packager: deb
+  - src: packaging/copyright
+    dst: /usr/share/doc/torrentx/copyright
+    type: doc
+    packager: rpm
   - src: LICENSE
     dst: /usr/share/doc/torrentx/LICENSE
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/doc/torrentx/LICENSE
+    type: doc
+    packager: rpm
   - src: LICENSE-MIT
     dst: /usr/share/doc/torrentx/LICENSE-MIT
+    packager: deb
+  - src: LICENSE-MIT
+    dst: /usr/share/doc/torrentx/LICENSE-MIT
+    type: doc
+    packager: rpm
   - src: LICENSE-APACHE
     dst: /usr/share/doc/torrentx/LICENSE-APACHE
+    packager: deb
+  - src: LICENSE-APACHE
+    dst: /usr/share/doc/torrentx/LICENSE-APACHE
+    type: doc
+    packager: rpm
   - src: assets/NotoSansCJKjp-subset.LICENSE.txt
     dst: /usr/share/doc/torrentx/NotoSansCJKjp-subset.LICENSE.txt
+    packager: deb
+  - src: assets/NotoSansCJKjp-subset.LICENSE.txt
+    dst: /usr/share/doc/torrentx/NotoSansCJKjp-subset.LICENSE.txt
+    type: doc
+    packager: rpm
   - src: assets/Lucide.ISC.LICENSE.txt
     dst: /usr/share/doc/torrentx/Lucide.ISC.LICENSE.txt
+    packager: deb
+  - src: assets/Lucide.ISC.LICENSE.txt
+    dst: /usr/share/doc/torrentx/Lucide.ISC.LICENSE.txt
+    type: doc
+    packager: rpm
   - src: docs/licenses.md
     dst: /usr/share/doc/torrentx/licenses.md
+    packager: deb
+  - src: docs/licenses.md
+    dst: /usr/share/doc/torrentx/licenses.md
+    type: doc
+    packager: rpm
