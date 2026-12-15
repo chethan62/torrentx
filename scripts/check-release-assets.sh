@@ -20,10 +20,7 @@ torrentx-$v-1.x86_64.rpm
 TorrentX-$v-windows-x64.zip
 TorrentX-$v-arm64-mac.dmg
 torrentx-v$v-x86_64-freebsd.tar.gz
-sha256sums.txt
-sha256sums-macos.txt
-sha256sums-windows.txt
-sha256sums-freebsd.txt"
+sha256sums.txt"
 
 have=$(gh release view "$tag" -R "$repo" --json assets -q '.assets[].name' 2>/dev/null || true)
 # A tag that published nothing at all is just as broken as a partial one, and

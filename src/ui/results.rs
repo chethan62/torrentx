@@ -92,16 +92,6 @@ impl App {
         let s_dir = self.search.s_dir.clone();
         let rh = self.cfg.row_height;
         let fsz = self.cfg.font_size;
-        // Only the column-visibility flags are needed (NOT a full Config
-        // clone — that would copy history/favorites/rss every frame).
-        let col_shown = (
-            self.cfg.col_tracker,
-            self.cfg.col_size,
-            self.cfg.col_leech,
-            self.cfg.col_ratio,
-            self.cfg.col_health,
-            self.cfg.col_date,
-        );
         let sel = self.ui.selected;
         let det_open = self.ui.detail_open;
         // Use visual tokens for animation easing
@@ -133,24 +123,17 @@ impl App {
         // Visible columns in user-configured order
         let cols: Vec<TableCol> = self
             .cfg
-            .col_order
+            .columns
             .iter()
-            .filter_map(|n| TableCol::from_name(n))
-            .filter(|c| {
+            .filter_map(|k| TableCol::from_name(&k.name).map(|c| (c, k.shown)))
+            .filter(|(c, shown)| {
                 if phone {
                     matches!(c, TableCol::Name | TableCol::Size | TableCol::Seeds)
                 } else {
-                    match c {
-                        TableCol::Name | TableCol::Seeds => true,
-                        TableCol::Tracker => col_shown.0,
-                        TableCol::Size => col_shown.1,
-                        TableCol::Leech => col_shown.2,
-                        TableCol::Ratio => col_shown.3,
-                        TableCol::Health => col_shown.4,
-                        TableCol::Date => col_shown.5,
-                    }
+                    matches!(c, TableCol::Name | TableCol::Seeds) || *shown
                 }
             })
+            .map(|(c, _)| c)
             .collect();
 
         // egui_extras' table always sums to the width it is given and its own
@@ -165,15 +148,15 @@ impl App {
         if self.ui.col_w_sig != Some(sig) || self.ui.col_w.len() != cols.len() {
             // Never below the floor: egui_extras builds a `min..=max` range from
             // exact+at_least and panics when a column's seed width is under it.
-            // Per-column, keyed by name: a hidden or reordered column keeps its
-            // width, and a config written before this existed just has no keys.
+            // Per-column, stored in that column's entry in `cfg.columns`: a
+            // hidden or reordered column keeps its width, and a column never
+            // dragged has no stored width.
             self.ui.col_w = cols
                 .iter()
                 .map(|c| {
                     self.cfg
-                        .col_widths
-                        .get(c.key())
-                        .map(|w| crate::config::clamp_col_width(*w))
+                        .col_width(*c)
+                        .map(crate::config::clamp_col_width)
                         .unwrap_or(c.width().max(COL_MIN_W))
                 })
                 .collect();
@@ -200,7 +183,7 @@ impl App {
             }
         }
         let base_now: f32 = widths.iter().sum::<f32>() + action_w;
-        if !self.cfg.col_widths.contains_key(TableCol::Name.key())
+        if self.cfg.col_width(TableCol::Name).is_none()
             && let Some(i) = cols.iter().position(|c| *c == TableCol::Name)
             && (viewport_w - base_now) > 0.0
         {
@@ -441,11 +424,11 @@ impl App {
                 // Persist once per drag, not per frame: `save_cfg` does a fsync +
                 // rename, which is far too heavy for a 60 fps path.
                 self.ui.col_w = widths.clone();
-                self.cfg.col_widths = cols
-                    .iter()
-                    .zip(widths.iter())
-                    .map(|(c, w)| (c.key().to_string(), *w))
-                    .collect();
+                for (c, w) in cols.iter().zip(widths.iter()) {
+                    if let Some(k) = self.cfg.columns.iter_mut().find(|k| k.name == c.label()) {
+                        k.width = Some(*w);
+                    }
+                }
                 if let Err(e) = crate::config::save_cfg(&self.cfg) {
                     eprintln!("save column widths: {e}");
                 }

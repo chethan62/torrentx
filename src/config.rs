@@ -7,6 +7,18 @@ pub(crate) const ROW_HEIGHT_COMPACT: f32 = 32.0;
 pub(crate) const ROW_HEIGHT_NORMAL: f32 = 44.0;
 pub(crate) const ROW_HEIGHT_ROOMY: f32 = 56.0;
 
+/// One results-table column, in display order (position in `Config::columns`).
+/// `width: None` means the built-in width (Name also stretches into the
+/// leftover space until it has one).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct ColState {
+    pub(crate) name: String,
+    #[serde(default = "default_true")]
+    pub(crate) shown: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) width: Option<f32>,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 // Struct-level default: a hand-written or test config may name only the fields it
 // changes, and everything else comes from `Default for Config`.
@@ -40,11 +52,6 @@ pub(crate) struct Config {
     /// configured indexer; the name is kept so the choice survives restarts.
     #[serde(default)]
     pub(crate) disabled_indexers: Vec<String>,
-    /// Results-table column widths keyed by column name (`"name"`, `"seeds"`, …).
-    /// Keyed, not positional: hiding a column or reordering them must not throw
-    /// the other widths away. Missing keys use the built-in width.
-    #[serde(default)]
-    pub(crate) col_widths: std::collections::BTreeMap<String, f32>,
     pub(crate) page_size: usize,
     pub(crate) row_height: f32,
     pub(crate) font_size: f32,
@@ -55,12 +62,6 @@ pub(crate) struct Config {
     #[serde(default = "default_ui_scale")]
     pub(crate) ui_scale: f32,
     pub(crate) show_cat_bar: bool,
-    pub(crate) col_tracker: bool,
-    pub(crate) col_size: bool,
-    pub(crate) col_leech: bool,
-    pub(crate) col_ratio: bool,
-    pub(crate) col_health: bool,
-    pub(crate) col_date: bool,
     #[serde(default)]
     pub(crate) rss_feeds: Vec<RssFeedConfig>,
     /// RSS auto-refresh interval in seconds (0 = never auto-refresh).
@@ -69,9 +70,11 @@ pub(crate) struct Config {
     /// Custom accent color (RGB) overriding the theme default; None = theme default.
     #[serde(default)]
     pub(crate) accent: Option<[u8; 3]>,
-    /// Column display order (names of TableCol), left to right.
-    #[serde(default)]
-    pub(crate) col_order: Vec<String>,
+    /// Results-table columns, left to right: the single store for order,
+    /// visibility and dragged width (replaces col_order + col_widths + six
+    /// col_* booleans; `parse_config` migrates an old file). Missing in an old
+    /// file → the struct-level default (`Config::default().columns`).
+    pub(crate) columns: Vec<ColState>,
     /// Android only: status-bar height in points, used when the platform
     /// reports no safe-area inset (egui-winit publishes those on iOS alone).
     /// Measured with `dumpsys window` on a 1080x2376 / density-480 phone, where
@@ -121,22 +124,15 @@ impl Default for Config {
             dedupe: true,
             source_fails: std::collections::BTreeMap::new(),
             disabled_indexers: Vec::new(),
-            col_widths: std::collections::BTreeMap::new(),
             page_size: 50,
             row_height: ROW_HEIGHT_NORMAL,
             font_size: 14.0,
             ui_scale: 1.0,
             show_cat_bar: true,
-            col_tracker: true,
-            col_size: true,
-            col_leech: true,
-            col_ratio: true,
-            col_health: true,
-            col_date: true,
             rss_feeds: vec![],
             rss_refresh_secs: default_rss_refresh(),
             accent: None,
-            col_order: default_col_order(),
+            columns: default_columns(),
             android_inset_top: default_android_inset_top(),
             android_inset_bottom: default_android_inset_bottom(),
             check_updates: true,
@@ -194,7 +190,7 @@ pub(crate) fn load_cfg() -> Config {
     let backup = backup_path();
     let (raw, mut restored) = read_config_or_backup(&path, backup.as_deref());
     let mut c: Config = match &raw {
-        Some(s) => match serde_json::from_str(s) {
+        Some(s) => match parse_config(s) {
             Ok(c) => c,
             Err(e) => {
                 // Never silently destroy the user's settings. Keep a copy of the
@@ -267,13 +263,10 @@ pub(crate) fn load_cfg() -> Config {
     if !restored && raw.is_none() && !crate::android_backup::is_granted() {
         crate::android_backup::request_permission();
     }
-    // Heal old configs: empty col_order (pre-column-reorder) → default order.
-    c = heal_col_order(c);
-    // Stored widths are clamped when rendered, so a stale out-of-range value (an
-    // old build stretched Name to 1143) made the first drag jump to the clamp
-    // instead of following the pointer. Clamp once, on load, so what is saved is
-    // what is drawn.
-    c = heal_col_widths(c);
+    // Heal the stored columns: default when absent, missing ones appended,
+    // widths clamped (an old build stretched Name to 1143; clamped once, on
+    // load, so what is saved is what is drawn).
+    c = heal_columns(c);
     // First run: mint the anonymous per-install ID and persist it.
     if c.install_id.is_empty() {
         c.install_id = new_install_id();
@@ -299,37 +292,111 @@ fn new_install_id() -> String {
     format!("{a:016x}{:016x}", seeded(a))
 }
 
-/// Bring stored column widths inside the same bounds the table renders with.
-/// Pure and testable.
-pub(crate) fn heal_col_widths(mut c: Config) -> Config {
-    c.col_widths
-        .values_mut()
-        .for_each(|w| *w = clamp_col_width(*w));
-    c
+/// Parse a config file, folding an old file's three column stores (col_order,
+/// col_widths and the six col_* booleans) into `columns` so a saved layout is
+/// kept across the schema change. Pure and testable.
+pub(crate) fn parse_config(s: &str) -> Result<Config, serde_json::Error> {
+    let mut v: serde_json::Value = serde_json::from_str(s)?;
+    migrate_legacy_columns(&mut v);
+    serde_json::from_value(v)
 }
 
-/// Heal a config whose column order is missing or incomplete (old configs, hand
-/// edits). Pure and testable.
+fn migrate_legacy_columns(v: &mut serde_json::Value) {
+    let Some(o) = v.as_object_mut() else { return };
+    if o.contains_key("columns") {
+        return;
+    }
+    let order: Vec<String> = o
+        .remove("col_order")
+        .and_then(|x| serde_json::from_value(x).ok())
+        .unwrap_or_default();
+    let widths: std::collections::BTreeMap<String, f32> = o
+        .remove("col_widths")
+        .and_then(|x| serde_json::from_value(x).ok())
+        .unwrap_or_default();
+    // col_tracker, col_size, … ; a missing flag meant shown.
+    let mut shown = std::collections::BTreeMap::new();
+    for name in default_col_order() {
+        let key = format!("col_{}", name.to_ascii_lowercase());
+        shown.insert(
+            name,
+            o.remove(&key).and_then(|x| x.as_bool()).unwrap_or(true),
+        );
+    }
+    if order.is_empty() && widths.is_empty() && shown.values().all(|&s| s) {
+        return; // a fresh/partial config: the defaults apply
+    }
+    // Missing known columns are appended, as `heal_columns` would do — their
+    // col_* flags still apply.
+    let mut order = order;
+    for name in default_col_order() {
+        if !order.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
+            order.push(name);
+        }
+    }
+    let cols: Vec<ColState> = order
+        .into_iter()
+        .map(|name| {
+            let width = widths.get(&name.to_ascii_lowercase()).copied();
+            let shown = shown.get(&name).copied().unwrap_or(true);
+            ColState { name, shown, width }
+        })
+        .collect();
+    if let Ok(cols) = serde_json::to_value(cols) {
+        o.insert("columns".into(), cols);
+    }
+}
+
+/// Heal stored columns (old configs, hand edits). Pure and testable.
 ///
-/// An EMPTY list gets the default order; a PARTIAL list gets the missing columns
-/// appended. Without that, a column absent from the stored order could never be
-/// displayed again — its Settings toggle would flip and nothing would appear.
-pub(crate) fn heal_col_order(mut c: Config) -> Config {
+/// An EMPTY list gets the default columns; a PARTIAL list gets the missing ones
+/// appended (a column absent from the stored list could never be displayed
+/// again — its Settings toggle would flip and nothing would appear). Unknown
+/// and duplicate names are dropped and stored widths clamped to the drag range.
+pub(crate) fn heal_columns(mut c: Config) -> Config {
     let known = default_col_order();
-    if c.col_order.is_empty() {
-        c.col_order = known;
+    if c.columns.is_empty() {
+        c.columns = default_columns();
         return c;
     }
     for name in &known {
-        if !c.col_order.iter().any(|n| n.eq_ignore_ascii_case(name)) {
-            c.col_order.push(name.clone());
+        if !c.columns.iter().any(|k| k.name.eq_ignore_ascii_case(name)) {
+            c.columns.push(ColState {
+                name: name.clone(),
+                shown: true,
+                width: None,
+            });
         }
     }
-    // Keep only real columns, and only once each.
     let mut seen = std::collections::HashSet::new();
-    c.col_order
-        .retain(|n| known.iter().any(|k| k == n) && seen.insert(n.clone()));
+    c.columns
+        .retain(|k| known.iter().any(|n| n == &k.name) && seen.insert(k.name.clone()));
+    for k in &mut c.columns {
+        k.width = k.width.map(clamp_col_width);
+    }
     c
+}
+
+/// All columns, in the default order, all shown, no stored widths.
+pub(crate) fn default_columns() -> Vec<ColState> {
+    default_col_order()
+        .into_iter()
+        .map(|name| ColState {
+            name,
+            shown: true,
+            width: None,
+        })
+        .collect()
+}
+
+impl Config {
+    /// Stored width for a column, if the user ever dragged its divider.
+    pub(crate) fn col_width(&self, c: crate::jackett::TableCol) -> Option<f32> {
+        self.columns
+            .iter()
+            .find(|k| k.name == c.label())
+            .and_then(|k| k.width)
+    }
 }
 
 /// The canonical column order, used as the default and to heal old configs.
@@ -427,7 +494,7 @@ pub(crate) fn backup_path() -> Option<std::path::PathBuf> {
 fn config_from_backup(backup: Option<&std::path::Path>) -> Option<(std::path::PathBuf, Config)> {
     let b = backup?;
     let s = fs::read_to_string(b).ok()?;
-    let c = serde_json::from_str(&s).ok()?;
+    let c = parse_config(&s).ok()?;
     Some((b.to_path_buf(), c))
 }
 
@@ -523,23 +590,58 @@ fn save_to(p: &std::path::Path, c: &Config) -> Result<(), String> {
 mod col_width_tests {
     use super::*;
 
-    /// Widths are keyed by column name so hiding or reordering a column does not
-    /// throw the others away, and a config predating the field still parses.
+    /// Order, shown and width round-trip in one list; a config without it gets
+    /// the defaults.
     #[test]
-    fn widths_are_keyed_and_a_config_without_them_still_parses() {
+    fn columns_round_trip_and_a_config_without_them_still_parses() {
         let mut c = Config::default();
-        c.col_widths.insert("name".into(), 300.0);
-        c.col_widths.insert("seeds".into(), 80.0);
+        c.columns
+            .iter_mut()
+            .find(|k| k.name == "Name")
+            .unwrap()
+            .width = Some(300.0);
+        c.columns
+            .iter_mut()
+            .find(|k| k.name == "Tracker")
+            .unwrap()
+            .shown = false;
+        c.columns.swap(1, 2);
         let json = serde_json::to_string(&c).unwrap();
-        assert_eq!(
-            serde_json::from_str::<Config>(&json).unwrap().col_widths,
-            c.col_widths
-        );
+        let back = parse_config(&json).unwrap();
+        assert_eq!(back.columns, c.columns);
 
-        let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
-        v.as_object_mut().unwrap().remove("col_widths");
-        let old: Config = serde_json::from_str(&v.to_string()).unwrap();
-        assert!(old.col_widths.is_empty());
+        let old: Config = serde_json::from_str(r#"{"jackett_url":"http://x"}"#).unwrap();
+        assert_eq!(old.columns, default_columns());
+    }
+
+    /// A file written before `columns`: order from col_order, widths from
+    /// col_widths (keyed by lowercase name), visibility from the col_* flags.
+    /// Folding them into the one list must not lose any of the three.
+    #[test]
+    fn an_old_config_migrates_to_the_single_column_list() {
+        let old = r#"{
+            "col_order": ["Tracker", "Name", "Seeds", "Size"],
+            "col_widths": {"name": 300.0, "seeds": 80.0},
+            "col_tracker": true, "col_size": false, "col_leech": true,
+            "col_ratio": true, "col_health": false, "col_date": true
+        }"#;
+        let c = heal_columns(parse_config(old).unwrap());
+        assert_eq!(
+            c.columns
+                .iter()
+                .map(|k| k.name.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "Tracker", "Name", "Seeds", "Size", "Leech", "Ratio", "Health", "Date"
+            ]
+        );
+        let get = |n: &str| c.columns.iter().find(|k| k.name == n).unwrap();
+        assert_eq!(get("Name").width, Some(300.0));
+        assert_eq!(get("Seeds").width, Some(80.0));
+        assert_eq!(get("Tracker").width, None);
+        assert!(!get("Size").shown);
+        assert!(!get("Health").shown);
+        assert!(get("Tracker").shown && get("Date").shown);
     }
 
     #[test]
@@ -582,7 +684,7 @@ mod scale_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::{Config, default_col_order, heal_col_order};
+    use super::{ColState, Config, default_col_order, heal_columns};
 
     /// The bug-report tag is 32 hex chars and two installs must not share one.
     #[test]
@@ -699,46 +801,58 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn col(name: &str) -> ColState {
+        ColState {
+            name: name.into(),
+            shown: true,
+            width: None,
+        }
+    }
+    fn names(c: &Config) -> Vec<&str> {
+        c.columns.iter().map(|k| k.name.as_str()).collect()
+    }
+
     #[test]
-    fn heal_fills_empty_col_order() {
+    fn heal_fills_empty_columns() {
         let mut c = Config::default();
-        c.col_order.clear();
-        let healed = heal_col_order(c);
-        assert_eq!(healed.col_order, default_col_order());
-        assert_eq!(healed.col_order.len(), 8);
-        assert_eq!(healed.col_order[0], "Name");
+        c.columns.clear();
+        let healed = heal_columns(c);
+        assert_eq!(names(&healed), default_col_order());
     }
 
     #[test]
     fn heal_preserves_custom_order_and_appends_missing() {
-        // A stored order naming only some columns keeps its own prefix order and
+        // A stored list naming only some columns keeps its own prefix order and
         // gets the rest appended. Previously a partial list hid the unnamed columns
         // for good: their Settings toggles flipped and nothing ever appeared.
-        let healed = heal_col_order(Config {
-            col_order: vec!["Seeds".into(), "Name".into()],
+        let healed = heal_columns(Config {
+            columns: vec![col("Seeds"), col("Name")],
             ..Config::default()
         });
-        assert_eq!(&healed.col_order[..2], &["Seeds", "Name"]);
-        assert_eq!(healed.col_order.len(), default_col_order().len());
+        assert_eq!(&names(&healed)[..2], &["Seeds", "Name"]);
+        assert_eq!(healed.columns.len(), default_col_order().len());
         for c in default_col_order() {
-            assert!(healed.col_order.contains(&c), "{c} must stay reachable");
+            assert!(
+                names(&healed).contains(&c.as_str()),
+                "{c} must stay reachable"
+            );
         }
     }
 
     #[test]
     fn heal_drops_unknown_columns_and_duplicates() {
-        let healed = heal_col_order(Config {
-            col_order: vec!["Name".into(), "Nope".into(), "Name".into(), "Seeds".into()],
+        let healed = heal_columns(Config {
+            columns: vec![col("Name"), col("Nope"), col("Name"), col("Seeds")],
             ..Config::default()
         });
-        assert_eq!(&healed.col_order[..2], &["Name", "Seeds"]);
-        assert!(!healed.col_order.iter().any(|n| n == "Nope"));
-        assert_eq!(healed.col_order.len(), default_col_order().len());
+        assert_eq!(&names(&healed)[..2], &["Name", "Seeds"]);
+        assert!(!names(&healed).contains(&"Nope"));
+        assert_eq!(healed.columns.len(), default_col_order().len());
     }
 
     #[test]
-    fn default_config_has_full_col_order() {
-        assert_eq!(Config::default().col_order, default_col_order());
+    fn default_config_has_full_column_list() {
+        assert_eq!(names(&Config::default()), default_col_order());
     }
 
     #[test]
@@ -777,50 +891,51 @@ mod tests {
     #[test]
     fn heal_drops_unknown_columns_and_appends_missing_ones_once() {
         let c = Config {
-            col_order: vec![
-                "Tracker".to_string(),
-                "GoneColumn".to_string(),
-                "Tracker".to_string(), // duplicate
-                "Seeds".to_string(),
+            columns: vec![
+                col("Tracker"),
+                col("GoneColumn"),
+                col("Tracker"),
+                col("Seeds"),
             ],
             ..Default::default()
         };
-        let healed = heal_col_order(c);
+        let healed = heal_columns(c);
         let known = default_col_order();
 
         assert!(
-            !healed.col_order.iter().any(|n| n == "GoneColumn"),
+            !names(&healed).contains(&"GoneColumn"),
             "unknown column survived: {:?}",
-            healed.col_order
+            names(&healed)
         );
         let mut seen = std::collections::HashSet::new();
-        for n in &healed.col_order {
-            assert!(seen.insert(n.clone()), "duplicate column {n}");
+        for n in names(&healed) {
+            assert!(seen.insert(n), "duplicate column {n}");
         }
         // Every known column is present exactly once.
-        assert_eq!(healed.col_order.len(), known.len());
+        assert_eq!(healed.columns.len(), known.len());
         for k in &known {
-            assert!(healed.col_order.contains(k), "missing {k}");
+            assert!(names(&healed).contains(&k.as_str()), "missing {k}");
         }
         // The user's surviving order is kept at the front.
-        assert_eq!(healed.col_order[0], "Tracker");
-        assert_eq!(healed.col_order[1], "Seeds");
+        assert_eq!(names(&healed)[0], "Tracker");
+        assert_eq!(names(&healed)[1], "Seeds");
     }
-}
-
-#[cfg(test)]
-mod col_width_heal_tests {
-    use super::{Config, heal_col_widths};
 
     /// A width saved by a build that stretched the Name column (1143) must load
     /// as the clamp, or the first drag of that divider jumps instead of tracking.
     #[test]
     fn stale_widths_load_inside_the_render_bounds() {
         let mut c = Config::default();
-        c.col_widths.insert("name".into(), 1143.4688);
-        c.col_widths.insert("size".into(), f32::NAN);
-        let healed = heal_col_widths(c);
-        assert_eq!(healed.col_widths["name"], 900.0);
-        assert_eq!(healed.col_widths["size"], 120.0);
+        for k in &mut c.columns {
+            k.width = match k.name.as_str() {
+                "Name" => Some(1143.4688),
+                "Size" => Some(f32::NAN),
+                _ => None,
+            };
+        }
+        let healed = heal_columns(c);
+        let get = |n: &str| healed.columns.iter().find(|k| k.name == n).unwrap();
+        assert_eq!(get("Name").width, Some(900.0));
+        assert_eq!(get("Size").width, Some(120.0));
     }
 }

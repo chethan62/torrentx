@@ -180,8 +180,8 @@ ver=$(curl -sI https://github.com/chethan62/torrentx/releases/latest \
         | grep -i '^location:' | sed 's|.*/tag/v||' | tr -d '\r')
 base=https://github.com/chethan62/torrentx/releases/latest/download
 curl -LO "$base/TorrentX-$ver-arm64-mac.dmg"
-curl -LO "$base/sha256sums-macos.txt"
-shasum -a 256 -c sha256sums-macos.txt
+curl -LO "$base/sha256sums.txt"
+grep arm64-mac.dmg sha256sums.txt | shasum -a 256 -c -
 open "TorrentX-$ver-arm64-mac.dmg"        # then drag TorrentX into /Applications
 ```
 
