@@ -35,6 +35,11 @@ versions follow [SemVer](https://semver.org/).
 - Deleted the three egui-probe tests that never imported `torrentx`
   (`click_repro`, `row_hit_bands`, `favorites_row_hit`) and the stale
   `.interface-design/` note (it described egui 0.36 on a 0.38 tree).
+- Package metadata: the .deb carries `copyright` and the nfpm-generated
+  `changelog.Debian.gz`; the .rpm marks `/usr/share/doc/torrentx/*` `%doc` and
+  has a `%changelog`, produced from CHANGELOG.md by `scripts/changelog-yaml.py`
+  (`packaging/changelog.yaml`, checked by CI). lintian and rpmlint now exit 0
+  (were 2 and 64).
 
 ## [18.12.0] — 2026-12-14
 

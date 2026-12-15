@@ -1,0 +1,18 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: torrentx
+Upstream-Contact: chethan62 <chethan62@users.noreply.github.com>
+Source: https://github.com/chethan62/torrentx
+Comment: Native egui torrent search client for Jackett (plus two built-in
+ sources and user-defined JSON indexers).
+
+Files: *
+Copyright: 2026 chethan62
+License: MIT or Apache-2.0
+ TorrentX is dual-licensed under either the MIT license or the Apache
+ License, Version 2.0, at your option.
+ .
+ On Debian systems, the full text of the Apache License, Version 2.0 ships
+ in /usr/share/common-licenses/Apache-2.0. The MIT license text is in
+ /usr/share/doc/torrentx/LICENSE-MIT and the full notices, including the
+ bundled font (SIL OFL 1.1) and icon (ISC, Lucide) licenses, are in
+ /usr/share/doc/torrentx/licenses.md.

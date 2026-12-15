@@ -100,6 +100,14 @@ jobs:
       - name: Doc anchor fixtures
         run: ./scripts/test-doc-anchors.py
 
+      - name: Packaging changelog is current
+        run: |
+          if ! python3 scripts/changelog-yaml.py | diff -u packaging/changelog.yaml -; then
+            echo "FAIL: run: python3 scripts/changelog-yaml.py > packaging/changelog.yaml"
+            exit 1
+          fi
+          echo "packaging-changelog: ok"
+
       # .gitignore covers the normal case; this catches `git add -f` and a stale
       # index, which is how #184 shipped a .pyc that no other check looked at.
       - name: No committed bytecode
