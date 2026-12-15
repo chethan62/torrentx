@@ -35,6 +35,12 @@ versions follow [SemVer](https://semver.org/).
 - Deleted the three egui-probe tests that never imported `torrentx`
   (`click_repro`, `row_hit_bands`, `favorites_row_hit`) and the stale
   `.interface-design/` note (it described egui 0.36 on a 0.38 tree).
+- The Android APK is published on every release as
+  `TorrentX-<version>-arm64-android.apk`: a `build-android` job in `release.yml`
+  builds it signed (keystore in the `ANDROID_KEYSTORE_BASE64` /
+  `ANDROID_KEYSTORE_PASSWORD` repo secrets), verifies the signature and manifest
+  version with `apksigner`/`aapt2`, and uploads it; `sha256sums.txt` and the
+  completeness gate now cover it too.
 - Package metadata: the .deb carries `copyright` and the nfpm-generated
   `changelog.Debian.gz`; the .rpm marks `/usr/share/doc/torrentx/*` `%doc` and
   has a `%changelog`, produced from CHANGELOG.md by `scripts/changelog-yaml.py`

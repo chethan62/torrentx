@@ -3,7 +3,7 @@
 # assets. Each build job used to upload its own checksum file (linux, macos,
 # windows, freebsd) because it could only hash what it had just built; a user
 # had to pick the right one of four. The build jobs now publish binaries only,
-# and this runs once after all four have finished.
+# and this runs once after all of them have finished.
 #
 #   scripts/release-checksums.sh v18.12.0
 set -eu
@@ -18,7 +18,8 @@ torrentx_${v}_amd64.deb
 torrentx-$v-1.x86_64.rpm
 TorrentX-$v-windows-x64.zip
 TorrentX-$v-arm64-mac.dmg
-torrentx-v$v-x86_64-freebsd.tar.gz"
+torrentx-v$v-x86_64-freebsd.tar.gz
+TorrentX-$v-arm64-android.apk"
 
 have=$(gh release view "$tag" -R "$repo" --json assets -q '.assets[].name' 2>/dev/null || true)
 missing=""
