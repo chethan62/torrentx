@@ -397,20 +397,7 @@ pub(crate) fn fetch(
     for (k, v) in &r.headers {
         req = req.header(k, v);
     }
-    let body = req
-        .timeout(std::time::Duration::from_secs(
-            timeout.min(crate::SOURCE_DEADLINE_SECS),
-        ))
-        .send()
-        .map_err(|e| format!("{}: {}", def.id, crate::sources::net_err(e, timeout)))
-        .and_then(|r| {
-            r.error_for_status()
-                .map_err(|e| format!("{}: {}", def.id, crate::sources::net_err(e, timeout)))
-        })
-        .and_then(|r| {
-            r.text()
-                .map_err(|e| format!("{}: {}", def.id, crate::sources::net_err(e, timeout)))
-        })?;
+    let body = crate::sources::send_text(req, &def.id, timeout)?;
     Ok(keep(def, query, cat, parse(def, &body)))
 }
 

@@ -6,6 +6,24 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **The release "heal" job could never work.** It called `gh run rerun` from inside
+  the very run it wanted to re-run, and GitHub refuses that ("cannot be rerun; This
+  workflow is already running") — both times it fired it exited 1 and left the
+  release incomplete until someone pressed re-run by hand. It is gone; the watchdog
+  workflow now also triggers on `workflow_run` completion of Release, which is a
+  separate run and is allowed to re-run the failed one, while the 30-minute cron
+  stays as the fallback.
+
+### Changed
+- One `send_text` helper replaces six copies of the request → status → body error
+  chain in the native sources and JSON indexers; every failure still reads
+  `<source>: <why>` with the URL stripped.
+- The `uuid` dependency is gone — the About panel's install ID is 32 hex chars from
+  std's OS-seeded `RandomState`, which is the only thing it was used for.
+- Player and Jackett share one `free_port`; the theme table is one data table
+  instead of four parallel 19-arm matches (palettes verified byte-identical).
+
 ## [18.12.0] — 2026-12-14
 
 ### Added

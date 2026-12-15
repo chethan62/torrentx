@@ -5,7 +5,17 @@ name: release watchdog
 # incomplete release, but a human still has to press re-run. This presses it once
 # (the script refuses anything past its first attempt, so a repeat flake shouts
 # instead of looping).
+#
+# Two triggers, one script:
+#   * `workflow_run` — the instant path. The same job cannot live inside the
+#     Release run: `gh run rerun` refuses a run that is still in progress ("This
+#     workflow is already running"), which a run calling it always is. A separate
+#     workflow that starts when Release completes is allowed to.
+#   * `schedule` — the fallback, for a run whose own event never landed.
 on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -17,6 +27,8 @@ permissions:
 jobs:
   rerun:
     name: re-run a release run a dead runner killed
+    # A green Release needs nothing — do not spend a queue slot on it.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -274,12 +274,29 @@ pub(crate) fn load_cfg() -> Config {
     // instead of following the pointer. Clamp once, on load, so what is saved is
     // what is drawn.
     c = heal_col_widths(c);
-    // First run: mint the anonymous per-install GUID and persist it.
+    // First run: mint the anonymous per-install ID and persist it.
     if c.install_id.is_empty() {
-        c.install_id = uuid::Uuid::new_v4().to_string();
+        c.install_id = new_install_id();
         let _ = save_cfg(&c);
     }
     c
+}
+
+/// 32 hex chars for the About panel's bug-report tag. `std`'s `RandomState` is
+/// seeded from the OS, so this needs no `uuid` crate for one field.
+fn new_install_id() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let seeded = |n: u64| {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(n);
+        h.finish()
+    };
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let a = seeded(nanos ^ (std::process::id() as u64).rotate_left(32));
+    format!("{a:016x}{:016x}", seeded(a))
 }
 
 /// Bring stored column widths inside the same bounds the table renders with.
@@ -566,6 +583,16 @@ mod scale_tests {
 #[cfg(test)]
 mod tests {
     use super::{Config, default_col_order, heal_col_order};
+
+    /// The bug-report tag is 32 hex chars and two installs must not share one.
+    #[test]
+    fn install_id_is_32_hex_and_differs_per_call() {
+        let a = super::new_install_id();
+        let b = super::new_install_id();
+        assert_eq!(a.len(), 32);
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()), "{a}");
+        assert_ne!(a, b, "two calls minted the same install id");
+    }
 
     /// The backup is what a reinstall leans on: a missing config must come back
     /// from it, and a present config must always win over a stale backup.
