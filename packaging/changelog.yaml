@@ -1,3 +1,11 @@
+- semver: 18.13.1-1
+  date: 2026-12-15T00:00:00Z
+  packager: "chethan62 <chethan62@users.noreply.github.com>"
+  deb:
+    urgency: medium
+    distributions: [unstable]
+  changes:
+    - note: "The man page shipped in the 18.13.0 .deb/.rpm still named `torrentx\n18.12.0` in its header (version and date were hard-coded when the page\nwas written); they are now filled from the release version at package\ntime."
 - semver: 18.13.0-1
   date: 2026-12-15T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
