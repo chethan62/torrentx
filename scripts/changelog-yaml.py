@@ -40,7 +40,10 @@ out = []
 for e in entries:
     if not e["date"] or not e["changes"]:
         continue
-    out.append(f"- semver: {e['version']}")
+    # rpmlint's incoherent-version-in-changelog compares the newest entry with
+    # the RPM EVR, and nfpm gives every RPM release 1 — so the semver here
+    # carries that release (`18.12.0-1`), matching `torrentx-18.12.0-1.x86_64.rpm`.
+    out.append(f"- semver: {e['version']}-1")
     out.append(f"  date: {e['date']}T00:00:00Z")
     out.append(f"  packager: {q(PACKAGER)}")
     # The Debian template only writes "<version> <distribution>; urgency=..."

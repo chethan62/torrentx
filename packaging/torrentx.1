@@ -1,0 +1,90 @@
+.TH TORRENTX 1 "2026-12-14" "torrentx 18.12.0" "User Commands"
+.SH NAME
+torrentx \- native torrent search client for Jackett
+.SH SYNOPSIS
+.B torrentx
+[\fIOPTIONS\fR]
+.br
+.B torrentx \-\-search
+.I QUERY
+[\fIOPTIONS\fR]
+.br
+.B torrentx \-\-sources
+.SH DESCRIPTION
+.B torrentx
+is a native desktop torrent search client. It queries a running Jackett
+instance, its two built-in sources (apibay and knaben), and any user-defined
+JSON indexers, then streams results into a sortable table with filters,
+favorites, RSS feeds and a detail panel. A torrent can be sent to a local
+qBittorrent client or streamed with webtorrent and mpv.
+.PP
+With no options a graphical window opens. The
+\fB\-\-search\fR and \fB\-\-sources\fR flags run the same search without a
+window.
+.SH OPTIONS
+.TP
+.B \-\-config \fIpath\fR
+Use an alternate config file instead of
+.IR ~/.config/torrentx/config.json .
+.TP
+.B \-\-minimized
+Start without a window (tray icon only; used by the login autostart).
+.TP
+.B \-\-search \fIquery\fR
+Search every configured source without a window and print the rows.
+.TP
+.B \-\-sources
+List the sources a search will hit, with origin tags.
+.TP
+.B \-\-json
+Print rows as one JSON array (otherwise a one-line summary).
+.TP
+.B \-\-indexer \fIid\fR
+Restrict \fB\-\-search\fR to one source; repeatable.
+.TP
+.B \-\-cat \fIname\fR
+Filter a search by category name (default: All).
+.TP
+.B \-\-timeout \fIsecs\fR
+Override the per-search timeout.
+.TP
+.B \-\-limit \fIn\fR
+Keep the first \fIn\fR rows after dedupe.
+.TP
+.BR \-h ", " \-\-help
+Print help and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.SH CONFIGURATION
+The config file is JSON, created on first run at
+.I ~/.config/torrentx/config.json
+(mode 0600). It stores the Jackett URL and API key, the qBittorrent
+connection, favorites, history, theme and column layout. User-defined JSON
+indexers live in
+.IR ~/.config/torrentx/indexers/ .
+.SH FILES
+.TP
+.I ~/.config/torrentx/config.json
+Application configuration.
+.TP
+.I ~/.config/torrentx/indexers/*.json
+User-defined JSON indexer definitions.
+.TP
+.I ~/.config/torrentx/panic.log
+Written when the process panics.
+.SH EXAMPLES
+.TP
+.B torrentx \-\-search "ubuntu 24.04" \-\-json \-\-limit 10
+Search headlessly and print the first ten rows as JSON.
+.TP
+.B torrentx \-\-sources
+Show every source and whether it is disabled.
+.TP
+.B torrentx \-\-config /tmp/test.json \-\-minimized
+Run a separate profile, starting in the tray.
+.SH SEE ALSO
+.IR mpv (1),
+.IR webtorrent (1).
+.SH AUTHOR
+Written by chethan62. Licensed under MIT OR Apache-2.0.

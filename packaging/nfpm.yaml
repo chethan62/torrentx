@@ -30,6 +30,15 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/torrentx.svg
   - src: assets/io.github.chethan62.torrentx.metainfo.xml
     dst: /usr/share/metainfo/io.github.chethan62.torrentx.metainfo.xml
+  # man pages ship gzipped (lintian: uncompressed-manual-page); the .gz is
+  # generated from packaging/torrentx.1 beside the changelog YAML.
+  - src: packaging/torrentx.1.gz
+    dst: /usr/share/man/man1/torrentx.1.gz
+    packager: deb
+  - src: packaging/torrentx.1.gz
+    dst: /usr/share/man/man1/torrentx.1.gz
+    type: doc
+    packager: rpm
   # /usr/share/doc files: nfpm's `type: doc` exists only for RPM (it marks the
   # entry %doc, which rpmlint requires); in a deb the same files must be plain
   # entries, so each one appears twice under its own packager.

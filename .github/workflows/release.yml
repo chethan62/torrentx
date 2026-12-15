@@ -64,6 +64,7 @@ jobs:
           curl -fsSL https://github.com/goreleaser/nfpm/releases/download/v2.48.0/nfpm_2.48.0_Linux_x86_64.tar.gz \
             | sudo tar xz -C /usr/local/bin nfpm
           python3 scripts/changelog-yaml.py > packaging/changelog.yaml
+          gzip -9n -c packaging/torrentx.1 > packaging/torrentx.1.gz
           TX_VERSION="${TX_VERSION#v}" nfpm pkg --config packaging/nfpm.yaml --packager deb --target dist/
           TX_VERSION="${TX_VERSION#v}" nfpm pkg --config packaging/nfpm.yaml --packager rpm --target dist/
           ls -l dist/
