@@ -497,21 +497,6 @@ pub(crate) fn prune_stream_cache() {
     std::thread::spawn(|| clear_stream_data(&stream_dir()));
 }
 
-/// A free localhost port for webtorrent's streaming server.
-///
-/// Its default is 8000, and a leftover webtorrent (or anything else) on that port
-/// makes it hang at "verifying existing torrent data…" with no player and no
-/// error — measured on this box, where another WebTorrent held 8000 for two
-/// hours. Bind-and-drop leaves a small race, which is fine: the failure is a
-/// missing player, not a wrong file.
-fn free_port() -> Option<u16> {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .ok()?
-        .local_addr()
-        .ok()
-        .map(|a| a.port())
-}
-
 /// magnet or a `.torrent` path — the two things webtorrent-cli streams from.
 fn is_playable(source: &str) -> bool {
     crate::jackett::is_magnet(source) || source.ends_with(".torrent")
@@ -590,7 +575,12 @@ pub(crate) fn start_play(
     let (out, err) = log_stdio();
     let mut child_cmd = Command::new("webtorrent");
     child_cmd.args(&args).arg("--out").arg(&out_dir);
-    if let Some(port) = free_port() {
+    if let Some(port) = crate::jackett::free_port() {
+        // webtorrent's default is 8000, and a leftover process on that port makes
+        // it hang at "verifying existing torrent data…" with no player and no
+        // error — measured on this box, where another WebTorrent held 8000 for two
+        // hours. Bind-and-drop leaves a small race, which is fine: the failure is
+        // a missing player, not a wrong file.
         child_cmd.arg("--port").arg(port.to_string());
     }
     let child = child_cmd

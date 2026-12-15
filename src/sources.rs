@@ -129,7 +129,6 @@ pub(crate) fn fetch(
     cat: &str,
     timeout: u64,
 ) -> Result<Vec<TorrentResult>, String> {
-    let budget = Duration::from_secs(timeout.min(crate::SOURCE_DEADLINE_SECS));
     match id {
         "apibay" => {
             let url = format!(
@@ -137,19 +136,7 @@ pub(crate) fn fetch(
                 urlenc(query),
                 apibay_cat(cat)
             );
-            let body = shared_client()
-                .get(&url)
-                .timeout(budget)
-                .send()
-                .map_err(|e| format!("apibay: {}", net_err(e, timeout)))
-                .and_then(|r| {
-                    r.error_for_status()
-                        .map_err(|e| format!("apibay: {}", net_err(e, timeout)))
-                })
-                .and_then(|r| {
-                    r.text()
-                        .map_err(|e| format!("apibay: {}", net_err(e, timeout)))
-                })?;
+            let body = send_text(shared_client().get(&url), "apibay", timeout)?;
             Ok(parse_apibay(&body)
                 .into_iter()
                 .filter(|r| matches_cat(cat, r.category_desc.as_deref()))
@@ -157,10 +144,8 @@ pub(crate) fn fetch(
         }
         "knaben" => {
             let url = "https://api.knaben.org/v1";
-            let body = shared_client()
-                .post(url)
-                .timeout(budget)
-                .json(&serde_json::json!({
+            let body = send_text(
+                shared_client().post(url).json(&serde_json::json!({
                     "query": query,
                     "searchType": "100%",
                     "orderBy": "seeders",
@@ -168,17 +153,10 @@ pub(crate) fn fetch(
                     "from": 0,
                     "size": 100,
                     "hideUnsafe": false,
-                }))
-                .send()
-                .map_err(|e| format!("knaben: {}", net_err(e, timeout)))
-                .and_then(|r| {
-                    r.error_for_status()
-                        .map_err(|e| format!("knaben: {}", net_err(e, timeout)))
-                })
-                .and_then(|r| {
-                    r.text()
-                        .map_err(|e| format!("knaben: {}", net_err(e, timeout)))
-                })?;
+                })),
+                "knaben",
+                timeout,
+            )?;
             let rows = parse_knaben(&body)?;
             // knaben publishes each hit's category but its request filter wants
             // numeric ids it never documents, so the bucket is applied here.
@@ -189,6 +167,25 @@ pub(crate) fn fetch(
         }
         other => Err(format!("unknown source {other}")),
     }
+}
+
+/// One request → its body text, with every failure tagged `label: <why>`.
+/// The URL never reaches the message (a query can be private), and the timeout
+/// is clamped to the source deadline so no caller can outwait the fan-out.
+pub(crate) fn send_text(
+    req: reqwest::blocking::RequestBuilder,
+    label: &str,
+    timeout: u64,
+) -> Result<String, String> {
+    let budget = Duration::from_secs(timeout.min(crate::SOURCE_DEADLINE_SECS));
+    let err = |e: reqwest::Error| format!("{label}: {}", net_err(e, timeout));
+    req.timeout(budget)
+        .send()
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?
+        .text()
+        .map_err(err)
 }
 
 /// One message per failure mode; never the URL (a query can be private).
