@@ -45,6 +45,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.14.0" date="2026-12-15">
+      <description>
+        <p>Windows arm64 zip added to the release assets, and multi-arch Docker images (amd64 + arm64) published to ghcr.io/chethan62/torrentx.</p>
+      </description>
+    </release>
     <release version="18.13.1" date="2026-12-15">
       <description>
         <p>The torrentx(1) man page in the .deb and .rpm now names the release it shipped in instead of 18.12.0.</p>
