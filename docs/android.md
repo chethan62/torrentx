@@ -46,6 +46,23 @@ chmod 600 ~/.config/torrentx/signing.env ~/.config/torrentx/torrentx-release.jks
 
 `./scripts/build-apk.sh` refuses a release build when `CARGO_APK_RELEASE_KEYSTORE` is unset.
 
+## Release
+
+Every tag's release publishes a signed APK as `TorrentX-<version>-arm64-android.apk`
+(`build-android` in `release.yml`, built on `ubuntu-latest`, which ships the Android SDK
+and NDK). The keystore and its password come from the repo secrets
+`ANDROID_KEYSTORE_BASE64` (base64 of the `.jks`) and `ANDROID_KEYSTORE_PASSWORD`; the
+workflow writes the keystore to `$RUNNER_TEMP`, builds with `./scripts/build-apk.sh
+release`, and checks the APK with `apksigner` and `aapt2` (manifest `versionName` must
+equal the release version). A `workflow_dispatch` run builds the APK as a downloadable
+artefact without publishing it.
+
+```bash
+base64 -w0 ~/.config/torrentx/torrentx-release.jks | gh secret set ANDROID_KEYSTORE_BASE64
+# password from ~/.config/torrentx/signing.env:
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
 ## Verify the artefact
 
 ```bash

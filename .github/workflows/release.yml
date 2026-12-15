@@ -304,6 +304,92 @@ jobs:
           files: |
             dist/*-freebsd.tar.gz
 
+  # The same source builds as a `cdylib` that Android's NativeActivity loads.
+  # Signed with the release keystore from repo secrets (the keystore is never in
+  # the tree — docs/android.md has the local flow). The ubuntu runner ships the
+  # Android SDK and NDK, so no setup action is needed.
+  build-android:
+    name: Android APK (arm64)
+    needs: [build-linux]
+    # `always()` like macOS/FreeBSD: a dispatch run skips build-linux.
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.build-linux.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-release-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-release-cargo-
+
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --version 0.10.0 --locked
+
+      - name: Write the release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/torrentx-release.jks"
+          chmod 600 "$RUNNER_TEMP/torrentx-release.jks"
+
+      - name: Build APK (release, signed)
+        env:
+          CARGO_APK_RELEASE_KEYSTORE: ${{ runner.temp }}/torrentx-release.jks
+          CARGO_APK_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./scripts/build-apk.sh release
+
+      - name: Verify signature and manifest
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs target/release/apk/torrentx.apk
+          "$BT/aapt2" dump badging target/release/apk/torrentx.apk | head -4
+
+      - name: Package the APK
+        run: |
+          set -e
+          crate_ver=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')
+          ver="$crate_ver"
+          if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+            if [ "$ver" != "$crate_ver" ]; then
+              echo "::error::tag is v$ver but Cargo.toml says $crate_ver - bump the version first"
+              exit 1
+            fi
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging target/release/apk/torrentx.apk | grep -q "versionName='$ver'"
+          mkdir -p dist
+          cp target/release/apk/torrentx.apk "dist/TorrentX-$ver-arm64-android.apk"
+          ls -l "dist/TorrentX-$ver-arm64-android.apk"
+
+      - name: Upload the APK as a run artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: torrentx-android-apk
+          path: dist/*-arm64-android.apk
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/*-arm64-android.apk
+
   # Instant cask bump. The tap pins a sha256, so it can only move once the .dmg
   # exists — this fires right after the release is published. The tap also polls
   # hourly, which catches a dispatch that never lands; this is only the fast path.
@@ -314,7 +400,7 @@ jobs:
   # release done — `bump-cask` waits on it, so brew never gets a half release.
   check-release:
     name: every artefact is on the release
-    needs: [build-linux, build-windows, build-macos, build-freebsd]
+    needs: [build-linux, build-windows, build-macos, build-freebsd, build-android]
     if: always() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
