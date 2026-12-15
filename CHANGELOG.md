@@ -10,6 +10,10 @@ versions follow [SemVer](https://semver.org/).
 - Windows arm64 zip: `TorrentX-<version>-windows-arm64.zip`, built natively on
   GitHub's `windows-11-arm` runner with the same static-CRT flags as x64 and
   included in `sha256sums.txt` and the release completeness check (10 assets).
+- Docker images for `linux/amd64` and `linux/arm64` on GHCR
+  (`ghcr.io/chethan62/torrentx:<version>` and `:latest`, multi-arch manifest):
+  `Dockerfile` (headless CLI, `/config` volume) and `.github/workflows/docker.yml`
+  build each arch on a native runner and merge them on a tag.
 
 ## [18.13.1] — 2026-12-15
 

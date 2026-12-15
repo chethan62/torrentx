@@ -211,6 +211,21 @@ requires *a* signature, which is why it must not be stripped before copying.
 > corrupted download, not a compromised release. If that matters to you, use the manual path above,
 > or build from source with cargo.
 
+## Docker (headless CLI)
+
+A multi-arch image (`linux/amd64` + `linux/arm64`) is built from the same source and published to GHCR
+on every release:
+
+```bash
+docker run --rm -v torrentx-config:/config ghcr.io/chethan62/torrentx:latest \
+  --search "ubuntu 24.04" --json --limit 10
+```
+
+`ghcr.io/chethan62/torrentx:<version>` and `:latest` are manifest lists over `<version>-amd64` and
+`<version>-arm64`. Mount `/config` to keep `config.json` and `indexers/` — the config lives at
+`/config/torrentx/config.json`. The image runs the CLI (`--search`, `--sources`, `--json`); the GUI
+needs a display and is not available in the container.
+
 ## Setup
 
 1. **Install** — the one command in [Download](#download).

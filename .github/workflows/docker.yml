@@ -1,0 +1,105 @@
+name: docker
+
+# The container image is a headless CLI runner (--search / --sources / --json).
+# Each arch is built on a native runner (no QEMU): linux/amd64 on ubuntu-latest,
+# linux/arm64 on ubuntu-24.04-arm, then merged into one multi-arch manifest on
+# a tag. A dispatch builds and smoke-tests the amd64 image without pushing.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/chethan62/torrentx
+
+jobs:
+  build:
+    name: image ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: ver
+        run: |
+          set -e
+          if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "on_tag=true" >> "$GITHUB_OUTPUT"
+          else
+            v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+            echo "version=$v" >> "$GITHUB_OUTPUT"
+            echo "on_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: steps.ver.outputs.on_tag == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          push: ${{ steps.ver.outputs.on_tag == 'true' }}
+          load: ${{ steps.ver.outputs.on_tag != 'true' }}
+          tags: ${{ env.IMAGE }}:${{ steps.ver.outputs.version }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: Smoke test the built image
+        if: steps.ver.outputs.on_tag != 'true'
+        run: |
+          set -e
+          img="$IMAGE:${{ steps.ver.outputs.version }}-${{ matrix.arch }}"
+          docker run --rm "$img" --version
+          docker run --rm "$img" --sources
+
+  manifest:
+    name: multi-arch manifest
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge amd64 + arm64 into the version (and latest) tags
+        run: |
+          set -e
+          v="${GITHUB_REF_NAME#v}"
+          tags="-t $IMAGE:$v"
+          # A hyphenated tag (v18.9.0-rc.1) must not move :latest.
+          if [[ "$v" != *-* ]]; then tags="$tags -t $IMAGE:latest"; fi
+          docker buildx imagetools create $tags \
+            "$IMAGE:$v-amd64" "$IMAGE:$v-arm64"
+          docker buildx imagetools inspect "$IMAGE:$v"
