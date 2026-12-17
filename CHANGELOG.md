@@ -31,6 +31,13 @@ versions follow [SemVer](https://semver.org/).
   on), and an M3U playlist mode for multi-file torrents. No new dependencies
   beyond libc (already in the dependency tree) for the SIGTERM watcher.
 
+### Fixed
+- TorrServer playback polish: the mpv IPC socket directory is created before
+  launch (a missing directory silently disabled resume), stats are polled every
+  ~6 s and wake the parked UI when the line changes, and the resume/stats path
+  is covered by a live test against a real TorrServer + mpv (play → position
+  saved → replay carries `--start=`).
+
 ## [18.14.0] — 2026-12-15
 
 ### Added
