@@ -132,7 +132,7 @@ assert best["tracker"] == "beta", f"best-seeded row should be beta: {best}"
 assert best["also_on"] == ["alpha"], f"also_on lost the merge: {best}"
 
 # 3. Per-source counts are on stderr, biggest first (this is the status line).
-for frag in ("alpha 2", "beta 1"):
+for frag in ("alpha: 2", "beta: 1"):
     assert frag in err, f"per-source counts missing {frag!r} in {err!r}"
 
 # 4. The indexer that errored inside a 200 is named, and the search still exits 0.
