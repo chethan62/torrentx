@@ -59,7 +59,7 @@ impl App {
             ui.add_space(SP3);
             lbl(
                 ui,
-                "Search all your Jackett indexers in one shot",
+                "Search your indexers in one shot",
                 self.pal.sub,
                 fs + 1.0,
             );
@@ -112,31 +112,42 @@ impl App {
                     self.do_search();
                 }
             } else {
-                lbl(ui, "Try searching:", self.pal.dim, fs - 1.0);
-                ui.add_space(SP4);
-                let suggestions = ["Linux Mint", "Ubuntu 24.04", "Blender", "GIMP", "Inkscape"];
+                // Heading and pills share one centred column, like Recent
+                // searches above; a bare wrapped row inside `vertical_centered`
+                // starts at the far-left edge of the window.
+                let block_w = ui.available_width().min(560.0);
                 let mut clicked: Option<&str> = None;
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-                    for s in &suggestions {
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new(*s)
-                                        .font(FontId::proportional(fs))
-                                        .color(self.pal.dim),
-                                )
-                                .fill(self.pal.surface)
-                                .stroke(Stroke::new(1.0_f32, tint(self.pal.border, 140)))
-                                .corner_radius(R_LG)
-                                .min_size(egui::vec2(0.0, 28.0)),
-                            )
-                            .clicked()
-                        {
-                            clicked = Some(s);
-                        }
-                    }
-                });
+                ui.allocate_ui_with_layout(
+                    egui::vec2(block_w, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        lbl(ui, "Try searching:", self.pal.dim, fs - 1.0);
+                        ui.add_space(SP4);
+                        let suggestions =
+                            ["Linux Mint", "Ubuntu 24.04", "Blender", "GIMP", "Inkscape"];
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                            for s in &suggestions {
+                                if ui
+                                    .add(
+                                        egui::Button::new(
+                                            RichText::new(*s)
+                                                .font(FontId::proportional(fs))
+                                                .color(self.pal.dim),
+                                        )
+                                        .fill(self.pal.surface)
+                                        .stroke(Stroke::new(1.0_f32, tint(self.pal.border, 140)))
+                                        .corner_radius(R_LG)
+                                        .min_size(egui::vec2(0.0, 28.0)),
+                                    )
+                                    .clicked()
+                                {
+                                    clicked = Some(s);
+                                }
+                            }
+                        });
+                    },
+                );
                 if let Some(s) = clicked {
                     self.search.query = s.to_string();
                     self.do_search();
@@ -159,7 +170,7 @@ impl App {
                         ui.add_space(SP3);
                         lbl(
                             ui,
-                            "1. Make sure Jackett is running  (localhost:9117)",
+                            "1. Make sure Jackett (or Prowlarr) is running",
                             self.pal.sub,
                             fs - 1.0,
                         );

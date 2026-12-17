@@ -754,8 +754,13 @@ impl App {
                     } else {
                         format!(
                             "Showing {page_n} of {total}  ·  {active} active  ·  \
-                                      {seeds} seeds  ·  {} trackers",
-                            trackers.len()
+                                      {seeds} seeds  ·  {} {}",
+                            trackers.len(),
+                            if trackers.len() == 1 {
+                                "tracker"
+                            } else {
+                                "trackers"
+                            }
                         )
                     };
                     lbl(ui, &summary, self.pal.sub, fs - 1.0);

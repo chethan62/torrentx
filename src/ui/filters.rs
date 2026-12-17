@@ -163,7 +163,10 @@ impl App {
 
     /// Batch selection: an action group, not a filter.
     fn select_group(&mut self, ui: &mut egui::Ui, fs: f32, view: Option<&crate::app::ResultsView>) {
-        if v_checkbox(ui, self.ui.sel_mode, "Select", self.pal.accent).clicked() {
+        if v_checkbox(ui, self.ui.sel_mode, "Select", self.pal.accent)
+            .on_hover_text("Select rows for batch actions (Ctrl+A)")
+            .clicked()
+        {
             self.ui.sel_mode = !self.ui.sel_mode;
             self.ui.sel_set.clear();
             self.close_detail();
@@ -319,7 +322,9 @@ impl App {
                         ui.add_space(SP1);
                     }
                     // Quality chips: one resolution at a time, HDR and x265 toggle.
-                    ui.add_space(SP3);
+                    // A wider gap separates the two chip groups (health band vs
+                    // release tags); with only SP3 they read as one long row.
+                    ui.add_space(SP6);
                     lbl(ui, "Quality", self.pal.dim, fs);
                     ui.add_space(SP2);
                     let mut q_changed = false;

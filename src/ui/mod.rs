@@ -685,8 +685,10 @@ impl eframe::App for App {
                             let resp = lbl(
                                 ui,
                                 &format!(
-                                    "{n} results for \"{}\"{}{idx_note}{per}{failed}{auto}",
-                                    self.search.last_query, e
+                                    "{n} {} for \"{}\"{}{idx_note}{per}{failed}{auto}",
+                                    if n == 1 { "result" } else { "results" },
+                                    self.search.last_query,
+                                    e
                                 ),
                                 self.pal.green,
                                 12.0,

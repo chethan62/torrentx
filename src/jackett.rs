@@ -144,12 +144,14 @@ impl TableCol {
         match self {
             TableCol::Name => 295.0,
             TableCol::Tracker => 104.0,
-            TableCol::Size => 72.0,
+            // Room for "23.23 GB" and "2026-12-01" at the default 16 px font
+            // with cell padding; at the old 72/84 both clipped with an ellipsis.
+            TableCol::Size => 84.0,
             TableCol::Seeds => 62.0,
             TableCol::Leech => 62.0,
             TableCol::Ratio => 56.0,
             TableCol::Health => 72.0,
-            TableCol::Date => 84.0,
+            TableCol::Date => 96.0,
         }
     }
 }
@@ -1178,7 +1180,7 @@ pub(crate) fn per_source_note(counts: &[SourceStat]) -> String {
     let shown: Vec<String> = v
         .iter()
         .take(3)
-        .map(|(i, n, _)| format!("{i} {n}"))
+        .map(|(i, n, _)| format!("{i}: {n}"))
         .collect();
     let more = if v.len() > shown.len() {
         format!(" +{}", v.len() - shown.len())
@@ -2641,7 +2643,7 @@ mod tests {
         // 0-row sources are noise on a status line, so they are not listed.
         assert_eq!(
             per_source_note(&counts),
-            "  ·  thepiratebay 100, knaben 69, yts 16 +1"
+            "  ·  thepiratebay: 100, knaben: 69, yts: 16 +1"
         );
         assert_eq!(per_source_note(&[]), "");
         assert_eq!(per_source_note(&[("dead".to_string(), 0, 5)]), "");
