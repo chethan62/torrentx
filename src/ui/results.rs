@@ -182,12 +182,27 @@ impl App {
                 };
             }
         }
+        // Stretch Name into the slack, but only up to the table's real budget:
+        // the scroll-area budget minus the item spacing egui_extras inserts
+        // between every pair of columns (measured: 9 columns = 8 gaps, content
+        // came out 72 pt wider than the sum of exact widths). Stretching to
+        // `viewport_w` or plain budget made the table wider than its scroll
+        // area, so every desktop window showed a horizontal bar and clipped the
+        // Actions column.
+        let budget = table_width_budget(viewport_w, scroll_bar_w);
+        let table_extra = ui.spacing().item_spacing.x * cols.len() as f32;
+        let stretch_budget = if phone {
+            budget
+        } else {
+            (budget - table_extra).max(1.0)
+        };
         let base_now: f32 = widths.iter().sum::<f32>() + action_w;
-        if self.cfg.col_width(TableCol::Name).is_none()
+        if !phone
+            && self.cfg.col_width(TableCol::Name).is_none()
             && let Some(i) = cols.iter().position(|c| *c == TableCol::Name)
-            && (viewport_w - base_now) > 0.0
+            && (stretch_budget - base_now) > 0.0
         {
-            widths[i] += viewport_w - base_now;
+            widths[i] += stretch_budget - base_now;
         }
         // The horizontal bar is drawn just inside the scroll area, below the
         // table: reserve its thickness or the table fills the panel and the bar
@@ -220,7 +235,7 @@ impl App {
         // is given, so a table sized to the inner width came out wider and drew
         // the horizontal bar (measured: inner 1290.9, content 1313.0). Size it to
         // the inner width minus that reserve; `base_w` above it still scrolls.
-        let table_w = base_w.max(table_width_budget(viewport_w, scroll_bar_w));
+        let table_w = base_w.max(if phone { budget } else { stretch_budget });
         // The table needs a bar you can see and grab. egui's default
         // `ScrollStyle::floating()` draws a dormant 2px line in the handle colour
         // (here: the border colour) that only grows while hovered, so a table

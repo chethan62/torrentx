@@ -32,6 +32,15 @@ versions follow [SemVer](https://semver.org/).
   beyond libc (already in the dependency tree) for the SIGTERM watcher.
 
 ### Fixed
+- UI polish pass: the results table now stretches Name only within the
+  scroll-area budget minus egui_extras' inter-column gaps, so the horizontal
+  scrollbar is gone and the Actions column no longer clips; Size/Date columns
+  are wide enough for `23.23 GB` and full dates; `1 tracker` / `1 result`
+  pluralise correctly; per-source counts read `name: 93`; Settings rows for
+  Jackett / Prowlarr / Timeout+RSS+player / TorrServer are grouped with labels
+  beside their fields and placeholder URLs that fit; the idle "Try searching"
+  chips share a column with their heading; Quality chips sit further from the
+  Health group; Select has a tooltip; idle copy no longer says Jackett-only.
 - TorrServer playback polish: the mpv IPC socket directory is created before
   launch (a missing directory silently disabled resume), stats are polled every
   ~6 s and wake the parked UI when the line changes, and the resume/stats path

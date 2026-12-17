@@ -295,9 +295,10 @@ impl App {
             ui.add(
                 egui::TextEdit::singleline(&mut self.cfg.qbittorrent_url)
                     .desired_width(ui.available_width().clamp(SETTINGS_URL_MIN, SETTINGS_URL_W))
-                    .hint_text("http://localhost:8080 — empty auto-detects a local qBittorrent")
+                    .hint_text("http://localhost:8080")
                     .font(FontId::monospace(12.0)),
-            );
+            )
+            .on_hover_text("Leave empty to auto-detect a local qBittorrent");
             ui.add_space(SP3);
             lbl(ui, "User", self.pal.sub, 12.0);
             ui.add(
@@ -449,27 +450,6 @@ impl App {
                     let _ = crate::safe_open(self.cfg.jackett_url.clone());
                 }
             });
-            ui.add_space(SP3);
-            lbl(ui, "Prowlarr", self.pal.sub, 12.0);
-            ui.add(
-                egui::TextEdit::singleline(&mut self.cfg.prowlarr_url)
-                    .desired_width(ui.available_width().clamp(SETTINGS_URL_MIN, SETTINGS_URL_W))
-                    .hint_text("optional http://localhost:9696 — replaces Jackett for search")
-                    .font(FontId::monospace(12.0)),
-            )
-            .on_hover_text(
-                "Set the URL and key to search through Prowlarr instead of Jackett. \
-                 RSS feeds stay on Jackett.",
-            );
-            ui.add_space(SP3);
-            lbl(ui, "Key", self.pal.sub, 12.0);
-            ui.add(
-                egui::TextEdit::singleline(&mut self.cfg.prowlarr_key)
-                    .desired_width(ui.available_width().clamp(SETTINGS_KEY_MIN, SETTINGS_KEY_W))
-                    .password(!self.ui.key_vis)
-                    .hint_text("Prowlarr API key")
-                    .font(FontId::monospace(12.0)),
-            );
             // Worker result: adopt the url/key, or report why not.
             let done = lock_or_recover(&crate::jackett::MANAGED).take();
             if let Some(res) = done {
@@ -488,7 +468,38 @@ impl App {
                     Err(e) => self.toast(&format!("Jackett: {e}"), self.pal.red),
                 }
             }
+        });
+
+        // Prowlarr (optional): one row with both labels visible at any width.
+        ui.add_space(SP3);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(SP1);
+            lbl(ui, "Prowlarr URL", self.pal.sub, 12.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.prowlarr_url)
+                    .desired_width(ui.available_width().clamp(SETTINGS_URL_MIN, SETTINGS_URL_W))
+                    .hint_text("http://localhost:9696")
+                    .font(FontId::monospace(12.0)),
+            )
+            .on_hover_text(
+                "Set the URL and key to search through Prowlarr instead of Jackett. \
+                 RSS feeds stay on Jackett.",
+            );
             ui.add_space(SP3);
+            lbl(ui, "API Key", self.pal.sub, 12.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.prowlarr_key)
+                    .desired_width(ui.available_width().clamp(SETTINGS_KEY_MIN, SETTINGS_KEY_W))
+                    .password(!self.ui.key_vis)
+                    .hint_text("from Prowlarr Settings → API")
+                    .font(FontId::monospace(12.0)),
+            );
+        });
+
+        // Timeout, RSS refresh and the player share a row.
+        ui.add_space(SP3);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(SP1);
             lbl(ui, "Timeout", self.pal.sub, 12.0);
             let te = ui
                 .add(
@@ -511,7 +522,7 @@ impl App {
             }
             lbl(ui, "s", self.pal.dim, 11.0);
             ui.add_space(SP3);
-            lbl(ui, "RSS", self.pal.sub, 12.0);
+            lbl(ui, "RSS refresh", self.pal.sub, 12.0);
             let rs_te = ui.add(
                 egui::TextEdit::singleline(&mut self.ui.rss_secs_buf)
                     .desired_width(SETTINGS_SMALL_W)
@@ -543,12 +554,17 @@ impl App {
                         }
                     }
                 });
-            ui.add_space(SP3);
-            lbl(ui, "TORRSERVER", self.pal.dim, 11.0);
+        });
+
+        // TorrServer (optional): URL, optional Basic auth, playlist mode.
+        ui.add_space(SP3);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(SP1);
+            lbl(ui, "TorrServer URL", self.pal.sub, 12.0);
             ui.add(
                 egui::TextEdit::singleline(&mut self.cfg.torrserver_url)
                     .desired_width(ui.available_width().clamp(SETTINGS_URL_MIN, SETTINGS_URL_W))
-                    .hint_text("http://localhost:8090 — empty uses webtorrent-cli")
+                    .hint_text("http://localhost:8090")
                     .font(FontId::monospace(12.0)),
             )
             .on_hover_text(
@@ -573,7 +589,7 @@ impl App {
             );
             ui.add_space(SP3);
             if ui
-                .checkbox(&mut self.cfg.torrserver_playlist, "playlist")
+                .checkbox(&mut self.cfg.torrserver_playlist, "Playlist")
                 .on_hover_text("Play every file in a multi-file torrent (TorrServer M3U).")
                 .changed()
             {

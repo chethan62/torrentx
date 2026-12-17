@@ -1346,7 +1346,10 @@ impl App {
         let q = self.search.last_query.clone();
         if let Ok(h) = notify_rust::Notification::new()
             .summary("TorrentX — search complete")
-            .body(&format!("{n} results for \u{201c}{q}\u{201d}"))
+            .body(&format!(
+                "{n} {} for \u{201c}{q}\u{201d}",
+                if n == 1 { "result" } else { "results" }
+            ))
             .appname("TorrentX")
             .timeout(notify_rust::Timeout::Milliseconds(5000))
             .show()
