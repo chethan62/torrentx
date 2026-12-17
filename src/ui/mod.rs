@@ -18,6 +18,10 @@ mod search;
 mod tokens;
 mod widgets;
 
+/// Quiet period after the last filter keystroke before the config write
+/// (`filter_cell` debounces; losing focus flushes immediately).
+pub(crate) const FILTER_SAVE_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(400);
+
 pub(crate) use crate::config::{ROW_HEIGHT_COMPACT, ROW_HEIGHT_NORMAL, ROW_HEIGHT_ROOMY, save_cfg};
 pub(crate) use crate::jackett::{
     Hlth, SearchState, SortCol, SortDir, Tab, TableCol, TorrentResult, fmt_size, hlth_lbl,
@@ -349,6 +353,18 @@ impl eframe::App for App {
                 self.ui.win_save_at = Some(Instant::now());
                 self.cfg.win_size = Some(size);
                 let _ = save_cfg(&self.cfg);
+            }
+        }
+
+        // Debounced filter save: one config write 400 ms after the last
+        // keystroke (and an immediate flush on blur in `filter_cell`).
+        if let Some(t) = self.ui.filter_change_at {
+            let waited = t.elapsed();
+            if waited >= FILTER_SAVE_DEBOUNCE {
+                self.ui.filter_change_at = None;
+                let _ = save_cfg(&self.cfg);
+            } else {
+                ctx.request_repaint_after(FILTER_SAVE_DEBOUNCE - waited);
             }
         }
 

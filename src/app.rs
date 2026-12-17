@@ -836,6 +836,8 @@ pub(crate) struct UiState {
     pub(crate) detail_row: Option<TorrentResult>,
     /// Last window-size config write (throttles resize persistence).
     pub(crate) win_save_at: Option<Instant>,
+    /// Last filter keystroke; Some = config write pending until it is 400 ms old.
+    pub(crate) filter_change_at: Option<Instant>,
     /// File list for the result whose picker is open (multi-file torrents).
     pub(crate) pick: Option<PickFiles>,
     pub(crate) pick_tx: std::sync::mpsc::Sender<Result<Vec<crate::player::FileEntry>, String>>,
@@ -916,6 +918,7 @@ impl Default for UiState {
             // Grace period: don't persist size until 3s after launch, so the
             // pre-restore default never clobbers the saved window size.
             win_save_at: Some(Instant::now()),
+            filter_change_at: None,
             pick: None,
             pick_tx,
             pick_rx,

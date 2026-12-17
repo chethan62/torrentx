@@ -64,6 +64,7 @@ impl App {
             ),
         };
         let mut changed = false;
+        let mut blur = false;
         ui.horizontal(|ui| {
             lbl(ui, label, dim, fs);
             ui.add_space(SP1);
@@ -74,11 +75,16 @@ impl App {
             if fill {
                 field = field.desired_width(ui.available_width().max(40.0));
             }
-            changed = ui.add(field).changed();
+            let resp = ui.add(field);
+            changed = resp.changed();
+            blur = resp.lost_focus();
         });
         if changed {
-            // ponytail: a write per keystroke; debounce on blur if the config
-            // file ever grows past a few KB.
+            self.ui.filter_change_at = Some(Instant::now());
+        }
+        // Blur flushes at once; otherwise the frame loop writes 400 ms after
+        // the last keystroke (`FILTER_SAVE_DEBOUNCE` in ui/mod.rs).
+        if blur && self.ui.filter_change_at.take().is_some() {
             let _ = save_cfg(&self.cfg);
         }
         changed
@@ -108,6 +114,7 @@ impl App {
             self.cfg.filter_hdr = false;
             self.cfg.filter_x265 = false;
             let _ = save_cfg(&self.cfg);
+            self.ui.filter_change_at = None;
             self.search.page = 0;
             self.ui.sel_set.clear();
             self.ui.sel_mode = false;
