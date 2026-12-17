@@ -86,6 +86,9 @@ impl App {
             || !self.search.f_year.is_empty()
             || !self.search.f_trk.is_empty()
             || self.search.f_hlth != Hlth::All
+            || self.search.f_res.is_some()
+            || self.search.f_hdr
+            || self.search.f_x265
     }
 
     fn reset_filters(&mut self, ui: &mut egui::Ui) {
@@ -96,6 +99,9 @@ impl App {
             self.search.f_year.clear();
             self.search.f_trk.clear();
             self.search.f_hlth = Hlth::All;
+            self.search.f_res = None;
+            self.search.f_hdr = false;
+            self.search.f_x265 = false;
             self.search.page = 0;
             self.ui.sel_set.clear();
             self.ui.sel_mode = false;
@@ -297,6 +303,55 @@ impl App {
                             self.search.page = 0;
                         }
                         ui.add_space(SP1);
+                    }
+                    // Quality chips: one resolution at a time, HDR and x265 toggle.
+                    ui.add_space(SP3);
+                    lbl(ui, "Quality", self.pal.dim, fs);
+                    ui.add_space(SP2);
+                    let mut q_changed = false;
+                    for (label, res) in [
+                        ("4K", crate::filters::Res::Uhd),
+                        ("1080p", crate::filters::Res::Fhd),
+                        ("720p", crate::filters::Res::Hd),
+                    ] {
+                        let on = self.search.f_res == Some(res);
+                        if ui
+                            .add(egui::Button::selectable(
+                                on,
+                                RichText::new(label)
+                                    .font(FontId::proportional(fs - 1.0))
+                                    .color(if on { self.pal.accent } else { self.pal.sub }),
+                            ))
+                            .clicked()
+                        {
+                            self.search.f_res = (!on).then_some(res);
+                            q_changed = true;
+                        }
+                        ui.add_space(SP1);
+                    }
+                    for (label, on) in [("HDR", self.search.f_hdr), ("x265", self.search.f_x265)] {
+                        if ui
+                            .add(egui::Button::selectable(
+                                on,
+                                RichText::new(label)
+                                    .font(FontId::proportional(fs - 1.0))
+                                    .color(if on { self.pal.accent } else { self.pal.sub }),
+                            ))
+                            .clicked()
+                        {
+                            if label == "HDR" {
+                                self.search.f_hdr = !on;
+                            } else {
+                                self.search.f_x265 = !on;
+                            }
+                            q_changed = true;
+                        }
+                        ui.add_space(SP1);
+                    }
+                    if q_changed {
+                        self.ui.sel_set.clear();
+                        self.ui.sel_mode = false;
+                        self.search.page = 0;
                     }
                     if !tight {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

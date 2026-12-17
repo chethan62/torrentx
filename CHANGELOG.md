@@ -7,6 +7,9 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Quality filter chips in the filter bar: 4K / 1080p / 720p, HDR and x265,
+  classified from the release title by a small pure module (`src/filters.rs`,
+  whole-token matches only). Session state — not persisted.
 - Prowlarr as an alternative to Jackett: set `prowlarr_url` + `prowlarr_key`
   and the indexer picker and search fan-out use Prowlarr's v1 API
   (`/api/v1/indexer`, `/api/v1/search` with `X-Api-Key`) while RSS feeds stay on
