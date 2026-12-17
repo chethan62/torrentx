@@ -93,6 +93,21 @@ pub(crate) struct Config {
     /// `player::PLAYERS`; never interpolated into a command line.
     #[serde(default = "default_player")]
     pub(crate) player: String,
+    /// TorrServer base URL, e.g. `http://localhost:8090`. Empty = the built-in
+    /// webtorrent-cli streaming path. Set, and direct play adds the magnet to
+    /// TorrServer and gives mpv/vlc the HTTP stream URL instead.
+    #[serde(default)]
+    pub(crate) torrserver_url: String,
+    /// Optional HTTP Basic credentials for a TorrServer started with `-a`
+    /// (`--httpauth` / `TS_HTTPAUTH=1`). Both empty = no auth header.
+    #[serde(default)]
+    pub(crate) torrserver_user: String,
+    #[serde(default)]
+    pub(crate) torrserver_pass: String,
+    /// Ask TorrServer for an M3U playlist (`&m3u`) so the player advances to
+    /// the next file in a multi-file torrent. Off = one file only.
+    #[serde(default)]
+    pub(crate) torrserver_playlist: bool,
     /// The query the box had last session. Prefilled on launch, never re-run
     /// automatically — a search costs a fan-out and the user may not want one.
     #[serde(default)]
@@ -137,6 +152,10 @@ impl Default for Config {
             android_inset_bottom: default_android_inset_bottom(),
             check_updates: true,
             player: default_player(),
+            torrserver_url: String::new(),
+            torrserver_user: String::new(),
+            torrserver_pass: String::new(),
+            torrserver_playlist: false,
             last_query: String::new(),
             last_tab: None,
             win_size: None,
@@ -862,6 +881,10 @@ mod tests {
             last_tab: Some("Rss".into()),
             last_query: "slow horses".into(),
             win_size: Some([1280.0, 720.0]),
+            torrserver_url: "http://localhost:8090".into(),
+            torrserver_user: "u".into(),
+            torrserver_pass: "p".into(),
+            torrserver_playlist: true,
             ..Config::default()
         };
         let j = serde_json::to_string(&c).unwrap();
@@ -872,6 +895,10 @@ mod tests {
         // restores an empty box.
         assert_eq!(back.last_query, "slow horses");
         assert_eq!(back.win_size, Some([1280.0, 720.0]));
+        assert_eq!(back.torrserver_url, "http://localhost:8090");
+        assert_eq!(back.torrserver_user, "u");
+        assert_eq!(back.torrserver_pass, "p");
+        assert!(back.torrserver_playlist);
     }
 
     #[test]
@@ -883,6 +910,10 @@ mod tests {
         assert_eq!(old.player, "mpv"); // serde default
         assert_eq!(old.win_size, None);
         assert_eq!(old.last_tab, None);
+        assert!(old.torrserver_url.is_empty());
+        assert!(old.torrserver_user.is_empty());
+        assert!(old.torrserver_pass.is_empty());
+        assert!(!old.torrserver_playlist);
     }
 
     /// A config written by an older build can name a column that no longer

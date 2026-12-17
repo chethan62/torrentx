@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 # Bump this together with the table in docs/background-threads.md.
-expected=11
+expected=12
 
 actual=$(
     for f in $(git ls-files 'src/*.rs'); do

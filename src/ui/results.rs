@@ -881,6 +881,7 @@ impl App {
                     "play" => {
                         if let Some(m) = &r.magnet_uri {
                             match crate::player::start_play(
+                                &self.cfg,
                                 m,
                                 r.link.as_deref(),
                                 &self.cfg.player,

@@ -30,6 +30,7 @@ done.
 | "show me" socket server (`lib.rs`) | no flag; a dead loop only stops later launches raising the window | benign |
 | player `list_files` (`player.rs`) | `FlightGuard` decrements on Drop, so a panic still releases it | ok |
 | player stream-cache cleanup (`player.rs`) | fire-and-forget, no flag | benign |
+| player TorrServer start + monitor (`player.rs`) | one worker: add → file list → spawn player → poll stats/position → drop. `STREAM_GEN` is read after `stop_play()` and compared before the child is stored; the monitor clears `TORR_STATS` on every exit (gen bump or player exit) | ok |
 
 ## Re-auditing
 

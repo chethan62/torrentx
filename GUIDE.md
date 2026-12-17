@@ -222,6 +222,15 @@ ends it, and quitting TorrentX stops the stream. The player also ends the stream
 when you close it. If `webtorrent` is not on `PATH`, Play says so instead of
 failing silently.
 
+**TorrServer (optional, no webtorrent-cli):** set **Settings → TorrServer URL**
+(e.g. `http://localhost:8090`). Play then adds the magnet to TorrServer and hands
+mpv/vlc its HTTP stream URL; the picker's file list comes from TorrServer too.
+**User/Password** match a server started with HTTP auth (`-a`). **playlist**
+follows a multi-file torrent (TorrServer M3U) instead of one file. With a
+TorrServer stream, the detail panel shows peers/state while it plays, and the
+position is stored in TorrServer (`viewed`) so mpv can resume — including from
+another device using the same server. Resume tracking is mpv-only.
+
 ## Settings reference
 
 Settings opens as a floating window over the app (close it with the X or the
@@ -247,6 +256,9 @@ open.
 | Columns | per-column toggles + ◀ ▶ | Tracker…Date; the arrows move a column, Name and Seeds stay pinned |
 | Accent | color | overrides the theme's accent |
 | Play with | mpv / vlc | player for direct play |
+| TorrServer | URL | empty = webtorrent-cli; set = stream through TorrServer |
+| TorrServer User/Password | string | only for a server started with HTTP auth |
+| TorrServer playlist | on/off | follow every file of a multi-file torrent |
 
 Changes apply immediately; press **Save** to persist connection changes.
 

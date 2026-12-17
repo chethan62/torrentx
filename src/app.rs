@@ -1329,6 +1329,7 @@ impl App {
             ..Default::default()
         });
         crate::player::list_files(
+            &self.cfg,
             magnet.to_string(),
             link.map(str::to_string),
             self.ui.pick_tx.clone(),
