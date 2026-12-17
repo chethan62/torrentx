@@ -90,7 +90,8 @@ and hovering names them.
 | `curl` | the install command pipes a script into `sh` | no |
 | Write access to `~/Applications` | default install dir; `INSTALL_DIR` overrides | no |
 | [Jackett](https://github.com/Jackett/Jackett) running locally | the classic multi-indexer search. API key: Jackett's dashboard, top-right — paste it in Settings | **yes** — `apibay` and `knaben` need nothing |
-| [`webtorrent-cli`](https://github.com/webtorrent/webtorrent-cli) on `PATH` | fetches torrent metadata for the file list and streaming | yes — Direct play only |
+| [`webtorrent-cli`](https://github.com/webtorrent/webtorrent-cli) on `PATH` | fetches torrent metadata for the file list and streaming | yes — Direct play only; not needed when a TorrServer URL is set |
+| [TorrServer](https://github.com/YouROK/TorrServer) (optional) | alternative to `webtorrent-cli`: streams through an existing TorrServer | yes — set its URL in Settings |
 | `mpv` or `vlc` on `PATH` | plays the stream | yes — Direct play only |
 
 No GTK, appindicator or `xdotool` libraries are needed: the tray is published over D-Bus.

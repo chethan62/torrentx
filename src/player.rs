@@ -7,6 +7,7 @@ use crate::lock_or_recover;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::time::Duration;
 
 /// Players webtorrent-cli can drive, in menu order. A configured value is
 /// matched against this list — it never reaches a command line verbatim.
@@ -27,6 +28,9 @@ pub(crate) struct FileEntry {
     pub(crate) idx: usize,
     pub(crate) name: String,
     pub(crate) size: String,
+    /// Raw byte length: webtorrent's `length`, TorrServer's `file_stats[].length`.
+    /// Needed to pick the largest file without re-parsing `size`.
+    pub(crate) bytes: u64,
 }
 
 /// Read the file list out of `webtorrent info <torrent>`.
@@ -58,6 +62,7 @@ pub(crate) fn parse_info_json(out: &str) -> Vec<FileEntry> {
             idx,
             name: f.path,
             size: crate::jackett::fmt_size(f.length),
+            bytes: f.length,
         })
         .collect()
 }
@@ -371,43 +376,48 @@ impl Drop for FlightGuard {
 /// The torrent's file list, from metadata only — no data is downloaded.
 ///
 /// Runs off the UI thread. A magnet needs peers for its metadata, so a dead
-/// swarm reports that instead of an empty picker.
+/// swarm reports that instead of an empty picker. With `torrserver_url` set,
+/// the list comes from TorrServer's `/torrents` status instead of webtorrent.
 pub(crate) fn list_files(
+    cfg: &crate::config::Config,
     magnet: String,
     link: Option<String>,
     tx: std::sync::mpsc::Sender<Result<Vec<FileEntry>, String>>,
 ) {
     IN_FLIGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let cfg = cfg.clone();
     std::thread::spawn(move || {
         let _flying = FlightGuard;
-        let source = torrent_file(&magnet, link.as_deref()).or_else(|| fetch_metadata(&magnet));
-        let Some(path) = source else {
-            let _ = tx.send(Err(
-                "No metadata — the torrent's peers are unreachable".to_string()
-            ));
-            // The UI loop parks when nothing is happening; without this the
-            // picker only appeared once the user moved the mouse.
-            crate::wake_ui();
-            return;
-        };
-        let out = Command::new("webtorrent")
-            .args(["info", &path.to_string_lossy()])
-            .env("NO_COLOR", "1")
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output();
-        let files = match out {
-            Ok(o) => parse_info_json(&String::from_utf8_lossy(&o.stdout)),
-            Err(e) => {
-                let _ = tx.send(Err(format!("Could not read the torrent: {e}")));
-                return;
-            }
-        };
-        let _ = tx.send(if files.is_empty() {
-            Err("This torrent has no files to choose from".to_string())
+        let res = if !cfg.torrserver_url.trim().is_empty() {
+            crate::torrserver::add(&cfg, &magnet)
+                .and_then(|hash| crate::torrserver::files(&cfg, &hash, Duration::from_secs(30)))
         } else {
-            Ok(files)
-        });
+            (|| -> Result<Vec<FileEntry>, String> {
+                let source =
+                    torrent_file(&magnet, link.as_deref()).or_else(|| fetch_metadata(&magnet));
+                let Some(path) = source else {
+                    return Err("No metadata — the torrent's peers are unreachable".to_string());
+                };
+                let out = Command::new("webtorrent")
+                    .args(["info", &path.to_string_lossy()])
+                    .env("NO_COLOR", "1")
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output();
+                let files = match out {
+                    Ok(o) => parse_info_json(&String::from_utf8_lossy(&o.stdout)),
+                    Err(e) => return Err(format!("Could not read the torrent: {e}")),
+                };
+                if files.is_empty() {
+                    Err("This torrent has no files to choose from".to_string())
+                } else {
+                    Ok(files)
+                }
+            })()
+        };
+        let _ = tx.send(res);
+        // The UI loop parks when nothing is happening; without this the picker
+        // only appeared once the user moved the mouse.
         crate::wake_ui();
     });
 }
@@ -524,7 +534,199 @@ pub(crate) fn play_args(source: &str, player: &str, file: Option<usize>) -> Opti
 }
 
 /// The stream we started, so a second Play (or app exit) can stop it.
-static PLAYER: Mutex<Option<Child>> = Mutex::new(None);
+struct Playing {
+    child: Child,
+    /// Some when TorrServer started it; None for the webtorrent-cli path.
+    torr: Option<TorrCtx>,
+}
+
+/// Everything the monitor thread needs after the player is running: where the
+/// torrent lives, which file it plays, and the mpv socket (if resume is on).
+#[derive(Clone)]
+struct TorrCtx {
+    cfg: crate::config::Config,
+    hash: String,
+    /// TorrServer's 1-based file id.
+    file_idx: usize,
+    /// mpv only: the IPC socket used to read the position back.
+    ipc: Option<PathBuf>,
+    /// Playlists share one player over many files, so no per-file position.
+    track: bool,
+}
+
+static PLAYER: Mutex<Option<Playing>> = Mutex::new(None);
+/// Bumped on every start and stop: a TorrServer start worker that has not
+/// spawned its player yet compares this and exits instead of reviving a stream
+/// the user already stopped or replaced.
+static STREAM_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// One dim line for the detail pane while a TorrServer stream is active.
+static TORR_STATS: Mutex<Option<String>> = Mutex::new(None);
+
+/// The status line the detail pane shows under Play, if a TorrServer stream is
+/// running (peers/seeders/state).
+pub(crate) fn stream_stats() -> Option<String> {
+    lock_or_recover(&TORR_STATS).clone()
+}
+
+/// argv for a plain HTTP stream URL (the TorrServer backend). `start` is a
+/// resume point in seconds; `ipc` is mpv's control socket (resume tracking).
+pub(crate) fn stream_player_args(
+    url: &str,
+    player: &str,
+    start: Option<u64>,
+    ipc: Option<&std::path::Path>,
+) -> Option<Vec<String>> {
+    if url.is_empty() || !PLAYERS.contains(&player) {
+        return None;
+    }
+    let mut args = vec![url.to_string()];
+    match player {
+        "mpv" => {
+            if let Some(p) = ipc {
+                args.push(format!("--input-ipc-server={}", p.display()));
+            }
+            if let Some(s) = start {
+                args.push(format!("--start={s}"));
+            }
+        }
+        "vlc" => {
+            if let Some(s) = start {
+                args.push(format!("--start-time={s}"));
+            }
+        }
+        _ => return None,
+    }
+    Some(args)
+}
+
+/// Credentials for the stream request itself (the API calls carry them as a
+/// header instead). Visible in the process list, like every CLI player flag.
+fn auth_args(player: &str, cfg: &crate::config::Config) -> Vec<String> {
+    if cfg.torrserver_user.is_empty() {
+        return Vec::new();
+    }
+    match player {
+        "mpv" => vec![format!(
+            "--http-header-fields=Authorization: Basic {}",
+            crate::torrserver::b64(
+                format!("{}:{}", cfg.torrserver_user, cfg.torrserver_pass).as_bytes()
+            )
+        )],
+        "vlc" => vec![
+            format!("--http-user={}", cfg.torrserver_user),
+            format!("--http-pwd={}", cfg.torrserver_pass),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+fn torr_log_path() -> PathBuf {
+    dirs::cache_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("torrentx")
+        .join("torrserver.log")
+}
+
+fn log_torrserver(msg: &str) {
+    let p = torr_log_path();
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&p)
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "{msg}");
+    }
+}
+
+fn ipc_path(hash: &str) -> PathBuf {
+    dirs::cache_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("torrentx")
+        .join(format!("mpv-{hash}.sock"))
+}
+
+/// mpv's position over the IPC socket. None when the socket is not there yet
+/// (mpv takes a moment to create it) or the answer is not a number.
+#[cfg(unix)]
+fn mpv_time_pos(sock: &std::path::Path) -> Option<f64> {
+    use std::io::{BufRead, BufReader, Write};
+    let mut s = std::os::unix::net::UnixStream::connect(sock).ok()?;
+    s.set_read_timeout(Some(Duration::from_millis(500))).ok()?;
+    s.write_all(b"{\"command\":[\"get_property\",\"time-pos\"]}\n")
+        .ok()?;
+    let mut line = String::new();
+    BufReader::new(s).read_line(&mut line).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&line).ok()?;
+    v.get("data").and_then(serde_json::Value::as_f64)
+}
+
+#[cfg(not(unix))]
+fn mpv_time_pos(_sock: &std::path::Path) -> Option<f64> {
+    None
+}
+
+/// Save the current position to TorrServer (best effort; a convenience, never
+/// a precondition for playback).
+fn save_position(ctx: &TorrCtx, secs: f64) {
+    if ctx.track && secs > 0.0 {
+        crate::torrserver::viewed_set(&ctx.cfg, &ctx.hash, ctx.file_idx, secs);
+    }
+}
+
+/// Poll TorrServer while the player runs: the detail-pane status line, the mpv
+/// position (for resume), and the final save/drop when the player closes.
+/// Runs on the TorrServer start worker, so it costs no extra thread site.
+fn monitor_stream(generation: u64, ctx: TorrCtx) {
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+    let mut last_pos = 0.0f64;
+    let mut last_saved = 0.0f64;
+    let mut tick = 0u32;
+    loop {
+        if STREAM_GEN.load(Ordering::SeqCst) != generation {
+            break;
+        }
+        if !is_playing() {
+            // The player closed on its own (or Stop cleared it a moment ago):
+            // keep the position, release the swarm.
+            save_position(&ctx, last_pos);
+            crate::torrserver::drop_torrent(&ctx.cfg, &ctx.hash);
+            break;
+        }
+        if tick.is_multiple_of(5)
+            && let Ok(v) = crate::torrserver::get(&ctx.cfg, &ctx.hash)
+        {
+            *lock_or_recover(&TORR_STATS) = crate::torrserver::format_stats(&v);
+        }
+        if ctx.track
+            && let Some(ipc) = &ctx.ipc
+            && let Some(pos) = mpv_time_pos(ipc)
+        {
+            last_pos = pos;
+        }
+        if ctx.track
+            && tick.is_multiple_of(15)
+            && last_pos > 0.0
+            && (last_pos - last_saved).abs() > 1.0
+        {
+            save_position(&ctx, last_pos);
+            last_saved = last_pos;
+        }
+        tick = tick.wrapping_add(1);
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    // A Stop after the last tick: the player is already gone, save what the
+    // monitor last saw.
+    if STREAM_GEN.load(Ordering::SeqCst) != generation {
+        save_position(&ctx, last_pos);
+        crate::torrserver::drop_torrent(&ctx.cfg, &ctx.hash);
+    }
+    *lock_or_recover(&TORR_STATS) = None;
+}
 
 /// Where the streamer's own output goes. Without it, "nothing plays" leaves no
 /// trail: webtorrent prints the peer count it is stuck at, which is the only
@@ -550,12 +752,18 @@ fn log_stdio() -> (Stdio, Stdio) {
 }
 
 /// Start streaming `magnet` to `player`. Err is a message suitable for a toast.
+/// With `torrserver_url` set, TorrServer does the torrent I/O and the player
+/// opens its HTTP stream; otherwise webtorrent-cli streams as before.
 pub(crate) fn start_play(
+    cfg: &crate::config::Config,
     magnet: &str,
     link: Option<&str>,
     player: &str,
     file: Option<usize>,
 ) -> Result<(), String> {
+    if !cfg.torrserver_url.trim().is_empty() {
+        return start_play_torrserver(cfg, magnet, player, file);
+    }
     // Jackett's .torrent means webtorrent has names/sizes before any peer answers,
     // so mpv opens on the first connection instead of after the metadata round trip.
     let source = torrent_file(magnet, link)
@@ -594,7 +802,107 @@ pub(crate) fn start_play(
             }
             _ => format!("Could not start webtorrent: {e}"),
         })?;
-    *lock_or_recover(&PLAYER) = Some(child);
+    *lock_or_recover(&PLAYER) = Some(Playing { child, torr: None });
+    Ok(())
+}
+
+/// TorrServer path: add the magnet, resolve the file index (the chosen one, or
+/// the largest), then hand the player the stream URL. The worker keeps running
+/// as the monitor thread (stats, resume position, drop on exit).
+fn start_play_torrserver(
+    cfg: &crate::config::Config,
+    magnet: &str,
+    player: &str,
+    file: Option<usize>,
+) -> Result<(), String> {
+    if !crate::jackett::is_magnet(magnet) || !PLAYERS.contains(&player) {
+        return Err("This result has no playable magnet".to_string());
+    }
+    // One stream at a time: Stop or a second Play supersedes this one.
+    stop_play();
+    let generation = STREAM_GEN.load(std::sync::atomic::Ordering::SeqCst);
+    let (cfg, magnet, player) = (cfg.clone(), magnet.to_string(), player.to_string());
+    std::thread::spawn(move || {
+        let playing = (|| -> Result<(Playing, TorrCtx), String> {
+            let hash = crate::torrserver::add(&cfg, &magnet)?;
+            let idx = match file {
+                Some(i) => i,
+                None => {
+                    let files = crate::torrserver::files(&cfg, &hash, Duration::from_secs(30))?;
+                    files
+                        .iter()
+                        .max_by_key(|f| f.bytes)
+                        .map(|f| f.idx)
+                        .ok_or_else(|| "This torrent has no files to choose from".to_string())?
+                }
+            };
+            // Resume is mpv-only (the IPC socket) and off for playlists (one
+            // player over many files would mix positions).
+            let track = player == "mpv" && !cfg.torrserver_playlist && cfg!(unix);
+            let start = if track {
+                crate::torrserver::viewed_position(&cfg, &hash, idx)
+                    .filter(|secs| *secs >= 30.0)
+                    .map(|secs| secs as u64)
+            } else {
+                None
+            };
+            let ipc = track.then(|| ipc_path(&hash));
+            if let Some(p) = &ipc {
+                let _ = std::fs::remove_file(p);
+            }
+            let url = crate::torrserver::stream_url(
+                &cfg.torrserver_url,
+                &magnet,
+                idx,
+                cfg.torrserver_playlist,
+            );
+            let mut args = stream_player_args(&url, &player, start, ipc.as_deref())
+                .ok_or_else(|| "This result has no playable magnet".to_string())?;
+            args.extend(auth_args(&player, &cfg));
+            let (out, err) = log_stdio();
+            let child = Command::new(&player)
+                .args(&args)
+                .stdin(Stdio::null())
+                .stdout(out)
+                .stderr(err)
+                .spawn()
+                .map_err(|e| match e.kind() {
+                    std::io::ErrorKind::NotFound => {
+                        format!("Direct play needs {player} on PATH")
+                    }
+                    _ => format!("Could not start {player}: {e}"),
+                })?;
+            let ctx = TorrCtx {
+                cfg: cfg.clone(),
+                hash,
+                file_idx: idx,
+                ipc,
+                track,
+            };
+            Ok((
+                Playing {
+                    child,
+                    torr: Some(ctx.clone()),
+                },
+                ctx,
+            ))
+        })();
+
+        match playing {
+            Ok((p, ctx)) if STREAM_GEN.load(std::sync::atomic::Ordering::SeqCst) == generation => {
+                *lock_or_recover(&PLAYER) = Some(p);
+                crate::wake_ui();
+                monitor_stream(generation, ctx);
+            }
+            Ok((mut p, _)) => {
+                // Stopped or replaced while metadata was resolving.
+                let _ = p.child.kill();
+                let _ = p.child.wait();
+            }
+            Err(e) => log_torrserver(&e),
+        }
+        crate::wake_ui();
+    });
     Ok(())
 }
 
@@ -602,7 +910,7 @@ pub(crate) fn start_play(
 /// exited (its player was closed) so the UI stops offering "Stop".
 pub(crate) fn is_playing() -> bool {
     let mut p = lock_or_recover(&PLAYER);
-    match p.as_mut().map(|c| c.try_wait()) {
+    match p.as_mut().map(|x| x.child.try_wait()) {
         Some(Ok(Some(_))) | Some(Err(_)) => {
             *p = None;
             false
@@ -613,21 +921,24 @@ pub(crate) fn is_playing() -> bool {
 }
 
 /// Stop the stream we started (the player sees EOF and closes). No-op when
-/// nothing is playing.
+/// nothing is playing. For TorrServer streams the monitor thread saves the
+/// position and drops the torrent on its next tick (≤2 s).
 pub(crate) fn stop_play() {
+    // Invalidate an in-flight TorrServer start: the worker checks this before
+    // storing its child and exits instead of reviving a stopped stream.
+    STREAM_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let mut p = lock_or_recover(&PLAYER);
-    let stopped = if let Some(mut c) = p.take() {
-        let _ = c.kill();
-        let _ = c.wait();
-        true
-    } else {
-        false
-    };
+    let took = p.take();
     drop(p);
-    // The child is gone, so its data is garbage: a 1.5 GB episode left 3.1 GB of
-    // pieces behind and nothing ever removed them.
-    if stopped {
-        prune_stream_cache();
+    if let Some(mut x) = took {
+        let webtorrent = x.torr.is_none();
+        let _ = x.child.kill();
+        let _ = x.child.wait();
+        // webtorrent keeps every fetched piece in its own cache dir; TorrServer
+        // caches on the server and drops the torrent itself.
+        if webtorrent {
+            prune_stream_cache();
+        }
     }
 }
 
@@ -660,9 +971,10 @@ mod tests {
     /// process-wide, so two of them fight and one sees the other's stub.
     static PATH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     use super::{
-        PLAYERS, is_playing, log_path, parse_info_json, play_args, player_flag, start_play,
-        stop_play, torrent_file,
+        PLAYERS, auth_args, is_playing, log_path, parse_info_json, play_args, player_flag,
+        start_play, stop_play, stream_player_args, torrent_file,
     };
+    use crate::config::Config;
 
     fn magnet() -> String {
         format!("magnet:?xt=urn:btih:{}", "a".repeat(40))
@@ -787,6 +1099,7 @@ mod tests {
         assert_eq!(f[0].idx, 0);
         assert!(f[0].name.ends_with("S01E01.1080p.WEB.H264-FRQC.mkv"));
         assert_eq!(f[0].size, crate::jackett::fmt_size(2115271393));
+        assert_eq!(f[0].bytes, 2115271393);
         assert_eq!(f[1].idx, 1);
         // Anything that is not the info JSON is an empty list, not a panic.
         assert!(parse_info_json("fetching torrent metadata from 2 peers").is_empty());
@@ -842,7 +1155,7 @@ mod tests {
         unsafe { std::env::set_var("PATH", format!("{}:{old_path}", dir.display())) };
 
         let m = magnet();
-        assert!(start_play(&m, None, "mpv", None).is_ok());
+        assert!(start_play(&Config::default(), &m, None, "mpv", None).is_ok());
         // Wait for the *contents*, not for the file to exist: the shell creates
         // the redirect target before it writes, so an existence check passes on
         // an empty file and the test flakes on a slow (CI) machine.
@@ -904,6 +1217,164 @@ mod tests {
         // SAFETY: restores the value written above, same single-threaded test.
         unsafe { std::env::set_var("PATH", old_path) };
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Pure argv shapes for the TorrServer backend.
+    #[test]
+    fn http_stream_args_for_mpv_and_vlc() {
+        assert_eq!(
+            stream_player_args("http://h:8090/s", "mpv", None, None),
+            Some(vec!["http://h:8090/s".to_string()])
+        );
+        assert_eq!(
+            stream_player_args(
+                "http://h:8090/s",
+                "mpv",
+                Some(42),
+                Some(std::path::Path::new("/tmp/x.sock"))
+            ),
+            Some(vec![
+                "http://h:8090/s".to_string(),
+                "--input-ipc-server=/tmp/x.sock".to_string(),
+                "--start=42".to_string()
+            ])
+        );
+        assert_eq!(
+            stream_player_args("http://h:8090/s", "vlc", Some(5), None).unwrap()[1],
+            "--start-time=5"
+        );
+        assert!(stream_player_args("", "mpv", None, None).is_none());
+        assert!(stream_player_args("http://h/s", "sh -c evil", None, None).is_none());
+    }
+
+    #[test]
+    fn auth_args_only_when_a_user_is_configured() {
+        assert!(auth_args("mpv", &Config::default()).is_empty());
+        let c = Config {
+            torrserver_user: "u".into(),
+            torrserver_pass: "p".into(),
+            ..Config::default()
+        };
+        assert_eq!(
+            auth_args("mpv", &c),
+            vec![format!(
+                "--http-header-fields=Authorization: Basic {}",
+                crate::torrserver::b64(b"u:p")
+            )]
+        );
+        assert_eq!(
+            auth_args("vlc", &c),
+            vec!["--http-user=u".to_string(), "--http-pwd=p".to_string()]
+        );
+    }
+
+    /// End to end through a stub TorrServer and a stub mpv: add → file list →
+    /// stream URL → player argv, then Stop kills the player and the monitor
+    /// drops the torrent on the server.
+    #[cfg(unix)]
+    #[test]
+    fn torrserver_backend_plays_the_http_stream_url_and_stops() {
+        use std::path::PathBuf;
+        use std::time::{Duration, Instant};
+
+        let _serial = crate::lock_or_recover(&PATH_LOCK);
+
+        fn wait_for<F: Fn() -> bool>(f: F, secs: u64) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(secs);
+            while Instant::now() < deadline {
+                if f() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            f()
+        }
+
+        let dir: PathBuf = std::env::temp_dir().join(format!("tx-ts-spawn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let args_file = dir.join("argv.txt");
+        let stub = dir.join("mpv");
+        std::fs::write(
+            &stub,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nsleep 30\n",
+                args_file.display()
+            ),
+        )
+        .unwrap();
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let old_path = std::env::var("PATH").unwrap_or_default();
+        unsafe { std::env::set_var("PATH", format!("{}:{old_path}", dir.display())) };
+
+        let cfg = Config {
+            torrserver_url: stub_torrent_server(),
+            ..Config::default()
+        };
+        let m = magnet();
+        assert!(start_play(&cfg, &m, None, "mpv", None).is_ok());
+
+        let recorded = || std::fs::read_to_string(&args_file).unwrap_or_default();
+        assert!(
+            wait_for(|| !recorded().is_empty(), 5),
+            "stub mpv never started (got {:?})",
+            recorded()
+        );
+        let rec = recorded();
+        assert!(rec.contains("/stream?link="), "argv was {rec:?}");
+        assert!(
+            rec.contains("&index=2&play"),
+            "largest file is id 2: {rec:?}"
+        );
+        assert!(
+            rec.contains("--input-ipc-server="),
+            "resume socket: {rec:?}"
+        );
+        assert!(is_playing(), "spawned player is a running stream");
+
+        stop_play();
+        assert!(!is_playing(), "stop_play must clear the playing state");
+
+        unsafe { std::env::set_var("PATH", old_path) };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Stub API for the worker: add, get (two files), viewed list (empty),
+    /// drop. Answers several requests because the monitor polls.
+    #[cfg(unix)]
+    fn stub_torrent_server() -> String {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in l.incoming().take(8) {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body = if req.contains("\"action\":\"add\"") {
+                    r#"{"hash":"abc","stat":0}"#.to_string()
+                } else if req.contains("\"action\":\"get\"") {
+                    r#"{"hash":"abc","stat":3,"stat_string":"Torrent working","active_peers":3,"connected_seeders":3,"file_stats":[{"id":1,"path":"a.srt","length":140},{"id":2,"path":"b.mp4","length":276134947}]}"#.to_string()
+                } else if req.contains("\"action\":\"list\"") {
+                    "[]".to_string()
+                } else {
+                    "{}".to_string()
+                };
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        format!("http://{addr}")
     }
 
     /// Two callers for the same infohash must share ONE fetch (and both get its

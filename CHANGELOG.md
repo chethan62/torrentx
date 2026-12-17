@@ -4,6 +4,18 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Optional TorrServer playback backend: with `torrserver_url` set, Play adds the
+  magnet to TorrServer (`POST /torrents`), lists files from its status, and hands
+  mpv/vlc the `/stream?link=…&index=…&play` URL instead of using webtorrent-cli.
+  Stop kills the player and drops the torrent. Also: optional HTTP Basic auth
+  (API header + mpv/vlc stream credentials), a peers/state line in the detail
+  pane while streaming, mpv-only resume via TorrServer's `viewed` store
+  (`--input-ipc-server` + `--start`), and an M3U playlist mode for multi-file
+  torrents. No new dependencies.
+
 ## [18.14.0] — 2026-12-15
 
 ### Added

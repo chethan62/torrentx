@@ -13,6 +13,7 @@ mod qbittorrent;
 mod rss;
 mod sources;
 mod themes;
+mod torrserver;
 mod ui;
 
 use app::App;

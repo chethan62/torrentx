@@ -230,7 +230,13 @@ impl App {
                 .and_then(|p| p.sel.and_then(|i| p.files.get(i)))
                 .map(|f| f.idx);
             if wide_icon_btn(ui, SvgIcon::Play, "Play", self.pal.accent) {
-                match crate::player::start_play(&mag, r.link.as_deref(), &self.cfg.player, chosen) {
+                match crate::player::start_play(
+                    &self.cfg,
+                    &mag,
+                    r.link.as_deref(),
+                    &self.cfg.player,
+                    chosen,
+                ) {
                     Ok(()) => self.toast("Starting stream…", self.pal.accent),
                     Err(e) => self.toast(&e, self.pal.red),
                 }
@@ -241,6 +247,11 @@ impl App {
                 crate::player::stop_play();
                 self.toast("Stream stopped", self.pal.sub);
                 ui.add_space(SP2);
+            }
+            // TorrServer streams report peers/state while they run.
+            if let Some(st) = crate::player::stream_stats() {
+                lbl(ui, &st, self.pal.dim, fs - 1.5);
+                ui.add_space(SP1);
             }
             ui.add_space(SP2);
             // Multi-file torrents (season packs) stream their largest file

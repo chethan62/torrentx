@@ -510,6 +510,42 @@ impl App {
                         }
                     }
                 });
+            ui.add_space(SP3);
+            lbl(ui, "TORRSERVER", self.pal.dim, 11.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.torrserver_url)
+                    .desired_width(ui.available_width().clamp(SETTINGS_URL_MIN, SETTINGS_URL_W))
+                    .hint_text("http://localhost:8090 — empty uses webtorrent-cli")
+                    .font(FontId::monospace(12.0)),
+            )
+            .on_hover_text(
+                "When set, Play adds the torrent to TorrServer and plays its HTTP \
+                 stream (mpv/vlc still decode). Leave empty to keep webtorrent-cli.",
+            );
+            ui.add_space(SP3);
+            lbl(ui, "User", self.pal.dim, 11.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.torrserver_user)
+                    .desired_width(80.0)
+                    .hint_text("optional")
+                    .font(FontId::monospace(12.0)),
+            );
+            ui.add_space(SP3);
+            lbl(ui, "Password", self.pal.dim, 11.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.torrserver_pass)
+                    .desired_width(ui.available_width().clamp(SETTINGS_KEY_MIN, SETTINGS_KEY_W))
+                    .password(!self.ui.key_vis)
+                    .font(FontId::monospace(12.0)),
+            );
+            ui.add_space(SP3);
+            if ui
+                .checkbox(&mut self.cfg.torrserver_playlist, "playlist")
+                .on_hover_text("Play every file in a multi-file torrent (TorrServer M3U).")
+                .changed()
+            {
+                let _ = save_cfg(&self.cfg);
+            }
         });
         // What the configured Jackett actually is — a wrong key or port shows
         // here instead of as a 401 on every search.
