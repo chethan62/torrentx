@@ -174,6 +174,9 @@ pub(crate) struct FilterQuery {
     pub(crate) tracker: String,
     pub(crate) text: String,
     pub(crate) health: Hlth,
+    pub(crate) res: Option<crate::filters::Res>,
+    pub(crate) hdr: bool,
+    pub(crate) x265: bool,
 }
 
 impl FilterQuery {
@@ -186,6 +189,9 @@ impl FilterQuery {
             tracker: s.f_trk.to_lowercase(),
             text: s.f_text.to_lowercase(),
             health: s.f_hlth.clone(),
+            res: s.f_res,
+            hdr: s.f_hdr,
+            x265: s.f_x265,
         }
     }
 
@@ -200,6 +206,9 @@ impl FilterQuery {
             tracker: String::new(),
             text: String::new(),
             health: Hlth::All,
+            res: None,
+            hdr: false,
+            x265: false,
         }
     }
 }
@@ -234,6 +243,18 @@ pub(crate) fn matches_filters(r: &TorrentResult, q: &FilterQuery) -> bool {
             r.category_desc.as_deref().unwrap_or("").to_lowercase()
         );
         if !hay.contains(&q.text) {
+            return false;
+        }
+    }
+    if q.res.is_some() || q.hdr || q.x265 {
+        let t = crate::filters::classify(&r.title);
+        if q.res.is_some() && t.res != q.res {
+            return false;
+        }
+        if q.hdr && !t.hdr {
+            return false;
+        }
+        if q.x265 && t.codec != Some(crate::filters::Codec::X265) {
             return false;
         }
     }
@@ -387,6 +408,52 @@ mod view_tests {
         assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
         q.health = Hlth::Dead; // exactly 0
         assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
+    }
+
+    #[test]
+    fn quality_chips_filter_by_release_tags() {
+        let rows = [
+            row(
+                "Film 2024 2160p HDR x265-GRP",
+                "A",
+                10,
+                0,
+                gb(5),
+                "2026-01-01T00:00:00Z",
+                "Movies",
+            ),
+            row(
+                "Film 2024 1080p WEB-DL x264-GRP",
+                "B",
+                10,
+                0,
+                gb(2),
+                "2026-01-01T00:00:00Z",
+                "Movies",
+            ),
+            row(
+                "Film 2024 720p HDTV x265-GRP",
+                "C",
+                10,
+                0,
+                gb(1),
+                "2026-01-01T00:00:00Z",
+                "Movies",
+            ),
+        ];
+        let count = |q: &FilterQuery| rows.iter().filter(|r| matches_filters(r, q)).count();
+
+        let mut q = FilterQuery::none();
+        q.res = Some(crate::filters::Res::Uhd);
+        assert_eq!(count(&q), 1);
+        q.res = None;
+        q.hdr = true;
+        assert_eq!(count(&q), 1);
+        q.hdr = false;
+        q.x265 = true;
+        assert_eq!(count(&q), 2); // 2160p HDR and 720p both say x265
+        q.res = Some(crate::filters::Res::Fhd);
+        assert_eq!(count(&q), 0); // chips AND together; the 1080p row is x264
     }
 
     #[test]
@@ -574,6 +641,10 @@ pub(crate) struct SearchUi {
     pub(crate) f_year: String,
     pub(crate) f_trk: String,
     pub(crate) f_hlth: Hlth,
+    /// Quality chips: resolution (single choice), HDR and x265 toggles.
+    pub(crate) f_res: Option<crate::filters::Res>,
+    pub(crate) f_hdr: bool,
+    pub(crate) f_x265: bool,
     pub(crate) s_col: SortCol,
     pub(crate) s_dir: SortDir,
     pub(crate) results: Arc<Mutex<Arc<Vec<TorrentResult>>>>,
@@ -615,6 +686,9 @@ impl Default for SearchUi {
             f_year: String::new(),
             f_trk: String::new(),
             f_hlth: Hlth::All,
+            f_res: None,
+            f_hdr: false,
+            f_x265: false,
             s_col: SortCol::Seeds,
             s_dir: SortDir::Desc,
             // Arc-shared so per-frame reads are refcount bumps, not deep copies.
@@ -1535,6 +1609,9 @@ impl App {
         self.search.f_year.hash(&mut h);
         self.search.f_trk.hash(&mut h);
         (self.search.f_hlth.clone() as u8).hash(&mut h);
+        self.search.f_res.map(|r| r as u8).hash(&mut h);
+        self.search.f_hdr.hash(&mut h);
+        self.search.f_x265.hash(&mut h);
         (self.search.s_col.clone() as u8).hash(&mut h);
         (self.search.s_dir.clone() as u8).hash(&mut h);
         self.search.page.hash(&mut h);

@@ -172,6 +172,7 @@ new request.
 | Year ≥ | earliest publish year |
 | Tracker | substring match on tracker name |
 | Health | HOT (>500 seeds) · GOOD (101–500) · SLOW (11–100) · DEAD (≤10) |
+| Quality | 4K / 1080p / 720p (one at a time), HDR and x265 toggles — read from the release title; chips combine with AND |
 
 Sort by Name, Tracker, Size, Seeds, Leechers, Ratio, or Date: click a column
 header to sort by it, click the same header again to flip DESC/ASC. The header is
