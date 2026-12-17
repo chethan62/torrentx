@@ -162,8 +162,10 @@ pub(crate) enum SearchState {
     Error(String),
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum Hlth {
+    #[default]
     All,
     Hot,
     Good,

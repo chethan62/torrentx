@@ -180,15 +180,15 @@ pub(crate) struct FilterQuery {
 }
 
 impl FilterQuery {
-    pub(crate) fn from_search(s: &SearchUi, c: &Config) -> Self {
-        let max_gb: f64 = s.f_size.parse::<f64>().unwrap_or(0.0).max(0.0);
+    pub(crate) fn from_search(_s: &SearchUi, c: &Config) -> Self {
+        let max_gb: f64 = c.filter_size.parse::<f64>().unwrap_or(0.0).max(0.0);
         Self {
-            min_seed: s.f_seed.parse().unwrap_or(0),
+            min_seed: c.filter_seed.parse().unwrap_or(0),
             max_bytes: (max_gb as u64).saturating_mul(1_073_741_824),
-            min_year: s.f_year.parse().unwrap_or(0),
-            tracker: s.f_trk.to_lowercase(),
-            text: s.f_text.to_lowercase(),
-            health: s.f_hlth.clone(),
+            min_year: c.filter_year.parse().unwrap_or(0),
+            tracker: c.filter_tracker.to_lowercase(),
+            text: c.filter_text.to_lowercase(),
+            health: c.filter_health.clone(),
             res: c.filter_res,
             hdr: c.filter_hdr,
             x265: c.filter_x265,
@@ -635,12 +635,6 @@ mod view_tests {
 pub(crate) struct SearchUi {
     pub(crate) query: String,
     pub(crate) cat: String,
-    pub(crate) f_text: String,
-    pub(crate) f_seed: String,
-    pub(crate) f_size: String,
-    pub(crate) f_year: String,
-    pub(crate) f_trk: String,
-    pub(crate) f_hlth: Hlth,
     pub(crate) s_col: SortCol,
     pub(crate) s_dir: SortDir,
     pub(crate) results: Arc<Mutex<Arc<Vec<TorrentResult>>>>,
@@ -676,12 +670,6 @@ impl Default for SearchUi {
         Self {
             query: String::new(),
             cat: "All".into(),
-            f_text: String::new(),
-            f_seed: String::new(),
-            f_size: String::new(),
-            f_year: String::new(),
-            f_trk: String::new(),
-            f_hlth: Hlth::All,
             s_col: SortCol::Seeds,
             s_dir: SortDir::Desc,
             // Arc-shared so per-frame reads are refcount bumps, not deep copies.
@@ -1120,7 +1108,6 @@ impl App {
         self.ui.sel_mode = false;
         self.ui.hovered = None;
         self.search.last_query.clear();
-        self.search.f_text.clear();
         self.search.page = 0;
         self.ui.t_start = None;
         self.ui.t_done = None;
@@ -1155,7 +1142,6 @@ impl App {
         self.ui.sel_set.clear();
         self.ui.sel_mode = false;
         self.search.last_query = q.clone();
-        self.search.f_text.clear();
         self.ui.hovered = None;
         self.ui.t_start = Some(Instant::now());
         self.ui.t_done = None;
@@ -1596,12 +1582,12 @@ impl App {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         self.search.cat.hash(&mut h);
-        self.search.f_text.hash(&mut h);
-        self.search.f_seed.hash(&mut h);
-        self.search.f_size.hash(&mut h);
-        self.search.f_year.hash(&mut h);
-        self.search.f_trk.hash(&mut h);
-        (self.search.f_hlth.clone() as u8).hash(&mut h);
+        self.cfg.filter_text.hash(&mut h);
+        self.cfg.filter_seed.hash(&mut h);
+        self.cfg.filter_size.hash(&mut h);
+        self.cfg.filter_year.hash(&mut h);
+        self.cfg.filter_tracker.hash(&mut h);
+        (self.cfg.filter_health.clone() as u8).hash(&mut h);
         self.cfg.filter_res.map(|r| r as u8).hash(&mut h);
         self.cfg.filter_hdr.hash(&mut h);
         self.cfg.filter_x265.hash(&mut h);

@@ -781,7 +781,7 @@ impl App {
                         let draw = |ui: &mut egui::Ui, me: &mut Self| {
                             ui.add_space(SP4);
                             for (cat, count, col) in &chips {
-                                let sel = me.search.f_text == *cat;
+                                let sel = me.cfg.filter_text == *cat;
                                 egui::Frame::NONE
                                     .fill(tint(*col, if sel { 50 } else { 20 }))
                                     .corner_radius(R_LG)
@@ -807,11 +807,12 @@ impl App {
                                                 .set_cursor_icon(egui::CursorIcon::PointingHand);
                                         }
                                         if chip_resp.clicked() {
-                                            if me.search.f_text == *cat {
-                                                me.search.f_text.clear();
+                                            if me.cfg.filter_text == *cat {
+                                                me.cfg.filter_text.clear();
                                             } else {
-                                                me.search.f_text = cat.clone();
+                                                me.cfg.filter_text = cat.clone();
                                             }
+                                            let _ = save_cfg(&me.cfg);
                                             // Category filter changed the result set: drop batch selections.
                                             me.ui.sel_set.clear();
                                             me.ui.sel_mode = false;

@@ -34,31 +34,31 @@ impl App {
         let (label, field) = match slot {
             Slot::Text => (
                 "Filter",
-                egui::TextEdit::singleline(&mut self.search.f_text)
+                egui::TextEdit::singleline(&mut self.cfg.filter_text)
                     .desired_width(FILTER_TEXT_W)
                     .hint_text("within results"),
             ),
             Slot::Seeds => (
                 "Seeds ≥",
-                egui::TextEdit::singleline(&mut self.search.f_seed)
+                egui::TextEdit::singleline(&mut self.cfg.filter_seed)
                     .desired_width(FILTER_NUM_W)
                     .hint_text("0"),
             ),
             Slot::Size => (
                 "Max GB",
-                egui::TextEdit::singleline(&mut self.search.f_size)
+                egui::TextEdit::singleline(&mut self.cfg.filter_size)
                     .desired_width(FILTER_NUM_W)
                     .hint_text("∞"),
             ),
             Slot::Year => (
                 "Year ≥",
-                egui::TextEdit::singleline(&mut self.search.f_year)
+                egui::TextEdit::singleline(&mut self.cfg.filter_year)
                     .desired_width(FILTER_YEAR_W)
                     .hint_text("any"),
             ),
             Slot::Tracker => (
                 "Tracker",
-                egui::TextEdit::singleline(&mut self.search.f_trk)
+                egui::TextEdit::singleline(&mut self.cfg.filter_tracker)
                     .desired_width(FILTER_TRK_W)
                     .hint_text("any"),
             ),
@@ -76,16 +76,21 @@ impl App {
             }
             changed = ui.add(field).changed();
         });
+        if changed {
+            // ponytail: a write per keystroke; debounce on blur if the config
+            // file ever grows past a few KB.
+            let _ = save_cfg(&self.cfg);
+        }
         changed
     }
 
     fn filters_dirty(&self) -> bool {
-        !self.search.f_text.is_empty()
-            || !self.search.f_seed.is_empty()
-            || !self.search.f_size.is_empty()
-            || !self.search.f_year.is_empty()
-            || !self.search.f_trk.is_empty()
-            || self.search.f_hlth != Hlth::All
+        !self.cfg.filter_text.is_empty()
+            || !self.cfg.filter_seed.is_empty()
+            || !self.cfg.filter_size.is_empty()
+            || !self.cfg.filter_year.is_empty()
+            || !self.cfg.filter_tracker.is_empty()
+            || self.cfg.filter_health != Hlth::All
             || self.cfg.filter_res.is_some()
             || self.cfg.filter_hdr
             || self.cfg.filter_x265
@@ -93,12 +98,12 @@ impl App {
 
     fn reset_filters(&mut self, ui: &mut egui::Ui) {
         if outline_icon_btn(ui, SvgIcon::Close, "Reset", self.pal.red) {
-            self.search.f_text.clear();
-            self.search.f_seed.clear();
-            self.search.f_size.clear();
-            self.search.f_year.clear();
-            self.search.f_trk.clear();
-            self.search.f_hlth = Hlth::All;
+            self.cfg.filter_text.clear();
+            self.cfg.filter_seed.clear();
+            self.cfg.filter_size.clear();
+            self.cfg.filter_year.clear();
+            self.cfg.filter_tracker.clear();
+            self.cfg.filter_health = Hlth::All;
             self.cfg.filter_res = None;
             self.cfg.filter_hdr = false;
             self.cfg.filter_x265 = false;
@@ -280,7 +285,7 @@ impl App {
                         Hlth::Dying,
                         Hlth::Dead,
                     ] {
-                        let on = self.search.f_hlth == hf;
+                        let on = self.cfg.filter_health == hf;
                         let chip_col = match hf {
                             Hlth::All => self.pal.sub,
                             Hlth::Hot | Hlth::Good => self.pal.green,
@@ -296,8 +301,9 @@ impl App {
                             ))
                             .clicked()
                         {
-                            if self.search.f_hlth != hf {
-                                self.search.f_hlth = hf;
+                            if self.cfg.filter_health != hf {
+                                self.cfg.filter_health = hf;
+                                let _ = save_cfg(&self.cfg);
                                 self.ui.sel_set.clear();
                                 self.ui.sel_mode = false; // filter changed
                             }
