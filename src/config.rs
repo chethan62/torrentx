@@ -84,6 +84,20 @@ pub(crate) struct Config {
     pub(crate) filter_hdr: bool,
     #[serde(default)]
     pub(crate) filter_x265: bool,
+    /// The rest of the filter bar (text/seed/size/year/tracker/health),
+    /// persisted as typed; `FilterQuery` parses them on read.
+    #[serde(default)]
+    pub(crate) filter_text: String,
+    #[serde(default)]
+    pub(crate) filter_seed: String,
+    #[serde(default)]
+    pub(crate) filter_size: String,
+    #[serde(default)]
+    pub(crate) filter_year: String,
+    #[serde(default)]
+    pub(crate) filter_tracker: String,
+    #[serde(default)]
+    pub(crate) filter_health: crate::jackett::Hlth,
     /// Results-table columns, left to right: the single store for order,
     /// visibility and dragged width (replaces col_order + col_widths + six
     /// col_* booleans; `parse_config` migrates an old file). Missing in an old
@@ -182,6 +196,12 @@ impl Default for Config {
             filter_res: None,
             filter_hdr: false,
             filter_x265: false,
+            filter_text: String::new(),
+            filter_seed: String::new(),
+            filter_size: String::new(),
+            filter_year: String::new(),
+            filter_tracker: String::new(),
+            filter_health: crate::jackett::Hlth::All,
             columns: default_columns(),
             android_inset_top: default_android_inset_top(),
             android_inset_bottom: default_android_inset_bottom(),
@@ -925,6 +945,12 @@ mod tests {
             filter_res: Some(crate::filters::Res::Uhd),
             filter_hdr: true,
             filter_x265: true,
+            filter_text: "dune".into(),
+            filter_seed: "10".into(),
+            filter_size: "4".into(),
+            filter_year: "2020".into(),
+            filter_tracker: "1337".into(),
+            filter_health: crate::jackett::Hlth::Hot,
             ..Config::default()
         };
         let j = serde_json::to_string(&c).unwrap();
@@ -944,6 +970,12 @@ mod tests {
         assert_eq!(back.filter_res, Some(crate::filters::Res::Uhd));
         assert!(back.filter_hdr);
         assert!(back.filter_x265);
+        assert_eq!(back.filter_text, "dune");
+        assert_eq!(back.filter_seed, "10");
+        assert_eq!(back.filter_size, "4");
+        assert_eq!(back.filter_year, "2020");
+        assert_eq!(back.filter_tracker, "1337");
+        assert_eq!(back.filter_health, crate::jackett::Hlth::Hot);
         assert!(back.prowlarr_active());
         assert_eq!(back.server_creds().0, "http://localhost:9696");
         let j = Config::default();
@@ -969,6 +1001,12 @@ mod tests {
         assert_eq!(old.filter_res, None);
         assert!(!old.filter_hdr);
         assert!(!old.filter_x265);
+        assert!(old.filter_text.is_empty());
+        assert!(old.filter_seed.is_empty());
+        assert!(old.filter_size.is_empty());
+        assert!(old.filter_year.is_empty());
+        assert!(old.filter_tracker.is_empty());
+        assert_eq!(old.filter_health, crate::jackett::Hlth::All);
     }
 
     /// A config written by an older build can name a column that no longer

@@ -11,6 +11,9 @@ versions follow [SemVer](https://semver.org/).
   classified from the release title by a small pure module (`src/filters.rs`,
   whole-token matches only). Persisted in the config (`filter_res`,
   `filter_hdr`, `filter_x265`) and restored on the next launch.
+- The rest of the filter bar — text, seeds, max GB, year, tracker and health —
+  is persisted too (`filter_text`, `filter_seed`, `filter_size`, `filter_year`,
+  `filter_tracker`, `filter_health`), kept across searches, cleared by Reset.
 - Prowlarr as an alternative to Jackett: set `prowlarr_url` + `prowlarr_key`
   and the indexer picker and search fan-out use Prowlarr's v1 API
   (`/api/v1/indexer`, `/api/v1/search` with `X-Api-Key`) while RSS feeds stay on
