@@ -18,6 +18,7 @@ mod term;
 mod themes;
 mod torrserver;
 mod ui;
+mod watch;
 
 use app::App;
 
