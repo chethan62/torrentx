@@ -1394,8 +1394,18 @@ mod tests {
 
     /// Full mpv path against a live TorrServer: play → position saved → replay
     /// carries `--start=`; also asserts the stats line is produced.
-    /// Run: TORRENTX_LIVE_TORRSERVER=http://127.0.0.1:8090 \
-    ///      cargo test --lib live_mpv -- --ignored --nocapture
+    ///
+    /// Run (X11; mpv needs a display):
+    /// ```text
+    /// unset WAYLAND_DISPLAY
+    /// export DISPLAY=:1 XAUTHORITY=$(ls -t /run/user/1000/xauth_* | head -1)
+    /// TORRENTX_LIVE_TORRSERVER=http://127.0.0.1:8090 \
+    ///   cargo test --lib live_mpv -- --ignored --nocapture
+    /// ```
+    /// Export in-shell rather than `env -u WAYLAND_DISPLAY … XAUTHORITY=…`:
+    /// under the agent harness that form can fail with
+    /// `env: '…/xauth_…': Permission denied`. The `xauth_*` filename rotates
+    /// with the session, so pick it fresh each run.
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "needs TorrServer + mpv + X11 (TORRENTX_LIVE_TORRSERVER)"]
