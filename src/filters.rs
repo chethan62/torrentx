@@ -4,7 +4,8 @@
 //! crate and no heuristics beyond the tags the chips use (resolution, HDR,
 //! codec). Whole-token matches only, so `A264` never reads as x264.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum Res {
     Sd,
     Hd,

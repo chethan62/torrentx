@@ -77,6 +77,13 @@ pub(crate) struct Config {
     /// Custom accent color (RGB) overriding the theme default; None = theme default.
     #[serde(default)]
     pub(crate) accent: Option<[u8; 3]>,
+    /// Quality filter chips (see `src/filters.rs`), persisted across launches.
+    #[serde(default)]
+    pub(crate) filter_res: Option<crate::filters::Res>,
+    #[serde(default)]
+    pub(crate) filter_hdr: bool,
+    #[serde(default)]
+    pub(crate) filter_x265: bool,
     /// Results-table columns, left to right: the single store for order,
     /// visibility and dragged width (replaces col_order + col_widths + six
     /// col_* booleans; `parse_config` migrates an old file). Missing in an old
@@ -172,6 +179,9 @@ impl Default for Config {
             rss_feeds: vec![],
             rss_refresh_secs: default_rss_refresh(),
             accent: None,
+            filter_res: None,
+            filter_hdr: false,
+            filter_x265: false,
             columns: default_columns(),
             android_inset_top: default_android_inset_top(),
             android_inset_bottom: default_android_inset_bottom(),
@@ -912,6 +922,9 @@ mod tests {
             torrserver_playlist: true,
             prowlarr_url: "http://localhost:9696".into(),
             prowlarr_key: "pl-key".into(),
+            filter_res: Some(crate::filters::Res::Uhd),
+            filter_hdr: true,
+            filter_x265: true,
             ..Config::default()
         };
         let j = serde_json::to_string(&c).unwrap();
@@ -928,6 +941,9 @@ mod tests {
         assert!(back.torrserver_playlist);
         assert_eq!(back.prowlarr_url, "http://localhost:9696");
         assert_eq!(back.prowlarr_key, "pl-key");
+        assert_eq!(back.filter_res, Some(crate::filters::Res::Uhd));
+        assert!(back.filter_hdr);
+        assert!(back.filter_x265);
         assert!(back.prowlarr_active());
         assert_eq!(back.server_creds().0, "http://localhost:9696");
         let j = Config::default();
@@ -950,6 +966,9 @@ mod tests {
         assert!(!old.torrserver_playlist);
         assert!(old.prowlarr_url.is_empty());
         assert!(old.prowlarr_key.is_empty());
+        assert_eq!(old.filter_res, None);
+        assert!(!old.filter_hdr);
+        assert!(!old.filter_x265);
     }
 
     /// A config written by an older build can name a column that no longer

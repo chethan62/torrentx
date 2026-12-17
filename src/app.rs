@@ -180,7 +180,7 @@ pub(crate) struct FilterQuery {
 }
 
 impl FilterQuery {
-    pub(crate) fn from_search(s: &SearchUi) -> Self {
+    pub(crate) fn from_search(s: &SearchUi, c: &Config) -> Self {
         let max_gb: f64 = s.f_size.parse::<f64>().unwrap_or(0.0).max(0.0);
         Self {
             min_seed: s.f_seed.parse().unwrap_or(0),
@@ -189,9 +189,9 @@ impl FilterQuery {
             tracker: s.f_trk.to_lowercase(),
             text: s.f_text.to_lowercase(),
             health: s.f_hlth.clone(),
-            res: s.f_res,
-            hdr: s.f_hdr,
-            x265: s.f_x265,
+            res: c.filter_res,
+            hdr: c.filter_hdr,
+            x265: c.filter_x265,
         }
     }
 
@@ -641,10 +641,6 @@ pub(crate) struct SearchUi {
     pub(crate) f_year: String,
     pub(crate) f_trk: String,
     pub(crate) f_hlth: Hlth,
-    /// Quality chips: resolution (single choice), HDR and x265 toggles.
-    pub(crate) f_res: Option<crate::filters::Res>,
-    pub(crate) f_hdr: bool,
-    pub(crate) f_x265: bool,
     pub(crate) s_col: SortCol,
     pub(crate) s_dir: SortDir,
     pub(crate) results: Arc<Mutex<Arc<Vec<TorrentResult>>>>,
@@ -686,9 +682,6 @@ impl Default for SearchUi {
             f_year: String::new(),
             f_trk: String::new(),
             f_hlth: Hlth::All,
-            f_res: None,
-            f_hdr: false,
-            f_x265: false,
             s_col: SortCol::Seeds,
             s_dir: SortDir::Desc,
             // Arc-shared so per-frame reads are refcount bumps, not deep copies.
@@ -1549,7 +1542,7 @@ impl App {
         // Filters + sort + page size + result count, mixed with the identity of
         // the result set itself: same count but different rows must not hit.
         let key = self.view_signature();
-        let q = FilterQuery::from_search(&self.search);
+        let q = FilterQuery::from_search(&self.search, &self.cfg);
         let (col, dir) = (self.search.s_col.clone(), self.search.s_dir.clone());
         let sorted = self.view_cache.get(key, &raw, || {
             let mut out: Vec<_> = raw
@@ -1609,9 +1602,9 @@ impl App {
         self.search.f_year.hash(&mut h);
         self.search.f_trk.hash(&mut h);
         (self.search.f_hlth.clone() as u8).hash(&mut h);
-        self.search.f_res.map(|r| r as u8).hash(&mut h);
-        self.search.f_hdr.hash(&mut h);
-        self.search.f_x265.hash(&mut h);
+        self.cfg.filter_res.map(|r| r as u8).hash(&mut h);
+        self.cfg.filter_hdr.hash(&mut h);
+        self.cfg.filter_x265.hash(&mut h);
         (self.search.s_col.clone() as u8).hash(&mut h);
         (self.search.s_dir.clone() as u8).hash(&mut h);
         self.search.page.hash(&mut h);
