@@ -2,12 +2,12 @@
 
 use super::*;
 
-/// Numeric columns are right-aligned (header + cells) so magnitudes scan down a
-/// single edge.
+/// Magnitude/date columns are right-aligned (header + cells) so their values
+/// scan down a single edge.
 pub(crate) fn is_numeric_col(c: &TableCol) -> bool {
     matches!(
         c,
-        TableCol::Size | TableCol::Seeds | TableCol::Leech | TableCol::Ratio
+        TableCol::Size | TableCol::Seeds | TableCol::Leech | TableCol::Ratio | TableCol::Date
     )
 }
 

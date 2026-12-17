@@ -153,7 +153,9 @@ impl TableCol {
             TableCol::Leech => 72.0,
             TableCol::Ratio => 72.0,
             TableCol::Health => 72.0,
-            TableCol::Date => 96.0,
+            // Right-aligned cells also spend CELL_PAD_X on the right; 96 left
+            // "2026-12-01" at 76 pt of text room and clipped it to "2026-12-…".
+            TableCol::Date => 116.0,
         }
     }
 }
