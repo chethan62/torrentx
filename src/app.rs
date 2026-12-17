@@ -962,19 +962,24 @@ impl App {
     /// redirects to /UI/Login even with a valid API key), so the app links to
     /// Jackett's own dashboard and then reloads the list from here.
     pub(crate) fn refresh_indexers(&mut self) {
-        if self.net.indexers_loading || self.cfg.api_key.is_empty() {
+        let (url, key) = {
+            let (u, k) = self.cfg.server_creds();
+            (u.to_string(), k.to_string())
+        };
+        if self.net.indexers_loading || key.is_empty() {
             return;
         }
-        let (url, key, handle) = (
-            self.cfg.jackett_url.clone(),
-            self.cfg.api_key.clone(),
-            self.net.indexers_handle.clone(),
-        );
+        let prowlarr = self.cfg.prowlarr_active();
+        let handle = self.net.indexers_handle.clone();
         self.net.indexers_fetched_for = Some((url.clone(), key.clone()));
         self.net.indexers_loading = true;
         self.net.indexers_started = Some(Instant::now());
         std::thread::spawn(move || {
-            let list = crate::jackett::fetch_indexers(&url, &key);
+            let list = if prowlarr {
+                crate::prowlarr::fetch_indexers(&url, &key)
+            } else {
+                crate::jackett::fetch_indexers(&url, &key)
+            };
             let _ = handle.send(list);
             crate::wake_ui();
         });
@@ -1106,6 +1111,9 @@ impl App {
         start_search(
             self.cfg.jackett_url.clone(),
             self.cfg.api_key.clone(),
+            self.cfg
+                .prowlarr_active()
+                .then(|| (self.cfg.prowlarr_url.clone(), self.cfg.prowlarr_key.clone())),
             q,
             self.search.cat.clone(),
             targets,

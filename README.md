@@ -1,6 +1,6 @@
 # TorrentX
 
-**Torrent search for the desktop, in Rust.** One window over your Jackett indexers *or* the two
+**Torrent search for the desktop, in Rust.** One window over your Jackett/Prowlarr indexers *or* the two
 sources built in (`apibay`, `knaben`), with results streaming in per tracker as each one answers.
 Native egui — no Electron, no browser, and a ~17 MB AppImage.
 
@@ -90,6 +90,7 @@ and hovering names them.
 | `curl` | the install command pipes a script into `sh` | no |
 | Write access to `~/Applications` | default install dir; `INSTALL_DIR` overrides | no |
 | [Jackett](https://github.com/Jackett/Jackett) running locally | the classic multi-indexer search. API key: Jackett's dashboard, top-right — paste it in Settings | **yes** — `apibay` and `knaben` need nothing |
+| [Prowlarr](https://github.com/Prowlarr/Prowlarr) (alternative) | indexer list + searches instead of Jackett when its URL is set; RSS stays on Jackett | **no** — Jackett or Prowlarr, not both |
 | [`webtorrent-cli`](https://github.com/webtorrent/webtorrent-cli) on `PATH` | fetches torrent metadata for the file list and streaming | yes — Direct play only; not needed when a TorrServer URL is set |
 | [TorrServer](https://github.com/YouROK/TorrServer) (optional) | alternative to `webtorrent-cli`: streams through an existing TorrServer | yes — set its URL in Settings |
 | `mpv` or `vlc` on `PATH` | plays the stream | yes — Direct play only |
@@ -238,7 +239,7 @@ needs a display and is not available in the container.
 
 3. **Search.** Type a query, press `Enter`. The built-in sources work with no configuration.
 
-4. **Add Jackett (optional).** ⚙ **Settings** → Jackett URL (default `http://localhost:9117`) and API
+4. **Add Jackett or Prowlarr (optional).** ⚙ **Settings** → Jackett URL (default `http://localhost:9117`) and API
    Key → save. Its indexers join the same fan-out; the Indexers chip shows how many are enabled.
 
 📖 **Full documentation**: [GUIDE.md](GUIDE.md) — every filter, RSS, settings reference, config file,

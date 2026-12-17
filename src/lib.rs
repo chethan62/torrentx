@@ -9,6 +9,7 @@ mod config;
 mod indexers;
 mod jackett;
 mod player;
+mod prowlarr;
 mod qbittorrent;
 mod rss;
 mod sources;
@@ -1190,11 +1191,13 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
     // with the native/local ones. Taking only `configured` when Jackett answers
     // silently dropped apibay, eztv-api and every user-defined JSON source, so a
     // headless run covered fewer sources than the window it was verifying.
-    let configured = sources::with_native(
-        &jackett::fetch_indexers(&cfg.jackett_url, &cfg.api_key)
-            .map(|c| c.configured)
-            .unwrap_or_default(),
-    );
+    let server_configured = if cfg.prowlarr_active() {
+        prowlarr::fetch_indexers(&cfg.prowlarr_url, &cfg.prowlarr_key)
+    } else {
+        jackett::fetch_indexers(&cfg.jackett_url, &cfg.api_key)
+    };
+    let configured =
+        sources::with_native(&server_configured.map(|c| c.configured).unwrap_or_default());
     let targets = jackett::search_targets(&indexer, &configured, &cfg.disabled_indexers);
     // Streaks are process-global, so a headless run must inherit them or "three
     // in a row" can never happen across invocations: each process would start at
@@ -1209,6 +1212,11 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
         jackett::indexer_timeout(timeout_s),
         cfg.dedupe,
     );
+    let ctx = if cfg.prowlarr_active() {
+        ctx.with_prowlarr(&cfg.prowlarr_url, &cfg.prowlarr_key)
+    } else {
+        ctx
+    };
 
     // Same fan-out shape as the GUI: one thread per source, so the wall time is
     // the SLOWEST source rather than the sum (measured: 3.07 s sequential against
@@ -1362,7 +1370,14 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
 /// runs when I press Search" should not need the picker or a grep.
 fn print_sources() -> Result<(), String> {
     let cfg = config::load_cfg();
-    let configured = jackett::fetch_indexers(&cfg.jackett_url, &cfg.api_key).map(|c| c.configured);
+    let prowlarr = cfg.prowlarr_active();
+    let configured = if prowlarr {
+        prowlarr::fetch_indexers(&cfg.prowlarr_url, &cfg.prowlarr_key)
+    } else {
+        jackett::fetch_indexers(&cfg.jackett_url, &cfg.api_key)
+    }
+    .map(|c| c.configured);
+    let server_label: &'static str = if prowlarr { "prowlarr" } else { "jackett" };
     let mut rows: Vec<(String, &'static str, bool)> = Vec::new();
     let off = |id: &str| cfg.disabled_indexers.iter().any(|d| d == id);
 
@@ -1379,7 +1394,7 @@ fn print_sources() -> Result<(), String> {
         Some(list) => {
             for id in list {
                 if !rows.iter().any(|(i, _, _)| i.eq_ignore_ascii_case(id)) {
-                    rows.push((id.clone(), "jackett", off(id)));
+                    rows.push((id.clone(), server_label, off(id)));
                 }
             }
         }

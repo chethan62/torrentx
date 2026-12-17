@@ -26,6 +26,13 @@ pub(crate) struct ColState {
 pub(crate) struct Config {
     pub(crate) jackett_url: String,
     pub(crate) api_key: String,
+    /// Prowlarr base URL (e.g. `http://localhost:9696`). Non-empty replaces
+    /// Jackett for the indexer list and searches; RSS stays on Jackett.
+    #[serde(default)]
+    pub(crate) prowlarr_url: String,
+    /// Prowlarr API key (`X-Api-Key`).
+    #[serde(default)]
+    pub(crate) prowlarr_key: String,
     /// qBittorrent Web API root. Empty = the "Send to qBittorrent" action is
     /// hidden; it is the only client wired up (one stable HTTP API beats three).
     #[serde(default)]
@@ -124,11 +131,29 @@ pub(crate) struct Config {
     pub(crate) install_id: String,
 }
 
+impl Config {
+    /// Prowlarr replaces Jackett for the indexer list and searches when set.
+    pub(crate) fn prowlarr_active(&self) -> bool {
+        !self.prowlarr_url.trim().is_empty()
+    }
+
+    /// (base URL, API key) of the indexer server the fan-out talks to.
+    pub(crate) fn server_creds(&self) -> (&str, &str) {
+        if self.prowlarr_active() {
+            (&self.prowlarr_url, &self.prowlarr_key)
+        } else {
+            (&self.jackett_url, &self.api_key)
+        }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
             jackett_url: "http://localhost:9117".into(),
             api_key: String::new(),
+            prowlarr_url: String::new(),
+            prowlarr_key: String::new(),
             qbittorrent_url: String::new(),
             qbittorrent_user: default_qbt_user(),
             qbittorrent_pass: String::new(),
@@ -885,6 +910,8 @@ mod tests {
             torrserver_user: "u".into(),
             torrserver_pass: "p".into(),
             torrserver_playlist: true,
+            prowlarr_url: "http://localhost:9696".into(),
+            prowlarr_key: "pl-key".into(),
             ..Config::default()
         };
         let j = serde_json::to_string(&c).unwrap();
@@ -899,6 +926,13 @@ mod tests {
         assert_eq!(back.torrserver_user, "u");
         assert_eq!(back.torrserver_pass, "p");
         assert!(back.torrserver_playlist);
+        assert_eq!(back.prowlarr_url, "http://localhost:9696");
+        assert_eq!(back.prowlarr_key, "pl-key");
+        assert!(back.prowlarr_active());
+        assert_eq!(back.server_creds().0, "http://localhost:9696");
+        let j = Config::default();
+        assert!(!j.prowlarr_active());
+        assert_eq!(j.server_creds(), ("http://localhost:9117", ""));
     }
 
     #[test]
@@ -914,6 +948,8 @@ mod tests {
         assert!(old.torrserver_user.is_empty());
         assert!(old.torrserver_pass.is_empty());
         assert!(!old.torrserver_playlist);
+        assert!(old.prowlarr_url.is_empty());
+        assert!(old.prowlarr_key.is_empty());
     }
 
     /// A config written by an older build can name a column that no longer

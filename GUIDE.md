@@ -51,7 +51,8 @@ compositor action (click the taskbar / panel entry). On X11 the item is a real
 ## Quick start
 
 TorrentX is a frontend for [Jackett](https://github.com/Jackett/Jackett) — it
-needs a running Jackett instance:
+need a running Jackett instance (or Prowlarr — set its URL and key and it
+replaces Jackett for the indexer list and searches; RSS feeds stay on Jackett):
 
 1. Install and start Jackett (`http://localhost:9117` by default)
 2. Add your trackers/indexers in the Jackett dashboard
@@ -240,6 +241,8 @@ open.
 | Setting | Values | Notes |
 |---------|--------|-------|
 | Jackett URL | URL | must start with http:// or https:// |
+| Prowlarr URL | URL | non-empty replaces Jackett for search + indexer list |
+| Prowlarr key | string | `X-Api-Key`; required when the URL is set |
 | API Key | string | from the Jackett dashboard |
 | Timeout | 5–120 s | per request; an **All** search caps each indexer at 20 s |
 | RSS refresh | seconds | 0 = never auto-refresh |
