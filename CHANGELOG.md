@@ -14,7 +14,8 @@ versions follow [SemVer](https://semver.org/).
 - The rest of the filter bar — text, seeds, max GB, year, tracker and health —
   is persisted too (`filter_text`, `filter_seed`, `filter_size`, `filter_year`,
   `filter_tracker`, `filter_health`), kept across searches, cleared by Reset.
-  Typing is debounced (400 ms) and flushed on blur, window close and quit.
+  Typing is debounced (400 ms) and flushed on blur, window close, quit and
+  SIGTERM (handled via a socketpair wake, no new dependencies).
 - Prowlarr as an alternative to Jackett: set `prowlarr_url` + `prowlarr_key`
   and the indexer picker and search fan-out use Prowlarr's v1 API
   (`/api/v1/indexer`, `/api/v1/search` with `X-Api-Key`) while RSS feeds stay on

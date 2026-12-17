@@ -141,6 +141,13 @@ impl eframe::App for App {
         // Publish the context once so the tray thread can wake this loop when a
         // tray item is activated (see `wake_ui`).
         let _ = UI_CTX.set(ctx.clone());
+        // A SIGTERM woke this loop (`crate::term`): flush what is pending and
+        // close the viewport so the app exits through its normal teardown.
+        if crate::term::requested() {
+            self.flush_pending_filter();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
         self.apply_theme(&ctx);
         self.apply_ui_scale(&ctx);
         // Sources that keep failing to connect get switched off here, on the

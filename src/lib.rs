@@ -14,6 +14,7 @@ mod prowlarr;
 mod qbittorrent;
 mod rss;
 mod sources;
+mod term;
 mod themes;
 mod torrserver;
 mod ui;
