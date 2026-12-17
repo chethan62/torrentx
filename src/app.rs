@@ -164,11 +164,9 @@ pub(crate) struct App {
 
 impl Drop for App {
     fn drop(&mut self) {
-        // The window closed (or the tray asked to quit) before the 400 ms
-        // filter-save debounce fired: flush the pending write, never drop it.
-        if self.ui.filter_change_at.take().is_some() {
-            let _ = save_cfg(&self.cfg);
-        }
+        // The window closed (or the tray asked to quit, or SIGTERM arrived)
+        // before the 400 ms filter-save debounce fired: flush, never drop it.
+        self.flush_pending_filter();
     }
 }
 
@@ -1020,11 +1018,20 @@ impl Default for App {
             let (msg, col) = (w.clone(), app.pal.yellow);
             app.toast(&msg, col);
         }
+        // SIGTERM should flush pending state + close cleanly, not vanish.
+        crate::term::install_and_watch();
         app
     }
 }
 
 impl App {
+    /// Write the config if a debounced filter edit is still pending.
+    pub(crate) fn flush_pending_filter(&mut self) {
+        if self.ui.filter_change_at.take().is_some() {
+            let _ = save_cfg(&self.cfg);
+        }
+    }
+
     /// Re-fetch Jackett's configured indexers. Jackett has no API for adding one
     /// (`/api/v2.0/indexers/*` is UI-session gated — a DELETE or POST there
     /// redirects to /UI/Login even with a valid API key), so the app links to
