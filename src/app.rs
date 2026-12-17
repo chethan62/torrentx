@@ -418,6 +418,43 @@ mod view_tests {
         assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
     }
 
+    /// The persisted filter-bar strings parse into the same FilterQuery the
+    /// session fields used to produce.
+    #[test]
+    fn filter_query_parses_the_persisted_config_fields() {
+        let cfg = Config {
+            filter_text: "Dune".into(),
+            filter_seed: "10".into(),
+            filter_size: "4".into(),
+            filter_year: "2020".into(),
+            filter_tracker: "1337X".into(),
+            filter_health: Hlth::Hot,
+            filter_res: Some(crate::filters::Res::Uhd),
+            filter_hdr: true,
+            filter_x265: true,
+            ..Config::default()
+        };
+        let q = FilterQuery::from_search(&SearchUi::default(), &cfg);
+        assert_eq!(q.text, "dune");
+        assert_eq!(q.min_seed, 10);
+        assert_eq!(q.max_bytes, 4 * 1_073_741_824);
+        assert_eq!(q.min_year, 2020);
+        assert_eq!(q.tracker, "1337x");
+        assert_eq!(q.health, Hlth::Hot);
+        assert_eq!(q.res, Some(crate::filters::Res::Uhd));
+        assert!(q.hdr && q.x265);
+        // Empty strings = no filter, exactly like the old default session state.
+        let none = FilterQuery::from_search(&SearchUi::default(), &Config::default());
+        assert_eq!(none.text, "");
+        assert_eq!(none.min_seed, 0);
+        assert_eq!(none.max_bytes, 0);
+        assert_eq!(none.min_year, 0);
+        assert_eq!(none.tracker, "");
+        assert_eq!(none.health, Hlth::All);
+        assert_eq!(none.res, None);
+        assert!(!none.hdr && !none.x265);
+    }
+
     #[test]
     fn quality_chips_filter_by_release_tags() {
         let rows = [

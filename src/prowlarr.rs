@@ -69,14 +69,16 @@ fn base(url: &str) -> String {
     url.trim().trim_end_matches('/').to_string()
 }
 
-fn get(url: &str, key: &str, path: &str, timeout: u64) -> Result<String, String> {
+/// One HTTP attempt; the bool says whether a retry is worthwhile (rate limit
+/// or upstream gateway error — Prowlarr itself already retries indexers).
+fn get_once(url: &str, key: &str, path: &str, timeout: u64) -> Result<String, (String, bool)> {
     let ep = format!("{}{path}", base(url));
     let resp = shared_client()
         .get(&ep)
         .header("X-Api-Key", key)
         .timeout(Duration::from_secs(timeout))
         .send()
-        .map_err(|e| format!("Prowlarr unreachable at {}: {e}", base(url)))?;
+        .map_err(|e| (format!("Prowlarr unreachable at {}: {e}", base(url)), false))?;
     let status = resp.status();
     let body = resp.text().unwrap_or_default();
     if !status.is_success() {
@@ -84,9 +86,22 @@ fn get(url: &str, key: &str, path: &str, timeout: u64) -> Result<String, String>
             .ok()
             .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
             .unwrap_or_else(|| status.to_string());
-        return Err(format!("Prowlarr: {msg}"));
+        let retryable = matches!(status.as_u16(), 429 | 500 | 502 | 503 | 504);
+        return Err((format!("Prowlarr: {msg}"), retryable));
     }
     Ok(body)
+}
+
+/// GET with one retry 300 ms later on a rate-limit/upstream error.
+fn get(url: &str, key: &str, path: &str, timeout: u64) -> Result<String, String> {
+    match get_once(url, key, path, timeout) {
+        Ok(body) => Ok(body),
+        Err((_, true)) => {
+            std::thread::sleep(Duration::from_millis(300));
+            get_once(url, key, path, timeout).map_err(|(msg, _)| msg)
+        }
+        Err((msg, false)) => Err(msg),
+    }
 }
 
 /// Enabled torrent indexers Prowlarr knows, as picker ids. Usenet indexers are
@@ -150,7 +165,7 @@ pub(crate) fn parse_search(body: &str) -> Result<Vec<TorrentResult>, String> {
                 category_desc: Some(
                     r.categories
                         .iter()
-                        .map(|c| c.name.as_str())
+                        .filter_map(|c| (!c.name.is_empty()).then_some(c.name.as_str()))
                         .collect::<Vec<_>>()
                         .join(", "),
                 )
@@ -181,14 +196,16 @@ pub(crate) fn fetch(
     let id = if idx.eq_ignore_ascii_case("all") {
         None
     } else {
-        let ids = crate::lock_or_recover(&IDS);
-        match ids.get(idx) {
-            Some(id) => Some(*id),
-            None => {
-                return Err(format!(
-                    "Prowlarr has no indexer named `{idx}` — refresh the indexer list"
-                ));
-            }
+        // Unknown name: refresh once (list never fetched, or the server changed
+        // since). One extra call only on the miss path.
+        let mut id = crate::lock_or_recover(&IDS).get(idx).copied();
+        if id.is_none() {
+            let _ = fetch_indexers(url, key);
+            id = crate::lock_or_recover(&IDS).get(idx).copied();
+        }
+        match id {
+            Some(id) => Some(id),
+            None => return Err(format!("Prowlarr has no indexer named `{idx}`")),
         }
     };
     let body = get(url, key, &search_path(query, cat, id), timeout)?;
@@ -219,10 +236,27 @@ mod tests {
            "size":2147483648,"seeders":12,"leechers":3,
            "publishDate":"2026-12-10T08:00:00Z","infoHash":"dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c",
            "categories":[{"id":2000,"name":"Movies"}],"protocol":"torrent"},
-          {"title":"Usenet thing","indexer":"NZBgeek","size":1,"protocol":"usenet"}
+          {"title":"Usenet thing","indexer":"NZBgeek","size":1,"protocol":"usenet"},
+          {"title":"Real shape 720p","indexer":"ProwlarrKnb",
+           "magnetUrl":"http://127.0.0.1:9696/1/download?apikey=k&link=abc",
+           "infoHash":"541DC0006025DF94746F582A8DE571497F8F0D41","size":81880000,
+           "seeders":8,"leechers":8,"publishDate":"2026-12-17T00:13:08Z",
+           "categories":[{"id":5104000},{"id":6070,"name":"XXX/Other"}],
+           "protocol":"torrent"}
         ]"#;
         let rows = parse_search(body).unwrap();
-        assert_eq!(rows.len(), 1);
+        assert_eq!(rows.len(), 2);
+        // Prowlarr's proxy magnetUrl is an http download URL: magnet comes from
+        // infoHash, and nameless category rows are skipped.
+        assert!(
+            rows[1]
+                .magnet_uri
+                .as_deref()
+                .unwrap()
+                .starts_with("magnet:?xt=urn:btih:541DC000"),
+            "proxy magnetUrl must not be used as the play link"
+        );
+        assert_eq!(rows[1].category_desc.as_deref(), Some("XXX/Other"));
         let r = &rows[0];
         assert_eq!(r.tracker.as_deref(), Some("1337x"));
         assert_eq!(r.size, Some(2147483648));
@@ -276,5 +310,88 @@ mod tests {
         assert_eq!(reqs.len(), 2);
         assert!(reqs[0].to_lowercase().contains("x-api-key: testkey"));
         assert!(reqs[1].contains("indexerIds=7"));
+    }
+    /// Live check against a real Prowlarr (empty indexer list is a valid
+    /// shape: reachable + key accepted + JSON parse OK; a bad key errors and
+    /// does not leak the key into the message).
+    #[test]
+    #[ignore = "needs a real Prowlarr (TORRENTX_LIVE_PROWLARR_URL / TORRENTX_LIVE_PROWLARR_KEY)"]
+    fn live_prowlarr_roundtrip() {
+        let url = std::env::var("TORRENTX_LIVE_PROWLARR_URL").expect("set URL");
+        let key = std::env::var("TORRENTX_LIVE_PROWLARR_KEY").expect("set KEY");
+        let cat = fetch_indexers(&url, &key).expect("Prowlarr reachable with key");
+        eprintln!("live prowlarr indexers: {}", cat.configured.len());
+        let rows = fetch(&url, &key, "test", "All", "all", 10).expect("search all");
+        eprintln!("live prowlarr rows: {}", rows.len());
+        assert!(
+            fetch(&url, "wrong-key", "test", "All", "all", 5).is_err(),
+            "a bad key must fail"
+        );
+    }
+
+    /// A search for an indexer whose id is not cached refreshes the list once
+    /// (picker not visited yet / server changed) instead of failing.
+    #[test]
+    fn unknown_indexer_refreshes_ids_once_then_searches() {
+        let seen = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen2 = std::sync::Arc::clone(&seen);
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for s in l.incoming().take(2) {
+                let Ok(mut s) = s else { continue };
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                seen2.lock().unwrap().push(req.clone());
+                let body = if req.contains("/api/v1/indexer") {
+                    r#"[{"id":42,"name":"lazyx","enable":true,"protocol":"torrent"}]"#
+                } else {
+                    r#"[{"title":"Thing 1080p","indexer":"lazyx","size":10,"seeders":2,"leechers":1,"magnetUrl":"magnet:?xt=urn:btih:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","protocol":"torrent"}]"#
+                };
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let base = format!("http://{addr}");
+        let rows = fetch(&base, "k", "thing", "All", "lazyx", 5).unwrap();
+        assert_eq!(rows.len(), 1);
+        let reqs = seen.lock().unwrap();
+        assert_eq!(reqs.len(), 2, "indexer list then search");
+        assert!(reqs[0].contains("/api/v1/indexer"));
+        assert!(reqs[1].contains("indexerIds=42"));
+    }
+
+    /// 429 is retried once; a normal error is not.
+    #[test]
+    fn retries_once_on_429_and_gives_up_on_400() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let mut n = 0;
+            for s in l.incoming().take(3) {
+                let Ok(mut s) = s else { continue };
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf).unwrap_or(0);
+                n += 1;
+                let (status, body) = if n == 1 {
+                    ("429 Too Many Requests", r#"{"message":"slow down"}"#)
+                } else {
+                    ("200 OK", r#"[{"id":1,"name":"x"}]"#)
+                };
+                let resp = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let base = format!("http://{addr}");
+        let body = get(&base, "k", "/api/v1/indexer", 5).unwrap();
+        assert!(body.contains("\"x\""), "retry got the 200 body: {body}");
     }
 }

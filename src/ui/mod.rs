@@ -22,6 +22,16 @@ mod widgets;
 /// (`filter_cell` debounces; losing focus flushes immediately).
 pub(crate) const FILTER_SAVE_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(400);
 
+/// The debounce verdict for a pending filter edit of age `elapsed`: `Ok` = write
+/// the config now, `Err(wait)` = check again in `wait`.
+pub(crate) fn filter_debounce(elapsed: std::time::Duration) -> Result<(), std::time::Duration> {
+    if elapsed >= FILTER_SAVE_DEBOUNCE {
+        Ok(())
+    } else {
+        Err(FILTER_SAVE_DEBOUNCE - elapsed)
+    }
+}
+
 pub(crate) use crate::config::{ROW_HEIGHT_COMPACT, ROW_HEIGHT_NORMAL, ROW_HEIGHT_ROOMY, save_cfg};
 pub(crate) use crate::jackett::{
     Hlth, SearchState, SortCol, SortDir, Tab, TableCol, TorrentResult, fmt_size, hlth_lbl,
@@ -366,12 +376,12 @@ impl eframe::App for App {
         // Debounced filter save: one config write 400 ms after the last
         // keystroke (and an immediate flush on blur in `filter_cell`).
         if let Some(t) = self.ui.filter_change_at {
-            let waited = t.elapsed();
-            if waited >= FILTER_SAVE_DEBOUNCE {
-                self.ui.filter_change_at = None;
-                let _ = save_cfg(&self.cfg);
-            } else {
-                ctx.request_repaint_after(FILTER_SAVE_DEBOUNCE - waited);
+            match filter_debounce(t.elapsed()) {
+                Ok(()) => {
+                    self.ui.filter_change_at = None;
+                    let _ = save_cfg(&self.cfg);
+                }
+                Err(wait) => ctx.request_repaint_after(wait),
             }
         }
 
@@ -795,6 +805,17 @@ mod breakpoint_tests {
         );
         assert!(!narrow(864.0), "the saved desktop window stays wide");
         assert!(!narrow(1300.0));
+    }
+
+    /// The filter-save debounce is data, not a sleep: pinned at both sides.
+    #[test]
+    fn filter_debounce_waits_out_the_quiet_period() {
+        assert_eq!(
+            filter_debounce(Duration::from_millis(100)),
+            Err(Duration::from_millis(300))
+        );
+        assert_eq!(filter_debounce(FILTER_SAVE_DEBOUNCE), Ok(()));
+        assert_eq!(filter_debounce(Duration::from_secs(2)), Ok(()));
     }
 
     /// A floating window must never be wider than the screen it opens on.

@@ -673,7 +673,7 @@ fn mpv_time_pos(_sock: &std::path::Path) -> Option<f64> {
 /// a precondition for playback).
 fn save_position(ctx: &TorrCtx, secs: f64) {
     if ctx.track && secs > 0.0 {
-        crate::torrserver::viewed_set(&ctx.cfg, &ctx.hash, ctx.file_idx, secs);
+        crate::torrserver::save_position(&ctx.cfg, &ctx.hash, ctx.file_idx, secs);
     }
 }
 
@@ -840,7 +840,7 @@ fn start_play_torrserver(
             // player over many files would mix positions).
             let track = player == "mpv" && !cfg.torrserver_playlist && cfg!(unix);
             let start = if track {
-                crate::torrserver::viewed_position(&cfg, &hash, idx)
+                crate::torrserver::position(&cfg, &hash, idx)
                     .filter(|secs| *secs >= 30.0)
                     .map(|secs| secs as u64)
             } else {

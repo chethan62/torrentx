@@ -47,16 +47,16 @@ pub(crate) fn b64(input: &[u8]) -> String {
     out
 }
 
-/// `Authorization: Basic …` for a TorrServer started with `-a`, or None when
-/// no username is configured.
+/// Value for the `Authorization` header of a TorrServer started with `-a`,
+/// or None when no username is configured.
 pub(crate) fn basic_header(user: &str, pass: &str) -> Option<String> {
     if user.is_empty() {
         return None;
     }
-    Some(format!(
-        "Authorization: Basic {}",
-        b64(format!("{user}:{pass}").as_bytes())
-    ))
+    let joined = [user, ":", pass].concat();
+    let mut value = String::from("Basic ");
+    value.push_str(&b64(joined.as_bytes()));
+    Some(value)
 }
 
 fn post(cfg: &Config, path: &str, body: Value) -> Result<Value, String> {
@@ -216,12 +216,70 @@ pub(crate) fn viewed_position(cfg: &Config, hash: &str, file_index: usize) -> Op
 }
 
 /// Store a position in TorrServer (shared with other TorrServer clients).
+/// Note: TorrServer zeroes the timecode unless its own "Track timecode"
+/// setting is on — verified live: set 123.5 came back 0.0. That is why
+/// TorrentX keeps a local copy as well (see `save_position` / `position`).
 pub(crate) fn viewed_set(cfg: &Config, hash: &str, file_index: usize, timecode: f64) {
     let _ = post(
         cfg,
         "/viewed",
         json!({"action": "set", "hash": hash, "file_index": file_index, "timecode": timecode}),
     );
+}
+
+fn positions_path() -> std::path::PathBuf {
+    dirs::cache_dir()
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join("torrentx")
+        .join("positions.json")
+}
+
+fn parse_positions(body: &str) -> std::collections::HashMap<String, f64> {
+    serde_json::from_str(body).unwrap_or_default()
+}
+
+fn local_position_at(path: &std::path::Path, key: &str) -> Option<f64> {
+    let body = std::fs::read_to_string(path).ok()?;
+    parse_positions(&body).get(key).copied()
+}
+
+fn local_set_at(path: &std::path::Path, key: &str, secs: f64) {
+    let mut map = std::fs::read_to_string(path)
+        .map(|b| parse_positions(&b))
+        .unwrap_or_default();
+    if secs < 1.0 {
+        map.remove(key);
+    } else {
+        map.insert(key.to_string(), secs);
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let tmp = crate::unique_tmp(path);
+    if let Ok(body) = serde_json::to_string(&map)
+        && std::fs::write(&tmp, body).is_ok()
+    {
+        let _ = std::fs::rename(&tmp, path);
+    }
+}
+
+/// Last position for one file: the local TorrentX store first (always works),
+/// then TorrServer's `viewed` store when it actually tracks timecodes (a
+/// non-zero row means another client saved it).
+pub(crate) fn position(cfg: &Config, hash: &str, file_index: usize) -> Option<f64> {
+    let path = positions_path();
+    let key = format!("{hash}:{file_index}");
+    local_position_at(&path, &key)
+        .filter(|t| *t >= 1.0)
+        .or_else(|| viewed_position(cfg, hash, file_index).filter(|t| *t >= 1.0))
+}
+
+/// Save a position: locally for TorrentX's own resume, and to TorrServer's
+/// `viewed` store for cross-device clients (no-op value there if the server
+/// does not track timecodes).
+pub(crate) fn save_position(cfg: &Config, hash: &str, file_index: usize, timecode: f64) {
+    local_set_at(&positions_path(), &format!("{hash}:{file_index}"), timecode);
+    viewed_set(cfg, hash, file_index, timecode);
 }
 
 #[cfg(test)]
@@ -242,7 +300,7 @@ mod tests {
         assert_eq!(basic_header("", "secret"), None);
         assert_eq!(
             basic_header("user", "pass").as_deref(),
-            Some("Authorization: Basic dXNlcjpwYXNz")
+            Some("Basic dXNlcjpwYXNz")
         );
     }
 
@@ -295,6 +353,65 @@ mod tests {
             Some("TorrServer · Torrent working · 3 peers (3 seeders)")
         );
         assert!(format_stats(&serde_json::json!({})).is_none());
+    }
+
+    /// Live round-trip against a real TorrServer (e.g. the user unit on :8090).
+    /// Run: TORRENTX_LIVE_TORRSERVER=http://127.0.0.1:8090 \
+    ///      cargo test --lib live_torrserver -- --ignored --nocapture
+    #[test]
+    #[ignore = "needs a real TorrServer (TORRENTX_LIVE_TORRSERVER)"]
+    fn live_torrserver_roundtrip() {
+        let base = std::env::var("TORRENTX_LIVE_TORRSERVER").expect("set TORRENTX_LIVE_TORRSERVER");
+        let cfg = Config {
+            torrserver_url: base,
+            torrserver_user: std::env::var("TORRENTX_LIVE_TORRSERVER_USER").unwrap_or_default(),
+            torrserver_pass: std::env::var("TORRENTX_LIVE_TORRSERVER_PASS").unwrap_or_default(),
+            ..Config::default()
+        };
+        // Big Buck Bunny: an active public swarm, so metadata resolves.
+        let magnet =
+            "magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c&dn=Big+Buck+Bunny";
+        let hash = add(&cfg, magnet).expect("add accepted");
+        let files = files(&cfg, &hash, std::time::Duration::from_secs(60)).expect("file list");
+        assert!(!files.is_empty());
+        let idx = files.iter().max_by_key(|f| f.bytes).unwrap().idx;
+
+        let url = stream_url(&cfg.torrserver_url, magnet, idx, false);
+        let resp = crate::jackett::shared_client()
+            .get(&url)
+            .header("Range", "bytes=0-1023")
+            .timeout(std::time::Duration::from_secs(30))
+            .send()
+            .expect("stream request");
+        assert!(
+            matches!(resp.status().as_u16(), 200 | 206),
+            "stream status {}",
+            resp.status()
+        );
+
+        // Resume: local store guarantees the value; TorrServer's viewed row
+        // exists too but reads back 0.0 when Track timecode is off (live fact).
+        save_position(&cfg, &hash, idx, 123.5);
+        assert_eq!(position(&cfg, &hash, idx), Some(123.5));
+        let st = get(&cfg, &hash).expect("status");
+        assert!(format_stats(&st).is_some(), "stats line from {st}");
+        drop_torrent(&cfg, &hash);
+    }
+
+    #[test]
+    fn local_position_store_round_trips_and_drops_below_a_second() {
+        let dir = std::env::temp_dir().join(format!("tx-pos-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("positions.json");
+        assert_eq!(local_position_at(&path, "h:1"), None);
+        local_set_at(&path, "h:1", 123.5);
+        local_set_at(&path, "h:2", 42.0);
+        assert_eq!(local_position_at(&path, "h:1"), Some(123.5));
+        assert_eq!(local_position_at(&path, "h:2"), Some(42.0));
+        local_set_at(&path, "h:1", 0.0);
+        assert_eq!(local_position_at(&path, "h:1"), None);
+        assert_eq!(local_position_at(&path, "h:2"), Some(42.0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

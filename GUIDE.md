@@ -232,8 +232,9 @@ mpv/vlc its HTTP stream URL; the picker's file list comes from TorrServer too.
 **User/Password** match a server started with HTTP auth (`-a`). **playlist**
 follows a multi-file torrent (TorrServer M3U) instead of one file. With a
 TorrServer stream, the detail panel shows peers/state while it plays, and the
-position is stored in TorrServer (`viewed`) so mpv can resume — including from
-another device using the same server. Resume tracking is mpv-only.
+position is saved locally for mpv to resume. It is also posted to TorrServer's
+`viewed` store, which shares it with other devices **only if** that server has
+Track timecode enabled (otherwise it reads back 0). Resume tracking is mpv-only.
 
 ## Settings reference
 
