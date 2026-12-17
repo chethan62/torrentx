@@ -86,9 +86,9 @@ impl App {
             || !self.search.f_year.is_empty()
             || !self.search.f_trk.is_empty()
             || self.search.f_hlth != Hlth::All
-            || self.search.f_res.is_some()
-            || self.search.f_hdr
-            || self.search.f_x265
+            || self.cfg.filter_res.is_some()
+            || self.cfg.filter_hdr
+            || self.cfg.filter_x265
     }
 
     fn reset_filters(&mut self, ui: &mut egui::Ui) {
@@ -99,9 +99,10 @@ impl App {
             self.search.f_year.clear();
             self.search.f_trk.clear();
             self.search.f_hlth = Hlth::All;
-            self.search.f_res = None;
-            self.search.f_hdr = false;
-            self.search.f_x265 = false;
+            self.cfg.filter_res = None;
+            self.cfg.filter_hdr = false;
+            self.cfg.filter_x265 = false;
+            let _ = save_cfg(&self.cfg);
             self.search.page = 0;
             self.ui.sel_set.clear();
             self.ui.sel_mode = false;
@@ -314,7 +315,7 @@ impl App {
                         ("1080p", crate::filters::Res::Fhd),
                         ("720p", crate::filters::Res::Hd),
                     ] {
-                        let on = self.search.f_res == Some(res);
+                        let on = self.cfg.filter_res == Some(res);
                         if ui
                             .add(egui::Button::selectable(
                                 on,
@@ -324,12 +325,14 @@ impl App {
                             ))
                             .clicked()
                         {
-                            self.search.f_res = (!on).then_some(res);
+                            self.cfg.filter_res = (!on).then_some(res);
                             q_changed = true;
                         }
                         ui.add_space(SP1);
                     }
-                    for (label, on) in [("HDR", self.search.f_hdr), ("x265", self.search.f_x265)] {
+                    for (label, on) in
+                        [("HDR", self.cfg.filter_hdr), ("x265", self.cfg.filter_x265)]
+                    {
                         if ui
                             .add(egui::Button::selectable(
                                 on,
@@ -340,15 +343,16 @@ impl App {
                             .clicked()
                         {
                             if label == "HDR" {
-                                self.search.f_hdr = !on;
+                                self.cfg.filter_hdr = !on;
                             } else {
-                                self.search.f_x265 = !on;
+                                self.cfg.filter_x265 = !on;
                             }
                             q_changed = true;
                         }
                         ui.add_space(SP1);
                     }
                     if q_changed {
+                        let _ = save_cfg(&self.cfg);
                         self.ui.sel_set.clear();
                         self.ui.sel_mode = false;
                         self.search.page = 0;
