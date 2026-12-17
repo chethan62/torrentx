@@ -697,10 +697,18 @@ fn monitor_stream(generation: u64, ctx: TorrCtx) {
             crate::torrserver::drop_torrent(&ctx.cfg, &ctx.hash);
             break;
         }
-        if tick.is_multiple_of(5)
+        if tick.is_multiple_of(3)
             && let Ok(v) = crate::torrserver::get(&ctx.cfg, &ctx.hash)
         {
-            *lock_or_recover(&TORR_STATS) = crate::torrserver::format_stats(&v);
+            let next = crate::torrserver::format_stats(&v);
+            let mut stats = lock_or_recover(&TORR_STATS);
+            if *stats != next {
+                *stats = next;
+                drop(stats);
+                // The loop is parked between input events; without this the
+                // stats line only appears on the next mouse move.
+                crate::wake_ui();
+            }
         }
         if ctx.track
             && let Some(ipc) = &ctx.ipc
@@ -725,7 +733,9 @@ fn monitor_stream(generation: u64, ctx: TorrCtx) {
         save_position(&ctx, last_pos);
         crate::torrserver::drop_torrent(&ctx.cfg, &ctx.hash);
     }
-    *lock_or_recover(&TORR_STATS) = None;
+    if lock_or_recover(&TORR_STATS).take().is_some() {
+        crate::wake_ui();
+    }
 }
 
 /// Where the streamer's own output goes. Without it, "nothing plays" leaves no
@@ -848,6 +858,11 @@ fn start_play_torrserver(
             };
             let ipc = track.then(|| ipc_path(&hash));
             if let Some(p) = &ipc {
+                // mpv cannot create the socket if the directory is missing, and
+                // an absent socket silently disables resume tracking.
+                if let Some(dir) = p.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
                 let _ = std::fs::remove_file(p);
             }
             let url = crate::torrserver::stream_url(
@@ -1375,6 +1390,84 @@ mod tests {
             }
         });
         format!("http://{addr}")
+    }
+
+    /// Full mpv path against a live TorrServer: play → position saved → replay
+    /// carries `--start=`; also asserts the stats line is produced.
+    /// Run: TORRENTX_LIVE_TORRSERVER=http://127.0.0.1:8090 \
+    ///      cargo test --lib live_mpv -- --ignored --nocapture
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs TorrServer + mpv + X11 (TORRENTX_LIVE_TORRSERVER)"]
+    fn live_mpv_resume_and_stats() {
+        use std::time::{Duration, Instant};
+
+        fn wait(cond: &dyn Fn() -> bool, secs: u64) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(secs);
+            while Instant::now() < deadline {
+                if cond() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            false
+        }
+
+        let base = std::env::var("TORRENTX_LIVE_TORRSERVER").expect("set TORRENTX_LIVE_TORRSERVER");
+        let cfg = Config {
+            torrserver_url: base,
+            player: "mpv".into(),
+            ..Config::default()
+        };
+        let magnet =
+            "magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c&dn=Big+Buck+Bunny";
+        let hash = crate::torrserver::add(&cfg, magnet).expect("add");
+        let files =
+            crate::torrserver::files(&cfg, &hash, Duration::from_secs(90)).expect("file list");
+        let idx = files.iter().max_by_key(|f| f.bytes).unwrap().idx;
+        // Fresh start for part 1: drop any stored position for this file.
+        crate::torrserver::save_position(&cfg, &hash, idx, 0.0);
+
+        start_play(&cfg, magnet, None, "mpv", Some(idx)).expect("play");
+        assert!(wait(&|| is_playing(), 30), "mpv never started");
+        let ipc = super::ipc_path(&hash);
+        assert!(
+            wait(&|| super::mpv_time_pos(&ipc).unwrap_or(0.0) > 0.5, 60),
+            "mpv time-pos never advanced (socket {:?})",
+            ipc
+        );
+        assert!(
+            wait(&|| super::stream_stats().is_some(), 30),
+            "stats line never produced"
+        );
+        eprintln!("live stats: {:?}", super::stream_stats());
+        std::thread::sleep(Duration::from_secs(2));
+        stop_play();
+        assert!(
+            wait(
+                &|| crate::torrserver::position(&cfg, &hash, idx).unwrap_or(0.0) > 0.5,
+                15
+            ),
+            "position not saved: {:?}",
+            crate::torrserver::position(&cfg, &hash, idx)
+        );
+
+        crate::torrserver::save_position(&cfg, &hash, idx, 120.5);
+        start_play(&cfg, magnet, None, "mpv", Some(idx)).expect("replay");
+        assert!(wait(&|| is_playing(), 30), "replay never started");
+        let cmd = (|| {
+            let player = crate::lock_or_recover(&super::PLAYER);
+            let child = &player.as_ref()?.child;
+            let cmdline = std::fs::read(format!("/proc/{}/cmdline", child.id())).ok()?;
+            Some(String::from_utf8_lossy(&cmdline).replace('\0', " "))
+        })()
+        .expect("player process");
+        eprintln!("replay argv: {cmd}");
+        assert!(
+            cmd.contains("--start=120"),
+            "resume argument missing: {cmd}"
+        );
+        stop_play();
     }
 
     /// Two callers for the same infohash must share ONE fetch (and both get its
