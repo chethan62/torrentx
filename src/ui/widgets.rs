@@ -2,12 +2,39 @@
 
 use super::*;
 
+/// Numeric columns are right-aligned (header + cells) so magnitudes scan down a
+/// single edge.
+pub(crate) fn is_numeric_col(c: &TableCol) -> bool {
+    matches!(
+        c,
+        TableCol::Size | TableCol::Seeds | TableCol::Leech | TableCol::Ratio
+    )
+}
+
 pub(crate) fn draw_cell_content(
     ui: &mut egui::Ui,
     c: &TableCol,
     r: &TorrentResult,
     seed: u32,
-    leech: u32,
+    _leech: u32,
+    fsz: f32,
+    pal: &Pal,
+) {
+    if is_numeric_col(c) {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(CELL_PAD_X);
+            draw_cell_inner(ui, c, r, seed, fsz, pal);
+        });
+    } else {
+        draw_cell_inner(ui, c, r, seed, fsz, pal);
+    }
+}
+
+fn draw_cell_inner(
+    ui: &mut egui::Ui,
+    c: &TableCol,
+    r: &TorrentResult,
+    seed: u32,
     fsz: f32,
     pal: &Pal,
 ) {
@@ -70,26 +97,21 @@ pub(crate) fn draw_cell_content(
             );
         }
         TableCol::Ratio => {
-            let tot = (seed + leech) as f32;
-            if tot > 0.0 {
-                let pct = (seed as f32 / tot).clamp(0.0, 1.0);
-                let rect = ui.available_rect_before_wrap();
-                let bar = egui::Rect::from_min_size(
-                    rect.min + Vec2::new(2.0, (rect.height() - 7.0) / 2.0),
-                    Vec2::new((rect.width() - 4.0).max(8.0), 7.0),
-                );
-                ui.painter().rect_filled(bar, 3.0, pal.border);
-                let mut filled = bar;
-                filled.max.x = bar.min.x + bar.width() * pct;
-                ui.painter().rect_filled(filled, 3.0, seed_col(seed));
-                ui.allocate_rect(bar, egui::Sense::hover())
-                    .on_hover_text(format!("{:.0}% seeded", pct * 100.0));
-            } else {
-                ui.label(
-                    RichText::new("—")
-                        .font(FontId::proportional(fsz - 1.0))
-                        .color(pal.dim),
-                );
+            // Seeds per leecher as a number: the old bar-only cell was an
+            // unlabelled shape that duplicated the Health dot and could not be
+            // compared down the column. ∞ = nobody leaching, — = no data.
+            let (txt, col) = match ratio_text(r.seeders, r.peers) {
+                Some(t) => (t, seed_col(seed)),
+                None => ("—".to_string(), pal.dim),
+            };
+            let resp = ui.label(
+                RichText::new(txt)
+                    .font(FontId::monospace(fsz - 0.5))
+                    .color(col)
+                    .strong(),
+            );
+            if let (Some(s), Some(p)) = (r.seeders, r.peers) {
+                resp.on_hover_text(format!("{s} seeds ÷ {p} leechers"));
             }
         }
         TableCol::Health => {
@@ -162,5 +184,35 @@ mod band_tests {
                 );
             }
         }
+    }
+}
+
+/// Seeds-per-leecher label: one decimal, `∞` when nobody is leaching and the
+/// swarm is alive, None when the indexer published no seeder/leecher counts.
+pub(crate) fn ratio_text(seeders: Option<u32>, peers: Option<u32>) -> Option<String> {
+    let s = seeders?;
+    let p = peers?;
+    if p == 0 {
+        Some(if s > 0 {
+            "∞".to_string()
+        } else {
+            "—".to_string()
+        })
+    } else {
+        Some(format!("{:.1}", s as f32 / p as f32))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ratio_text;
+
+    #[test]
+    fn ratio_text_reads_as_seeds_per_leecher() {
+        assert_eq!(ratio_text(Some(50), Some(5)).as_deref(), Some("10.0"));
+        assert_eq!(ratio_text(Some(1), Some(3)).as_deref(), Some("0.3"));
+        assert_eq!(ratio_text(Some(20), Some(0)).as_deref(), Some("∞"));
+        assert_eq!(ratio_text(Some(0), Some(0)).as_deref(), Some("—"));
+        assert_eq!(ratio_text(None, Some(4)), None);
     }
 }

@@ -147,9 +147,11 @@ impl TableCol {
             // Room for "23.23 GB" and "2026-12-01" at the default 16 px font
             // with cell padding; at the old 72/84 both clipped with an ellipsis.
             TableCol::Size => 84.0,
-            TableCol::Seeds => 62.0,
-            TableCol::Leech => 62.0,
-            TableCol::Ratio => 56.0,
+            // Seeds/Leech headers now carry a sort arrow (and are right-aligned
+            // with their cells): 62 pt clipped "Seeds" to "Se…".
+            TableCol::Seeds => 84.0,
+            TableCol::Leech => 72.0,
+            TableCol::Ratio => 72.0,
             TableCol::Health => 72.0,
             TableCol::Date => 96.0,
         }

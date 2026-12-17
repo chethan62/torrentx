@@ -723,7 +723,7 @@ impl App {
             if ui
                 .add(egui::Button::selectable(
                     self.cfg.show_cat_bar,
-                    RichText::new("Cat bar").font(FontId::proportional(12.0)),
+                    RichText::new("Category bar").font(FontId::proportional(12.0)),
                 ))
                 .on_hover_text("Show category breakdown chips")
                 .clicked()
