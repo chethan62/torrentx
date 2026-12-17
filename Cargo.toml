@@ -43,6 +43,13 @@ open = "5.1"
 dirs = "7"
 url = "2.5"
 quick-xml = { version = "0.42", features = ["escape-html"] }
+# Unix only: `sigaction`/`write` for the SIGTERM watcher (src/term.rs).
+# libc is already in the tree via reqwest; direct dependency so the code does
+# not hand-roll platform-specific sigaction layouts. Android is unix too but
+# never installs the handler (App::new is desktop only).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # Desktop only: the tray is a StatusNotifierItem over D-Bus and notify-rust is
 # D-Bus too. Neither exists on Android, and both would fail to link there.
 [target.'cfg(not(target_os = "android"))'.dependencies]

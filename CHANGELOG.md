@@ -25,9 +25,11 @@ versions follow [SemVer](https://semver.org/).
   mpv/vlc the `/stream?link=…&index=…&play` URL instead of using webtorrent-cli.
   Stop kills the player and drops the torrent. Also: optional HTTP Basic auth
   (API header + mpv/vlc stream credentials), a peers/state line in the detail
-  pane while streaming, mpv-only resume via TorrServer's `viewed` store
-  (`--input-ipc-server` + `--start`), and an M3U playlist mode for multi-file
-  torrents. No new dependencies.
+  pane while streaming, mpv-only resume (`--input-ipc-server` + `--start`)
+  backed by a local position store and mirrored to TorrServer's `viewed` store
+  (which only stores the timecode when the server's Track timecode option is
+  on), and an M3U playlist mode for multi-file torrents. No new dependencies
+  beyond libc (already in the dependency tree) for the SIGTERM watcher.
 
 ## [18.14.0] — 2026-12-15
 
