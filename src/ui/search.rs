@@ -69,12 +69,16 @@ impl App {
         // History dropdown
         self.draw_history_dropdown(ctx, bar_rect, fs);
 
-        ui.add_space(SP3);
-
-        // Filter bar
-        self.draw_filter_bar(ui, fs, view);
-
-        ui.add_space(SP3);
+        // The idle screen is the hero + onboarding: filters and the Select
+        // checkbox have nothing to act on yet, so they only appear once there
+        // is a search in flight or results to narrow.
+        if !matches!(state, SearchState::Idle) {
+            ui.add_space(SP3);
+            self.draw_filter_bar(ui, fs, view);
+            ui.add_space(SP3);
+        } else {
+            ui.add_space(SP4);
+        }
 
         // State-dependent content
         // Fade in the whole state block (match is the last thing drawn in

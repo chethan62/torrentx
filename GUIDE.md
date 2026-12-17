@@ -259,7 +259,7 @@ open.
 | Dedupe | on (default) / off | merge near-duplicate titles across trackers, keeping the best-seeded copy |
 | Updates | on/off | startup check for newer releases |
 | At login | on/off | Linux only: writes `~/.config/autostart/torrentx.desktop` (launched with `--minimized`, tray only) so RSS keeps polling |
-| Cat bar | on/off | category chips above results |
+| Category bar | on/off | category chips above results |
 | Columns | per-column toggles + ◀ ▶ | Tracker…Date; the arrows move a column, Name and Seeds stay pinned |
 | Accent | color | overrides the theme's accent |
 | Play with | mpv / vlc | player for direct play |

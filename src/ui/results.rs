@@ -537,9 +537,9 @@ impl App {
             };
             header.col(|ui| {
                 col_rects.push(ui.max_rect());
-                // Header padding — labels shouldn't touch the cell edge
-                ui.add_space(CELL_PAD_X);
                 if *c == TableCol::Health {
+                    // Header padding — labels shouldn't touch the cell edge
+                    ui.add_space(CELL_PAD_X);
                     ui.label(
                         RichText::new("Health")
                             .font(FontId::proportional(fsz))
@@ -552,7 +552,32 @@ impl App {
                         egui::Id::unique(("sort_hdr", c.label())),
                         egui::Sense::click(),
                     );
-                    hdr(ui, c.label(), &sortcol);
+                    if super::widgets::is_numeric_col(c) {
+                        // Numeric headers sit flush right like their cells; in
+                        // RTL the icon is added first so it still reads
+                        // "Seeds ▼" at the right edge.
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add_space(CELL_PAD_X);
+                            let on = s_col == &sortcol;
+                            if on {
+                                let icon = if *s_dir == SortDir::Desc {
+                                    SvgIcon::SortDesc
+                                } else {
+                                    SvgIcon::SortAsc
+                                };
+                                svg_icon(ui, icon, ICON_XS, pal.accent);
+                            }
+                            ui.label(
+                                RichText::new(c.label())
+                                    .font(FontId::proportional(fsz))
+                                    .color(if on { pal.accent } else { pal.sub })
+                                    .strong(),
+                            );
+                        });
+                    } else {
+                        ui.add_space(CELL_PAD_X);
+                        hdr(ui, c.label(), &sortcol);
+                    }
                     if hresp.hovered() {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     }

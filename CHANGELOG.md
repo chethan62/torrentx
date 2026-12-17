@@ -32,6 +32,12 @@ versions follow [SemVer](https://semver.org/).
   beyond libc (already in the dependency tree) for the SIGTERM watcher.
 
 ### Fixed
+- Results table follow-up: numeric columns (Size, Seeds, Leech, Ratio) are
+  right-aligned in both the header and cells; Ratio shows the seeds-per-leecher
+  number (`10.0`, `∞`, `—`) instead of an unlabelled bar; Seeds/Leech columns
+  widened so `Seeds` + sort arrow no longer clips; the filter bar (including
+  Select) is hidden on the idle screen; Settings/Settings guide call the
+  category chip row "Category bar" instead of "Cat bar".
 - UI polish pass: the results table now stretches Name only within the
   scroll-area budget minus egui_extras' inter-column gaps, so the horizontal
   scrollbar is gone and the Actions column no longer clips; Size/Date columns
