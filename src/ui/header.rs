@@ -170,16 +170,28 @@ impl App {
     /// Jackett connection status dot.
     fn header_dot(&mut self, ui: &mut egui::Ui) {
         if let Some(ok) = self.net.jackett_ok {
-            let (col, tip) = if ok {
-                (self.pal.green, "Jackett connected")
+            let server = if self.cfg.prowlarr_active() {
+                "Prowlarr"
             } else {
-                (self.pal.red, "Jackett unreachable — check Settings")
+                "Jackett"
+            };
+            let (col, tip) = if ok {
+                (self.pal.green, format!("{server} connected"))
+            } else {
+                (
+                    self.pal.red,
+                    format!("{server} unreachable — check Settings"),
+                )
             };
             ui.add(svg_image(SvgIcon::Circle, ICON_SM, col))
                 .on_hover_text(tip);
         } else {
             ui.add(svg_image(SvgIcon::CircleDot, ICON_SM, self.pal.dim))
-                .on_hover_text("Checking Jackett…");
+                .on_hover_text(if self.cfg.prowlarr_active() {
+                    "Checking Prowlarr…"
+                } else {
+                    "Checking Jackett…"
+                });
         }
         ui.add_space(SP3);
     }
@@ -437,6 +449,27 @@ impl App {
                     let _ = crate::safe_open(self.cfg.jackett_url.clone());
                 }
             });
+            ui.add_space(SP3);
+            lbl(ui, "Prowlarr", self.pal.sub, 12.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.prowlarr_url)
+                    .desired_width(ui.available_width().clamp(SETTINGS_URL_MIN, SETTINGS_URL_W))
+                    .hint_text("optional http://localhost:9696 — replaces Jackett for search")
+                    .font(FontId::monospace(12.0)),
+            )
+            .on_hover_text(
+                "Set the URL and key to search through Prowlarr instead of Jackett. \
+                 RSS feeds stay on Jackett.",
+            );
+            ui.add_space(SP3);
+            lbl(ui, "Key", self.pal.sub, 12.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cfg.prowlarr_key)
+                    .desired_width(ui.available_width().clamp(SETTINGS_KEY_MIN, SETTINGS_KEY_W))
+                    .password(!self.ui.key_vis)
+                    .hint_text("Prowlarr API key")
+                    .font(FontId::monospace(12.0)),
+            );
             // Worker result: adopt the url/key, or report why not.
             let done = lock_or_recover(&crate::jackett::MANAGED).take();
             if let Some(res) = done {

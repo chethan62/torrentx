@@ -193,7 +193,10 @@ impl eframe::App for App {
         // Fetch indexer list (background, so UI never blocks). Re-fetches when
         // the Jackett URL/key changes, and retries a minute after a failed
         // attempt — e.g. when Jackett is still booting at app start.
-        let creds = (self.cfg.jackett_url.clone(), self.cfg.api_key.clone());
+        let creds = {
+            let (u, k) = self.cfg.server_creds();
+            (u.to_string(), k.to_string())
+        };
         let tried = self.net.indexers_fetched_for.as_ref() == Some(&creds);
         let retry_due = self
             .net
@@ -205,21 +208,27 @@ impl eframe::App for App {
         // fetched at startup — the picker showed 2/2 until "Refresh list".
         if self.net.catalogue.is_empty()
             && !self.net.indexers_loading
-            && !self.cfg.api_key.is_empty()
+            && !creds.1.is_empty()
             && (!tried || retry_due)
         {
+            let prowlarr = self.cfg.prowlarr_active();
             self.net.indexers_fetched_for = Some(creds);
             let url = self.cfg.jackett_url.clone();
             let key = self.cfg.api_key.clone();
+            let (purl, pkey) = (self.cfg.prowlarr_url.clone(), self.cfg.prowlarr_key.clone());
             let handle = self.net.indexers_handle.clone();
             self.net.indexers_loading = true;
             self.net.indexers_started = Some(Instant::now());
             std::thread::spawn(move || {
-                // Disk cache first: 2.3 MB of XML per launch is pure waste when
-                // Jackett's indexer set has not changed. "Refresh list" in the
-                // indexer window calls `fetch_indexers` directly, bypassing this.
-                let list = jackett::cached_indexers(&url, &key)
-                    .or_else(|| jackett::fetch_indexers(&url, &key));
+                // Prowlarr's list is small JSON API output; Jackett's is 2.3 MB
+                // of XML worth a day-long disk cache ("Refresh list" bypasses
+                // both and calls `fetch_indexers` directly).
+                let list = if prowlarr {
+                    crate::prowlarr::fetch_indexers(&purl, &pkey)
+                } else {
+                    jackett::cached_indexers(&url, &key)
+                        .or_else(|| jackett::fetch_indexers(&url, &key))
+                };
                 let _ = handle.send(list);
                 // Wake the parked UI loop: otherwise the Jackett status dot and the
                 // indexer list stay stale until the user happens to move the mouse.

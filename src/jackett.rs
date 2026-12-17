@@ -1042,6 +1042,8 @@ pub(crate) struct SearchCtx {
     /// straggler can append AFTER the settle pass, and an undeduped late row would
     /// make the badge disagree with the table.
     dedupe: bool,
+    /// (base URL, API key) when Prowlarr replaces Jackett for searches.
+    prowlarr: Option<(String, String)>,
 }
 
 impl SearchCtx {
@@ -1062,7 +1064,14 @@ impl SearchCtx {
             cat: cat.to_string(),
             timeout,
             dedupe,
+            prowlarr: None,
         }
+    }
+
+    /// Search through Prowlarr instead of Jackett (see `src/prowlarr.rs`).
+    pub(crate) fn with_prowlarr(mut self, url: &str, key: &str) -> Self {
+        self.prowlarr = Some((url.to_string(), key.to_string()));
+        self
     }
 }
 
@@ -1315,6 +1324,10 @@ pub(crate) fn fetch_rows(ctx: &SearchCtx, idx: &str) -> Result<Vec<TorrentResult
     if crate::sources::is_native(idx) {
         return crate::sources::fetch(idx, &ctx.query, &ctx.cat, ctx.timeout);
     }
+    // Prowlarr instead of Jackett: same fan-out, same rows, numeric ids.
+    if let Some((url, key)) = &ctx.prowlarr {
+        return crate::prowlarr::fetch(url, key, &ctx.query, &ctx.cat, idx, ctx.timeout);
+    }
     // Exactly one retry, and only when the failure says "later": trackers answer
     // 429 under load, and Jackett wraps that case inside a 200 body. Without this
     // a source's contribution depended on luck (measured: therarbg returned
@@ -1434,6 +1447,7 @@ fn record_source(
 pub(crate) fn start_search(
     url: String,
     key: String,
+    prowlarr: Option<(String, String)>,
     query: String,
     cat: String,
     targets: Vec<String>,
@@ -1468,6 +1482,7 @@ pub(crate) fn start_search(
             cat: cat.clone(),
             timeout,
             dedupe,
+            prowlarr,
         };
 
         // One indexer: the plain request, same as before.
@@ -2436,6 +2451,7 @@ mod tests {
             cat: "All".into(),
             timeout: 5,
             dedupe: false,
+            prowlarr: None,
         };
         let results = Arc::new(Mutex::new(Arc::new(vec![])));
         let count = Arc::new(Mutex::new(0usize));
@@ -2562,6 +2578,7 @@ mod tests {
             cat: "All".into(),
             timeout: 5,
             dedupe: true,
+            prowlarr: None,
         };
         let results = Arc::new(Mutex::new(Arc::new(vec![])));
         let count = Arc::new(Mutex::new(0usize));
@@ -2853,6 +2870,7 @@ mod tests {
         start_search(
             format!("http://{addr}"),
             "key".to_string(),
+            None,
             "q".to_string(),
             "All".to_string(),
             vec!["fast".to_string(), "slow".to_string()],
@@ -2921,6 +2939,7 @@ mod tests {
         start_search(
             format!("http://{addr}"),
             "key".to_string(),
+            None,
             "q".to_string(),
             "All".to_string(),
             vec!["fast".to_string(), "slow".to_string()],

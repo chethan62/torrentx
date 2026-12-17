@@ -7,6 +7,10 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Prowlarr as an alternative to Jackett: set `prowlarr_url` + `prowlarr_key`
+  and the indexer picker and search fan-out use Prowlarr's v1 API
+  (`/api/v1/indexer`, `/api/v1/search` with `X-Api-Key`) while RSS feeds stay on
+  Jackett. Empty URL = Jackett, exactly as before.
 - Optional TorrServer playback backend: with `torrserver_url` set, Play adds the
   magnet to TorrServer (`POST /torrents`), lists files from its status, and hands
   mpv/vlc the `/stream?link=…&index=…&play` URL instead of using webtorrent-cli.
