@@ -162,6 +162,16 @@ pub(crate) struct App {
     pub(crate) rss: RssUi,
 }
 
+impl Drop for App {
+    fn drop(&mut self) {
+        // The window closed (or the tray asked to quit) before the 400 ms
+        // filter-save debounce fired: flush the pending write, never drop it.
+        if self.ui.filter_change_at.take().is_some() {
+            let _ = save_cfg(&self.cfg);
+        }
+    }
+}
+
 /// Search + filter + sort + results + pagination state.
 /// The result filters as parsed values. Built once per frame from `SearchUi`
 /// and consumed by the pure predicate below, so the filtering rules can be
