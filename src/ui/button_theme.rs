@@ -1,6 +1,6 @@
 //! Class-driven button visuals.
 //!
-//! `egui` 0.37 ships a widget-style provider (`Context::replace_widget_theme`) that
+//! `egui` ships a widget-style provider (`Context::replace_widget_theme`) that
 //! resolves a widget's style from its *classes* and state. One provider here
 //! replaces the `.fill()` / `.stroke()` / `.corner_radius()` block that every call
 //! site was re-specifying: a button says *what it is* (`primary`, `chip`, `ghost`)
