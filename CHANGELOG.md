@@ -4,6 +4,13 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Result filters: `Max GB` now keeps fractional values (`0.5 GB` no longer
+  becomes 0 bytes / no limit; `1.5 GB` is 1.5 GB, not 1 GB). Numeric filter
+  inputs ignore surrounding spaces.
+
 ## [18.15.0] — 2026-12-18
 
 ### Added
