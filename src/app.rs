@@ -1413,6 +1413,24 @@ impl App {
         }
     }
 
+    /// Desktop notification for a watch finding new matches. Same Android
+    /// split as `notify_search_done`; failures (no daemon) are ignored.
+    #[cfg(target_os = "android")]
+    pub(crate) fn notify_watch(&self, _summary: &str, _body: &str) {}
+
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn notify_watch(&self, summary: &str, body: &str) {
+        if let Ok(h) = notify_rust::Notification::new()
+            .summary(summary)
+            .body(body)
+            .appname("TorrentX")
+            .timeout(notify_rust::Timeout::Milliseconds(6000))
+            .show()
+        {
+            let _ = h;
+        }
+    }
+
     pub(crate) fn set_theme(&mut self, t: Theme) {
         self.cfg.theme = t;
         self.pal = Pal::from(&self.cfg.theme, self.cfg.accent);
@@ -1551,7 +1569,10 @@ impl App {
     /// `seen`/`seeded` changed. A failure increments the backoff counter. A
     /// worker that died without sending is reaped by `auto_refresh_watches`
     /// after FETCH_WATCHDOG, so a panic cannot wedge a watch forever.
-    pub(crate) fn poll_watches(&mut self) {
+    ///
+    /// `window_focused`: toast always, desktop notification only when the
+    /// window is not focused (or explicitly hidden to the tray).
+    pub(crate) fn poll_watches(&mut self, window_focused: bool) {
         self.watch.sync(self.cfg.watches.len());
         while let Ok((id, res)) = self.watch.rx.try_recv() {
             let Some(idx) = self.cfg.watches.iter().position(|w| w.id == id) else {
@@ -1560,15 +1581,24 @@ impl App {
             self.watch.in_flight[idx] = false;
             match res {
                 Ok(rows) => {
-                    let d = crate::watch::apply_rows(&mut self.cfg.watches[idx], rows);
+                    let o = crate::watch::apply_watch_result(&mut self.cfg.watches[idx], rows);
                     self.watch.failures[idx] = 0;
                     self.watch.status[idx] = FeedStatus::Ok;
                     self.watch.errors[idx] = None;
-                    if d.seeded {
+                    if o.seeded {
                         let _ = save_cfg(&self.cfg);
-                    } else if !d.new_rows.is_empty() {
-                        self.watch.last_new[idx] = d.new_rows.len();
+                    }
+                    if let Some((summary, body)) = o.alert {
+                        let n = o.new_rows;
+                        let q = self.cfg.watches[idx].query.clone();
+                        self.watch.last_new[idx] = n;
                         let _ = save_cfg(&self.cfg);
+                        self.toast(&format!("{n} new for \u{201c}{q}\u{201d}"), self.pal.accent);
+                        let hidden = crate::WINDOW_HIDDEN.load(std::sync::atomic::Ordering::SeqCst);
+                        if hidden || !window_focused {
+                            self.notify_watch(&summary, &body);
+                        }
+                        crate::wake_ui();
                     }
                 }
                 Err(e) => {

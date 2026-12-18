@@ -137,6 +137,61 @@ pub(crate) fn apply_rows(w: &mut SavedWatch, rows: Vec<TorrentResult>) -> WatchD
     }
 }
 
+/// One successful poll folded into UI-visible output: how many new rows,
+/// whether this was the baseline, and the alert (summary, body) when there are
+/// new matches.
+#[derive(Debug, Default)]
+pub(crate) struct WatchOutcome {
+    pub(crate) new_rows: usize,
+    pub(crate) seeded: bool,
+    pub(crate) alert: Option<(String, String)>,
+}
+
+/// Apply one poll result to a watch and derive the alert. Pure: App only shows
+/// the toast / desktop notification from `alert` and saves when `seeded` or
+/// `new_rows > 0`.
+pub(crate) fn apply_watch_result(w: &mut SavedWatch, rows: Vec<TorrentResult>) -> WatchOutcome {
+    let query = w.query.clone();
+    let d = apply_rows(w, rows);
+    let alert = alert_text(&query, &d.new_rows);
+    WatchOutcome {
+        new_rows: d.new_rows.len(),
+        seeded: d.seeded,
+        alert,
+    }
+}
+
+/// Desktop-notification text for new matches: summary names the count and
+/// query; body previews the first title (truncated on a char boundary) and
+/// counts the rest. Only the title is used — never magnet links or credentials.
+pub(crate) fn alert_text(query: &str, rows: &[TorrentResult]) -> Option<(String, String)> {
+    let n = rows.len();
+    if n == 0 {
+        return None;
+    }
+    let summary = format!(
+        "TorrentX \u{2014} {n} new {} for \u{201c}{query}\u{201d}",
+        if n == 1 { "match" } else { "matches" }
+    );
+    let mut body = truncate_chars(rows[0].title.trim(), 80);
+    if body.is_empty() {
+        body = "New release".into();
+    }
+    if n > 1 {
+        body.push_str(&format!("  \u{00b7}  +{} more", n - 1));
+    }
+    Some((summary, body))
+}
+
+fn truncate_chars(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+    out.push('\u{2026}');
+    out
+}
+
 /// Trim the oldest keys so `seen` never grows past `SEEN_CAP`.
 fn cap_seen(seen: &mut Vec<String>) {
     if seen.len() > SEEN_CAP {
@@ -572,6 +627,47 @@ mod tests {
         h.join().unwrap();
         assert!(!err.is_empty());
         assert!(!err.contains("wrong"), "the API key must not leak: {err}");
+    }
+
+    #[test]
+    fn apply_watch_result_alerts_once_for_new_rows_only() {
+        let mut w = watch();
+        // Baseline poll: seeded, never an alert.
+        let o = apply_watch_result(&mut w, vec![row("Old release 1080p", 10)]);
+        assert!(o.seeded);
+        assert_eq!(o.new_rows, 0);
+        assert!(o.alert.is_none());
+
+        // New row arrives -> one alert, with the query in the summary.
+        let mut o = apply_watch_result(&mut w, vec![row("Fresh release 2160p", 9)]);
+        assert!(!o.seeded);
+        assert_eq!(o.new_rows, 1);
+        let (summary, body) = o.alert.take().expect("new row must alert");
+        assert!(summary.contains("probe") || summary.contains("dune"));
+        assert!(summary.contains("1 new match"), "summary was {summary:?}");
+        assert_eq!(body, "Fresh release 2160p");
+
+        // Re-polling the same row is silent.
+        let o = apply_watch_result(&mut w, vec![row("Fresh release 2160p", 9)]);
+        assert_eq!(o.new_rows, 0);
+        assert!(o.alert.is_none());
+    }
+
+    #[test]
+    fn alert_text_truncates_long_titles_and_never_carries_a_key() {
+        let long = format!("{} 1080p", "\u{1f3ac}".repeat(100));
+        let mut r = row(&long, 5);
+        r.magnet_uri = Some("magnet:?xt=urn:btih:abc&apikey=SECRETKEY".into());
+        let (_, body) = alert_text("dune", &[r.clone(), row("second 720p", 1)]).unwrap();
+        assert!(body.ends_with("\u{00b7}  +1 more"));
+        assert!(body.chars().count() <= 80 + "  \u{00b7}  +1 more".chars().count());
+        assert!(body.contains('\u{2026}'));
+        assert!(
+            !body.contains("SECRETKEY"),
+            "body must come from the title only"
+        );
+        // Non-ASCII titles stay valid UTF-8 (truncated on a char boundary).
+        assert!(body.starts_with("\u{1f3ac}"));
     }
 
     #[test]
