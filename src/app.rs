@@ -1450,6 +1450,26 @@ impl App {
 
     // ── Saved searches (watches) ──────────────────────────────────────────
 
+    /// Save the current query + category + filter snapshot as a watch, persist
+    /// it, and seed its baseline poll immediately (no alert spam for releases
+    /// that already exist). Returns false when there is no finished query yet.
+    pub(crate) fn save_current_search_as_watch(&mut self) -> bool {
+        let q = self.search.last_query.trim().to_string();
+        if q.is_empty() {
+            return false;
+        }
+        let filters = FilterQuery::from_search(&self.search, &self.cfg);
+        let id = self.cfg.next_watch_id;
+        self.cfg.next_watch_id = id.saturating_add(1);
+        let w = crate::watch::SavedWatch::new(id, &q, &self.search.cat, filters);
+        self.cfg.watches.push(w);
+        let idx = self.cfg.watches.len() - 1;
+        let _ = save_cfg(&self.cfg);
+        self.toast("Saved watch — polling in background", self.pal.yellow);
+        self.refresh_watch(idx);
+        true
+    }
+
     /// One background fetch for watch `idx`. The worker owns a config clone and
     /// the watch snapshot; the UI only sees the id + rows via `poll_watches`.
     pub(crate) fn refresh_watch(&mut self, idx: usize) {
