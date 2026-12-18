@@ -13,12 +13,11 @@
 //! resurfaces after 500 newer items — swap in a bounded ring keyed by hash if
 //! that ever proves noisy.
 
-#![allow(dead_code)] // ponytail: wired into the poller/UI in tasks 3.3+; remove this allow there.
-
 use crate::app::{FilterQuery, matches_filters};
 use crate::config::Config;
 use crate::jackett::{SearchCtx, TorrentResult, dedupe_key, fetch_rows};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 /// How many dedupe keys one watch remembers before the oldest are evicted.
 pub(crate) const SEEN_CAP: usize = 500;
@@ -117,6 +116,14 @@ fn cap_seen(seen: &mut Vec<String>) {
     }
 }
 
+/// How long until this watch is due. Zero means "poll now". The backoff is
+/// the RSS one (`rss::refresh_delay`: doubles on consecutive failures, capped
+/// at 30 min), so one broken source cannot turn a 10-minute watch into a
+/// request loop.
+pub(crate) fn due_in(interval: Duration, failures: u32, elapsed: Duration) -> Duration {
+    crate::rss::refresh_delay(interval, failures).saturating_sub(elapsed)
+}
+
 /// Targets for a watch poll without needing a catalogue: one server-wide
 /// "all" when a server is configured (Prowlarr active, or a non-empty Jackett
 /// URL), plus the built-in native sources and every user JSON indexer id.
@@ -126,6 +133,13 @@ pub(crate) fn targets(cfg: &Config) -> Vec<String> {
         out.push("all".to_string());
     }
     for id in crate::sources::native_ids() {
+        if cfg
+            .disabled_indexers
+            .iter()
+            .any(|d| d.eq_ignore_ascii_case(&id))
+        {
+            continue;
+        }
         if !out.iter().any(|o| o.eq_ignore_ascii_case(&id)) {
             out.push(id);
         }
@@ -175,6 +189,21 @@ fn fetch_watch_targets(
         return Err(e);
     }
     Ok(rows)
+}
+
+/// Spawn one background poll. The worker owns a config clone + watch snapshot
+/// and only reports `(id, result)` through the channel; the UI thread applies
+/// `apply_rows` and saves. One spawn site, audited in docs/background-threads.md.
+pub(crate) fn start_fetch(
+    cfg: Config,
+    w: SavedWatch,
+    id: u64,
+    tx: std::sync::mpsc::Sender<(u64, Result<Vec<TorrentResult>, String>)>,
+) {
+    std::thread::spawn(move || {
+        let result = fetch_watch(&cfg, &w);
+        let _ = tx.send((id, result));
+    });
 }
 
 #[cfg(test)]
@@ -378,6 +407,14 @@ mod tests {
             ..Config::default()
         };
         assert!(targets(&prowlarr).iter().any(|s| s == "all"));
+
+        // Sources the user switched off stay off for background polls too.
+        let with_disabled = Config {
+            disabled_indexers: vec!["apibay".into()],
+            ..Config::default()
+        };
+        assert!(!targets(&with_disabled).iter().any(|s| s == "apibay"));
+        assert!(targets(&with_disabled).iter().any(|s| s == "knaben"));
     }
 
     fn spawn_stub(responses: Vec<(u16, &'static str)>) -> (String, std::thread::JoinHandle<()>) {
@@ -434,6 +471,33 @@ mod tests {
         h.join().unwrap();
         assert!(!err.is_empty());
         assert!(!err.contains("wrong"), "the API key must not leak: {err}");
+    }
+
+    #[test]
+    fn due_in_follows_the_rss_backoff_curve() {
+        use std::time::Duration;
+        let interval = Duration::from_secs(600);
+        assert_eq!(
+            due_in(interval, 0, Duration::from_secs(100)),
+            Duration::from_secs(500)
+        );
+        // One failure doubles the wait; two double again but refresh_delay
+        // caps at 30 min (1800 s), so 2 and 3 failures share that cap.
+        assert_eq!(
+            due_in(interval, 1, Duration::from_secs(100)),
+            Duration::from_secs(1100)
+        );
+        assert_eq!(
+            due_in(interval, 2, Duration::from_secs(100)),
+            Duration::from_secs(1700)
+        );
+        assert_eq!(
+            due_in(interval, 3, Duration::from_secs(100)),
+            Duration::from_secs(1700)
+        );
+        // Past the deadline: due now.
+        assert!(due_in(interval, 0, Duration::from_secs(600)).is_zero());
+        assert_eq!(due_in(Duration::ZERO, 0, Duration::ZERO), Duration::ZERO);
     }
 
     #[test]
