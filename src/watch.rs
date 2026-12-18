@@ -1,0 +1,462 @@
+//! Saved searches ("watches"): pure model, filter snapshot, dedupe/baseline
+//! logic, and a backend-agnostic fetch. No UI state and no thread spawning here
+//! — the poller lands in `app.rs`; everything in this module is testable
+//! without a live server.
+//!
+//! A watch remembers the query, category and the nine filter values it was
+//! saved with. The first successful poll seeds the seen-set (no alert spam for
+//! releases that already existed); later polls return only rows whose
+//! `jackett::dedupe_key(title)` is not in `seen`.
+//!
+//! ponytail: `seen` is a capped linear list (SEEN_CAP) trimmed from the front,
+//! not a bloom filter. A torrent pushed past the cap can re-notify once if it
+//! resurfaces after 500 newer items — swap in a bounded ring keyed by hash if
+//! that ever proves noisy.
+
+#![allow(dead_code)] // ponytail: wired into the poller/UI in tasks 3.3+; remove this allow there.
+
+use crate::app::{FilterQuery, matches_filters};
+use crate::config::Config;
+use crate::jackett::{SearchCtx, TorrentResult, dedupe_key, fetch_rows};
+use serde::{Deserialize, Serialize};
+
+/// How many dedupe keys one watch remembers before the oldest are evicted.
+pub(crate) const SEEN_CAP: usize = 500;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct SavedWatch {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) query: String,
+    /// UI category label, e.g. "All" or "Movies" (mapped by the fetch path).
+    pub(crate) category: String,
+    pub(crate) enabled: bool,
+    /// Snapshot of the result filters at save time (same rules live filtering
+    /// uses, via `matches_filters`).
+    pub(crate) filters: FilterQuery,
+    /// False until the first successful poll has seeded `seen`.
+    pub(crate) seeded: bool,
+    /// Dedupe keys, newest last, capped at SEEN_CAP.
+    pub(crate) seen: Vec<String>,
+}
+
+impl Default for SavedWatch {
+    fn default() -> Self {
+        Self {
+            id: 0,
+            name: String::new(),
+            query: String::new(),
+            category: "All".into(),
+            enabled: true,
+            filters: FilterQuery::default(),
+            seeded: false,
+            seen: Vec::new(),
+        }
+    }
+}
+
+/// One poll's outcome, computed without UI or network.
+#[derive(Debug, Default)]
+pub(crate) struct WatchDelta {
+    /// Filtered, deduped rows whose key was not in `seen` (never set on the
+    /// baseline poll).
+    pub(crate) new_rows: Vec<TorrentResult>,
+    /// True when this poll was the baseline (seeded `seen`, never alerts).
+    pub(crate) seeded: bool,
+}
+
+/// Filter one poll's rows with the watch snapshot, dedupe by title key within
+/// the poll, apply the baseline rule, and record unseen keys into `seen`.
+pub(crate) fn apply_rows(w: &mut SavedWatch, rows: Vec<TorrentResult>) -> WatchDelta {
+    // (key, row) pairs survive both the local dedupe and the seen-set check.
+    let mut pairs: Vec<(String, TorrentResult)> = Vec::new();
+    for r in rows {
+        if !matches_filters(&r, &w.filters) {
+            continue;
+        }
+        let key = dedupe_key(&r.title);
+        if pairs.iter().any(|(k, _)| *k == key) {
+            continue;
+        }
+        pairs.push((key, r));
+    }
+
+    if !w.seeded {
+        w.seen.extend(pairs.into_iter().map(|(k, _)| k));
+        cap_seen(&mut w.seen);
+        w.seeded = true;
+        return WatchDelta {
+            new_rows: Vec::new(),
+            seeded: true,
+        };
+    }
+
+    let mut fresh_keys: Vec<String> = Vec::new();
+    let mut new_rows: Vec<TorrentResult> = Vec::new();
+    for (key, row) in pairs {
+        if w.seen.iter().any(|k| k == &key) || fresh_keys.contains(&key) {
+            continue;
+        }
+        fresh_keys.push(key);
+        new_rows.push(row);
+    }
+    w.seen.extend(fresh_keys);
+    cap_seen(&mut w.seen);
+    WatchDelta {
+        new_rows,
+        seeded: false,
+    }
+}
+
+/// Trim the oldest keys so `seen` never grows past `SEEN_CAP`.
+fn cap_seen(seen: &mut Vec<String>) {
+    if seen.len() > SEEN_CAP {
+        let drop_n = seen.len() - SEEN_CAP;
+        seen.drain(0..drop_n);
+    }
+}
+
+/// Targets for a watch poll without needing a catalogue: one server-wide
+/// "all" when a server is configured (Prowlarr active, or a non-empty Jackett
+/// URL), plus the built-in native sources and every user JSON indexer id.
+pub(crate) fn targets(cfg: &Config) -> Vec<String> {
+    let mut out = Vec::new();
+    if cfg.prowlarr_active() || !cfg.jackett_url.trim().is_empty() {
+        out.push("all".to_string());
+    }
+    for id in crate::sources::native_ids() {
+        if !out.iter().any(|o| o.eq_ignore_ascii_case(&id)) {
+            out.push(id);
+        }
+    }
+    out
+}
+
+/// Blocking fetch for one watch. Uses the same `SearchCtx` dispatch as the
+/// Search screen (`fetch_rows`: user JSON indexer → native → Prowlarr →
+/// Jackett). A failure on one target is recorded but does not discard rows
+/// from another; if every target fails the first error is returned.
+pub(crate) fn fetch_watch(cfg: &Config, w: &SavedWatch) -> Result<Vec<TorrentResult>, String> {
+    fetch_watch_targets(cfg, w, &targets(cfg))
+}
+
+fn fetch_watch_targets(
+    cfg: &Config,
+    w: &SavedWatch,
+    targets: &[String],
+) -> Result<Vec<TorrentResult>, String> {
+    let mut ctx = SearchCtx::new(
+        &cfg.jackett_url,
+        &cfg.api_key,
+        &w.query,
+        &w.category,
+        cfg.timeout_secs,
+        cfg.dedupe,
+    );
+    if cfg.prowlarr_active() {
+        ctx = ctx.with_prowlarr(&cfg.prowlarr_url, &cfg.prowlarr_key);
+    }
+    let mut rows: Vec<TorrentResult> = Vec::new();
+    let mut first_err: Option<String> = None;
+    for idx in targets {
+        match fetch_rows(&ctx, idx) {
+            Ok(mut r) => rows.append(&mut r),
+            Err(e) => {
+                if first_err.is_none() {
+                    first_err = Some(e);
+                }
+            }
+        }
+    }
+    if rows.is_empty()
+        && let Some(e) = first_err
+    {
+        return Err(e);
+    }
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filters::Res;
+    use crate::jackett::{Hlth, TorrentResult};
+    use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    fn row(title: &str, seeders: u32) -> TorrentResult {
+        TorrentResult {
+            title: title.into(),
+            seeders: Some(seeders),
+            ..TorrentResult::default()
+        }
+    }
+
+    fn watch() -> SavedWatch {
+        SavedWatch {
+            query: "dune".into(),
+            name: "dune".into(),
+            ..SavedWatch::default()
+        }
+    }
+
+    #[test]
+    fn saved_watch_and_filter_snapshot_round_trip_through_json() {
+        let mut w = watch();
+        w.id = 7;
+        w.category = "Movies".into();
+        w.filters = FilterQuery {
+            min_seed: 10,
+            max_bytes: 4_294_967_296,
+            min_year: 2020,
+            tracker: "1337".into(),
+            text: "dune".into(),
+            health: Hlth::Good,
+            res: Some(Res::Uhd),
+            hdr: true,
+            x265: true,
+        };
+        w.seen = vec!["a|b|c".into()];
+        w.seeded = true;
+        let j = serde_json::to_string(&w).unwrap();
+        let back: SavedWatch = serde_json::from_str(&j).unwrap();
+        assert_eq!(back, w);
+        // Enum snapshots stay readable in config.json (lowercase, same as the
+        // filter fields in Config).
+        assert!(j.contains("\"health\":\"good\""));
+        assert!(j.contains("\"res\":\"uhd\""));
+        // Missing fields in a hand-edited/older watch fall back to Default.
+        let partial: SavedWatch = serde_json::from_value(json!({"id": 9, "query": "x"})).unwrap();
+        assert_eq!(partial.id, 9);
+        assert!(partial.enabled);
+        assert_eq!(partial.category, "All");
+        assert_eq!(partial.filters, FilterQuery::default());
+        assert!(!partial.seeded);
+        assert!(partial.seen.is_empty());
+    }
+
+    #[test]
+    fn filter_query_default_matches_none() {
+        assert_eq!(FilterQuery::default(), FilterQuery::none());
+    }
+
+    #[test]
+    fn first_poll_seeds_silently_then_only_unseen_rows_are_new() {
+        let mut w = watch();
+        let d = apply_rows(
+            &mut w,
+            vec![
+                row("Dune 2021 2160p HDR x265", 10),
+                row("Dune 2021 1080p WEB-DL x264", 40),
+                row("Arrival 2016 1080p", 5),
+            ],
+        );
+        assert!(d.seeded, "first successful poll is the baseline");
+        assert!(d.new_rows.is_empty(), "baseline must never alert");
+        assert!(w.seeded);
+        assert_eq!(w.seen.len(), 3);
+
+        // Identical page again: nothing new.
+        let d = apply_rows(
+            &mut w,
+            vec![
+                row("Dune 2021 2160p HDR x265", 10),
+                row("Dune 2021 1080p WEB-DL x264", 40),
+                row("Arrival 2016 1080p", 5),
+            ],
+        );
+        assert!(!d.seeded);
+        assert!(d.new_rows.is_empty());
+
+        // One fresh release arrives.
+        let d = apply_rows(
+            &mut w,
+            vec![
+                row("Dune 2021 2160p HDR x265", 10),
+                row("Dune Part Two 2024 2160p WEB-DL DV HDR10 x265", 99),
+            ],
+        );
+        assert_eq!(d.new_rows.len(), 1);
+        assert!(d.new_rows[0].title.contains("Dune Part Two"));
+
+        // Re-polling the new row does not notify a second time.
+        let d = apply_rows(
+            &mut w,
+            vec![row("Dune Part Two 2024 2160p WEB-DL DV HDR10 x265", 99)],
+        );
+        assert!(d.new_rows.is_empty());
+    }
+
+    #[test]
+    fn rows_failing_the_filter_snapshot_never_seed_or_alert() {
+        let mut w = watch();
+        w.filters = FilterQuery {
+            res: Some(Res::Uhd),
+            hdr: true,
+            x265: true,
+            ..FilterQuery::default()
+        };
+        let d = apply_rows(
+            &mut w,
+            vec![
+                row("Dune 2021 2160p HDR x265", 50),
+                row("Dune 2021 1080p x264", 99),
+            ],
+        );
+        assert!(d.seeded);
+        assert!(d.new_rows.is_empty());
+        assert_eq!(w.seen.len(), 1, "only the 4K HDR x265 row is tracked");
+
+        // New 1080p row fails the filter -> no alert and not recorded.
+        let d = apply_rows(&mut w, vec![row("Dune 2024 1080p x264", 80)]);
+        assert!(d.new_rows.is_empty());
+        assert_eq!(w.seen.len(), 1);
+
+        // New matching row alerts.
+        let d = apply_rows(&mut w, vec![row("Dune 2024 2160p HDR x265", 80)]);
+        assert_eq!(d.new_rows.len(), 1);
+    }
+
+    #[test]
+    fn duplicate_title_in_one_poll_is_one_new_row() {
+        let mut w = watch();
+        let _ = apply_rows(&mut w, vec![]);
+        assert!(w.seeded, "an empty baseline still marks seeded");
+        let mut a = row("Dune 2021 1080p WEB-DL", 90);
+        a.tracker = Some("tracker-a".into());
+        let mut b = row("Dune 2021 1080p WEB-DL", 30);
+        b.tracker = Some("tracker-b".into());
+        let d = apply_rows(&mut w, vec![a, b]);
+        assert_eq!(d.new_rows.len(), 1);
+        assert_eq!(w.seen.len(), 1);
+    }
+
+    #[test]
+    fn seen_list_keeps_the_newest_500_keys() {
+        let mut w = watch();
+        let rows: Vec<TorrentResult> = (0..(SEEN_CAP + 1))
+            .map(|i| row(&format!("release item {i} 1080p"), 10))
+            .collect();
+        let d = apply_rows(&mut w, rows);
+        assert!(d.seeded);
+        assert_eq!(w.seen.len(), SEEN_CAP);
+        let oldest = dedupe_key("release item 0 1080p");
+        assert!(
+            !w.seen.iter().any(|k| k == &oldest),
+            "oldest key evicted past the cap"
+        );
+        let newest = dedupe_key("release item 500 1080p");
+        assert_eq!(w.seen.last(), Some(&newest));
+
+        // One more new release keeps the cap.
+        let d = apply_rows(&mut w, vec![row("fresh release 501 1080p", 7)]);
+        assert_eq!(d.new_rows.len(), 1);
+        assert_eq!(w.seen.len(), SEEN_CAP);
+    }
+
+    #[test]
+    fn targets_include_server_all_and_native_sources_only_when_configured() {
+        let cfg = Config::default();
+        let t = targets(&cfg);
+        assert!(t.iter().any(|s| s == "all"));
+        assert!(t.iter().any(|s| s == "apibay"));
+        assert!(t.iter().any(|s| s == "knaben"));
+
+        let no_server = Config {
+            jackett_url: String::new(),
+            prowlarr_url: String::new(),
+            ..Config::default()
+        };
+        let t = targets(&no_server);
+        assert!(!t.iter().any(|s| s == "all"));
+
+        let prowlarr = Config {
+            jackett_url: String::new(),
+            prowlarr_url: "http://localhost:9696".into(),
+            ..Config::default()
+        };
+        assert!(targets(&prowlarr).iter().any(|s| s == "all"));
+    }
+
+    fn spawn_stub(responses: Vec<(u16, &'static str)>) -> (String, std::thread::JoinHandle<()>) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        let h = std::thread::spawn(move || {
+            for (code, body) in responses {
+                let Ok((mut s, _)) = l.accept() else { break };
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf);
+                let resp = format!(
+                    "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        (format!("http://{addr}"), h)
+    }
+
+    #[test]
+    fn fetch_watch_targets_reads_a_prowlarr_search_response() {
+        let (base, h) = spawn_stub(vec![(
+            200,
+            r#"[{"title":"Dune 2021 1080p WEB-DL","indexer":"1337x","indexerId":7,
+                  "size":2147483648,"seeders":12,"leechers":3,
+                  "infoHash":"dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c",
+                  "categories":[{"id":2000,"name":"Movies"}],"protocol":"torrent"}]"#,
+        )]);
+        let cfg = Config {
+            prowlarr_url: base,
+            prowlarr_key: "k".into(),
+            timeout_secs: 5,
+            ..Config::default()
+        };
+        let w = watch();
+        let rows = fetch_watch_targets(&cfg, &w, &["all".to_string()]).unwrap();
+        h.join().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Dune 2021 1080p WEB-DL");
+        assert_eq!(rows[0].seeders, Some(12));
+    }
+
+    #[test]
+    fn fetch_watch_errors_only_when_every_target_fails() {
+        let (base, h) = spawn_stub(vec![(401, r#"{"error":"bad key"}"#)]);
+        let cfg = Config {
+            prowlarr_url: base,
+            prowlarr_key: "wrong".into(),
+            timeout_secs: 5,
+            ..Config::default()
+        };
+        let err = fetch_watch_targets(&cfg, &watch(), &["all".to_string()]).unwrap_err();
+        h.join().unwrap();
+        assert!(!err.is_empty());
+        assert!(!err.contains("wrong"), "the API key must not leak: {err}");
+    }
+
+    #[test]
+    fn fetch_watch_tolerates_one_dead_target_when_another_answers() {
+        // Two target attempts against the stub: the first fails (401, not
+        // retryable), the second answers — the surviving rows must be kept.
+        let (base, h) = spawn_stub(vec![
+            (401, r#"{"error":"down"}"#),
+            (
+                200,
+                r#"[{"title":"Kept row 1080p","indexer":"1337x","size":10,"seeders":1,"leechers":0,"categories":[{"id":2000,"name":"Movies"}],"infoHash":"dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c","protocol":"torrent"}]"#,
+            ),
+        ]);
+        let cfg = Config {
+            prowlarr_url: base,
+            prowlarr_key: "k".into(),
+            timeout_secs: 5,
+            ..Config::default()
+        };
+        let rows =
+            fetch_watch_targets(&cfg, &watch(), &["all".to_string(), "all".to_string()]).unwrap();
+        h.join().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Kept row 1080p");
+    }
+}

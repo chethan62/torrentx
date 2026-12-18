@@ -74,6 +74,13 @@ pub(crate) struct Config {
     /// RSS auto-refresh interval in seconds (0 = never auto-refresh).
     #[serde(default = "default_rss_refresh")]
     pub(crate) rss_refresh_secs: u64,
+    /// Saved searches ("watches"): query + category + a filter snapshot,
+    /// polled in the background by `src/watch.rs`.
+    #[serde(default)]
+    pub(crate) watches: Vec<crate::watch::SavedWatch>,
+    /// Monotonic id source for new watches (never reused after a delete).
+    #[serde(default)]
+    pub(crate) next_watch_id: u64,
     /// Custom accent color (RGB) overriding the theme default; None = theme default.
     #[serde(default)]
     pub(crate) accent: Option<[u8; 3]>,
@@ -192,6 +199,8 @@ impl Default for Config {
             show_cat_bar: true,
             rss_feeds: vec![],
             rss_refresh_secs: default_rss_refresh(),
+            watches: vec![],
+            next_watch_id: 0,
             accent: None,
             filter_res: None,
             filter_hdr: false,
@@ -979,6 +988,8 @@ mod tests {
         assert!(back.prowlarr_active());
         assert_eq!(back.server_creds().0, "http://localhost:9696");
         let j = Config::default();
+        assert!(j.watches.is_empty());
+        assert_eq!(j.next_watch_id, 0);
         assert!(!j.prowlarr_active());
         assert_eq!(j.server_creds(), ("http://localhost:9117", ""));
     }
@@ -1007,6 +1018,8 @@ mod tests {
         assert!(old.filter_year.is_empty());
         assert!(old.filter_tracker.is_empty());
         assert_eq!(old.filter_health, crate::jackett::Hlth::All);
+        assert!(old.watches.is_empty());
+        assert_eq!(old.next_watch_id, 0);
     }
 
     /// A config written by an older build can name a column that no longer

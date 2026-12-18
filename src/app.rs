@@ -174,7 +174,8 @@ impl Drop for App {
 /// The result filters as parsed values. Built once per frame from `SearchUi`
 /// and consumed by the pure predicate below, so the filtering rules can be
 /// tested without an `App` (which needs a live egui context).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub(crate) struct FilterQuery {
     pub(crate) min_seed: u32,
     pub(crate) max_bytes: u64,
@@ -203,9 +204,8 @@ impl FilterQuery {
         }
     }
 
-    /// No filter active — every row passes. Test-only: the app always builds
-    /// the query from the live filter fields.
-    #[cfg(test)]
+    /// No filter active — every row passes. Used as the serde default for a
+    /// watch snapshot and by tests; the app builds live queries from Config.
     pub(crate) fn none() -> Self {
         Self {
             min_seed: 0,
@@ -218,6 +218,12 @@ impl FilterQuery {
             hdr: false,
             x265: false,
         }
+    }
+}
+
+impl Default for FilterQuery {
+    fn default() -> Self {
+        Self::none()
     }
 }
 
