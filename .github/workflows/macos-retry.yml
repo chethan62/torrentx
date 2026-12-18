@@ -1,0 +1,59 @@
+name: Retry macOS CI job
+
+# The macOS job is sometimes queued for GitHub's 15-minute macOS-runner window
+# and then cancelled before a runner is ever assigned (`steps` empty,
+# `runner_name` empty). A manual `gh run rerun --failed` gets a runner at once.
+# Retry that case automatically (max 3 attempts), skipping superseded PR runs
+# whose cancellation is intentional.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: CI run id to inspect and retry
+        required: true
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: macos-retry-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.run_attempt < 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun a macOS job that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch || '' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -eu
+          case "$RUN_ID" in ''|*[!0-9]*) echo "invalid run id"; exit 1 ;; esac
+          if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+            latest=$(gh run list --repo "$REPO" --workflow ci.yml --branch "$HEAD_BRANCH" --limit 1 --json databaseId -q '.[0].databaseId')
+            if [ "$latest" != "$RUN_ID" ]; then
+              echo "run $RUN_ID is not the latest on $HEAD_BRANCH ($latest); skipping"
+              exit 0
+            fi
+          fi
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")
+          if ! echo "$jobs" | jq -e '.jobs[] | select(.name | startswith("macos")) | select(.conclusion == "cancelled" and (.runner_name // "") == "")' >/dev/null; then
+            echo "no macOS runner-less cancellation in run $RUN_ID"
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+          echo "requested rerun of failed jobs for run $RUN_ID"
