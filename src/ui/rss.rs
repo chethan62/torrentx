@@ -150,7 +150,7 @@ impl App {
 
         ui.horizontal_top(|ui| {
             // Sidebar as a fixed-width Frame (NOT egui::Panel::left — panels
-            // inside a Ui don't reserve space in egui 0.36 and collapse/push
+            // inside a Ui don't reserve space and collapse/push
             // content; a plain frame in a horizontal layout is reliable).
             // allocate_ui with an exact size forces the 215px width; plain
             // set_width() lets inner content expand the frame.

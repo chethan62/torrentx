@@ -449,7 +449,7 @@ pub(crate) fn heal_columns(mut c: Config) -> Config {
     c.columns
         .retain(|k| known.iter().any(|n| n == &k.name) && seen.insert(k.name.clone()));
     for k in &mut c.columns {
-        k.width = k.width.map(clamp_col_width);
+        k.width = k.width.map(|w| clamp_col_width(&k.name, w));
     }
     c
 }
@@ -497,9 +497,19 @@ pub(crate) const UI_SCALE_MAX: f32 = 1.6;
 /// Clamp a persisted column width to the drag range. A hand-edited config cannot
 /// produce a NaN or a zero-width column, which egui_extras panics on when
 /// `at_least` ends up above the width.
-pub(crate) fn clamp_col_width(w: f32) -> f32 {
+/// A stored width can never be narrower than the column's own readable width
+/// (its header/values clip below that). Old configs that persisted the previous
+/// 60/72 pt defaults are raised on load; drag-resizing has the same floor.
+pub(crate) fn min_col_width(name: &str) -> f32 {
+    crate::jackett::TableCol::from_name(name)
+        .map(|c| c.width())
+        .unwrap_or(60.0)
+        .max(60.0)
+}
+
+pub(crate) fn clamp_col_width(name: &str, w: f32) -> f32 {
     if w.is_finite() {
-        w.clamp(60.0, 900.0)
+        w.clamp(min_col_width(name), 900.0)
     } else {
         120.0
     }
@@ -714,7 +724,8 @@ mod col_width_tests {
         );
         let get = |n: &str| c.columns.iter().find(|k| k.name == n).unwrap();
         assert_eq!(get("Name").width, Some(300.0));
-        assert_eq!(get("Seeds").width, Some(80.0));
+        // 80 pt was below the readable Seeds width; heal raises it.
+        assert_eq!(get("Seeds").width, Some(84.0));
         assert_eq!(get("Tracker").width, None);
         assert!(!get("Size").shown);
         assert!(!get("Health").shown);
@@ -723,10 +734,39 @@ mod col_width_tests {
 
     #[test]
     fn clamp_kills_non_finite_values_and_holds_the_range() {
-        assert_eq!(clamp_col_width(f32::NAN), 120.0);
-        assert_eq!(clamp_col_width(5.0), 60.0);
-        assert_eq!(clamp_col_width(2000.0), 900.0);
-        assert_eq!(clamp_col_width(200.0), 200.0);
+        assert_eq!(clamp_col_width("Seeds", f32::NAN), 120.0);
+        assert_eq!(clamp_col_width("Seeds", 5.0), 84.0);
+        assert_eq!(clamp_col_width("Date", 60.0), 116.0);
+        assert_eq!(clamp_col_width("Seeds", 2000.0), 900.0);
+        assert_eq!(clamp_col_width("Seeds", 200.0), 200.0);
+    }
+
+    #[test]
+    fn heal_raises_stale_narrow_column_widths() {
+        let healed = heal_columns(Config {
+            columns: vec![
+                ColState {
+                    name: "Seeds".into(),
+                    shown: true,
+                    width: Some(60.0),
+                },
+                ColState {
+                    name: "Date".into(),
+                    shown: true,
+                    width: Some(60.0),
+                },
+            ],
+            ..Config::default()
+        });
+        let w = |n: &str| {
+            healed
+                .columns
+                .iter()
+                .find(|c| c.name == n)
+                .and_then(|c| c.width)
+        };
+        assert_eq!(w("Seeds"), Some(84.0));
+        assert_eq!(w("Date"), Some(116.0));
     }
 }
 

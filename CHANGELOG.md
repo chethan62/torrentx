@@ -14,6 +14,11 @@ versions follow [SemVer](https://semver.org/).
   values in config.json and saved-watch snapshots are ignored.
 
 ### Fixed
+- Results table: stale narrow column widths stored in older configs (60/72 pt)
+  no longer clip Seeds, Size, Health and Date with ellipses. Stored widths are
+  raised to each column's readable default on load, drag-resizing uses the same
+  floor, and Name shrinks to absorb the difference when stored widths exceed
+  the window instead of forcing horizontal scroll.
 - Result filters: `Max GB` now keeps fractional values (`0.5 GB` no longer
   becomes 0 bytes / no limit; `1.5 GB` is 1.5 GB, not 1 GB). Numeric filter
   inputs ignore surrounding spaces.
