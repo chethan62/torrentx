@@ -192,6 +192,13 @@ pub(crate) fn not_configured_hint() -> String {
     }
 }
 
+/// Settings connection test: use the configured URL or the detected local
+/// client, whichever `from_cfg` resolves.
+pub(crate) fn check(cfg: &Config) -> Result<String, String> {
+    let q = Qbt::from_cfg(cfg).ok_or_else(not_configured_hint)?;
+    q.check()
+}
+
 /// Connection settings: the config's URL when set, otherwise the detected local
 /// client. The API key is held in memory only — never written to `config.json`,
 /// never logged.
@@ -287,6 +294,40 @@ impl Qbt {
         session.ok_or_else(|| "qBittorrent did not return a session cookie".to_string())
     }
 
+    /// Connectivity + auth check for Settings: `GET /api/v2/app/version`.
+    pub(crate) fn check(&self) -> Result<String, String> {
+        let client = crate::client_builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("qBittorrent client: {e}"))?;
+        let get = client
+            .get(format!("{}/api/v2/app/version", self.base))
+            .header("Referer", &self.base);
+        let get = match (&self.api_key, self.local_auth) {
+            (Some(key), _) => get.header("Authorization", format!("Bearer {key}")),
+            (None, false) => get,
+            (None, true) => get.header("Cookie", self.login(&client)?),
+        };
+        let resp = get
+            .send()
+            .map_err(|e| format!("qBittorrent unreachable at {}: {e}", self.base))?;
+        let st = resp.status();
+        let body = resp.text().unwrap_or_default();
+        let ver = body.trim();
+        if st.is_success() && !ver.is_empty() {
+            Ok(format!(
+                "qBittorrent {}",
+                ver.chars().take(30).collect::<String>()
+            ))
+        } else {
+            Err(format!(
+                "qBittorrent answered {} {}",
+                st.as_u16(),
+                body.trim()
+            ))
+        }
+    }
+
     /// Hand the magnet to the client, authenticating however it allows.
     pub(crate) fn add_magnet(&self, magnet: &str) -> Result<(), String> {
         // The session cookie is threaded by hand: reqwest's cookie store is a
@@ -330,13 +371,15 @@ mod tests {
 
     /// Minimal HTTP mock: answers the login with `Ok.` + a cookie, records every
     /// request (line, headers, body) so the test can assert what was sent.
-    fn mock(reply_login: &'static str) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    pub(super) fn mock(
+        reply_login: &'static str,
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
         mock_with(reply_login, true)
     }
 
     /// `cookie: false` reproduces qBittorrent's real wrong-password answer — 200
     /// + `Fails.` and **no** `Set-Cookie` — which the cookie-always mock hides.
-    fn mock_with(
+    pub(super) fn mock_with(
         reply_login: &'static str,
         cookie: bool,
     ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
@@ -729,5 +772,40 @@ mod tests {
             "the detected key belongs to another instance"
         );
         assert!(q.local_auth, "an explicit URL always logs in");
+    }
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::*;
+
+    #[test]
+    fn check_reports_the_version_and_treats_failed_login_as_error() {
+        let (base, seen) = tests::mock("Ok.");
+        let r = Qbt {
+            base,
+            user: "admin".into(),
+            pass: "secret".into(),
+            api_key: None,
+            local_auth: true,
+        }
+        .check()
+        .unwrap();
+        assert!(r.starts_with("qBittorrent "), "{r}");
+        let reqs = seen.lock().unwrap().clone();
+        assert!(
+            reqs.iter()
+                .any(|q| q.starts_with("GET /api/v2/app/version")),
+            "{reqs:?}"
+        );
+        let (base, _) = tests::mock_with("Fails.", false);
+        let q = Qbt {
+            base,
+            user: "admin".into(),
+            pass: "wrong".into(),
+            api_key: None,
+            local_auth: true,
+        };
+        assert!(q.check().unwrap_err().contains("login failed"));
     }
 }

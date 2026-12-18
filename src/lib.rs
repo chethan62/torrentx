@@ -6,6 +6,7 @@
 mod android_backup;
 mod app;
 mod config;
+mod conncheck;
 mod filters;
 mod indexers;
 mod jackett;

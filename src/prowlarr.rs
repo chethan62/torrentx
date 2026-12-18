@@ -104,6 +104,30 @@ fn get(url: &str, key: &str, path: &str, timeout: u64) -> Result<String, String>
     }
 }
 
+/// Connectivity + key check for Settings: `GET /api/v1/system/status`.
+/// Returns the server's name and version, or a scrubbed error.
+pub(crate) fn check(url: &str, key: &str) -> Result<String, String> {
+    let body = get(url, key, "/api/v1/system/status", 10)?;
+    let v: Value = serde_json::from_str(&body)
+        .map_err(|_| "Prowlarr answered /system/status with non-JSON".to_string())?;
+    let name = v
+        .get("appName")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty());
+    let ver = v
+        .get("version")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty());
+    match (name, ver) {
+        (Some(name), Some(ver)) => Ok(format!("{name} {}", ver.trim())),
+        (Some(name), None) => Ok(name.to_string()),
+        (None, Some(ver)) => Ok(format!("Prowlarr {}", ver.trim())),
+        (None, None) => Err(
+            "Prowlarr answered /system/status without a name or version — is this Prowlarr?".into(),
+        ),
+    }
+}
+
 /// Enabled torrent indexers Prowlarr knows, as picker ids. Usenet indexers are
 /// dropped: TorrentX only plays torrents. `None` = Prowlarr unreachable.
 pub(crate) fn fetch_indexers(url: &str, key: &str) -> Option<IndexerCatalogue> {
@@ -217,6 +241,27 @@ mod tests {
     use super::*;
     use std::io::{Read, Write};
     use std::net::TcpListener;
+
+    #[test]
+    fn check_reads_system_status_name_and_version() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf);
+                let body = r#"{"appName":"Prowlarr","version":"1.21.2.4643"}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let r = check(&format!("http://{addr}"), "k").unwrap();
+        assert_eq!(r, "Prowlarr 1.21.2.4643");
+    }
 
     #[test]
     fn search_url_encodes_and_keeps_the_category() {
