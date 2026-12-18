@@ -496,7 +496,7 @@ impl App {
             );
         });
 
-        // Timeout, RSS refresh and the player share a row.
+        // Timeout, feed/watch refresh and the player share a row.
         ui.add_space(SP3);
         ui.horizontal_wrapped(|ui| {
             ui.add_space(SP1);
@@ -522,7 +522,7 @@ impl App {
             }
             lbl(ui, "s", self.pal.dim, 11.0);
             ui.add_space(SP3);
-            lbl(ui, "RSS refresh", self.pal.sub, 12.0);
+            lbl(ui, "Feed & watch refresh", self.pal.sub, 12.0);
             let rs_te = ui.add(
                 egui::TextEdit::singleline(&mut self.ui.rss_secs_buf)
                     .desired_width(SETTINGS_SMALL_W)
@@ -538,7 +538,10 @@ impl App {
             lbl(ui, "s", self.pal.dim, 11.0);
             ui.add_space(SP1);
             ui.add(svg_image(SvgIcon::Info, ICON_SM, self.pal.dim))
-                .on_hover_text("RSS auto-refresh interval (seconds). 0 disables auto-refresh.");
+                .on_hover_text(
+                    "RSS feeds and saved-search watches: background refresh interval \
+                     in seconds. 0 disables both.",
+                );
             ui.add_space(SP3);
             lbl(ui, "PLAY WITH", self.pal.dim, 11.0);
             egui::ComboBox::from_id_salt("player_cb")

@@ -160,6 +160,7 @@ pub(crate) struct App {
     pub(crate) net: NetState,
     pub(crate) ui: UiState,
     pub(crate) rss: RssUi,
+    pub(crate) watch: WatchUi,
 }
 
 impl Drop for App {
@@ -1013,6 +1014,41 @@ impl RssUi {
     }
 }
 
+/// Background state for saved searches. Deliberately smaller than `RssUi`:
+/// polls only, no lists or detail state until the Watches tab lands; the
+/// watch models live in `Config::watches`.
+pub(crate) struct WatchUi {
+    pub(crate) last_refresh: Vec<Instant>,
+    pub(crate) in_flight: Vec<bool>,
+    pub(crate) failures: Vec<u32>,
+    pub(crate) tx:
+        std::sync::mpsc::Sender<(u64, Result<Vec<crate::jackett::TorrentResult>, String>)>,
+    pub(crate) rx:
+        std::sync::mpsc::Receiver<(u64, Result<Vec<crate::jackett::TorrentResult>, String>)>,
+}
+
+impl WatchUi {
+    pub(crate) fn new(n: usize) -> Self {
+        let (tx, rx) = std::sync::mpsc::channel();
+        Self {
+            last_refresh: vec![Instant::now(); n],
+            in_flight: vec![false; n],
+            failures: vec![0; n],
+            tx,
+            rx,
+        }
+    }
+
+    /// Keep the per-watch vectors aligned with Config::watches after an
+    /// add/delete. New watches start due immediately; removed ones lose their
+    /// slots (in-flight results for a removed id are ignored).
+    pub(crate) fn sync(&mut self, n: usize) {
+        self.last_refresh.resize(n, Instant::now());
+        self.in_flight.resize(n, false);
+        self.failures.resize(n, 0);
+    }
+}
+
 impl Default for App {
     fn default() -> Self {
         // A crash or a kill leaves last session's streamed pieces on disk; they
@@ -1024,6 +1060,7 @@ impl Default for App {
         let pal = Pal::from(&cfg.theme, cfg.accent);
         let tokens = VisualTokens::default();
         let rss = RssUi::new(&cfg.rss_feeds);
+        let watch = WatchUi::new(cfg.watches.len());
         // Restore the last active tab (persisted across sessions).
         let tab = cfg
             .last_tab
@@ -1053,6 +1090,7 @@ impl Default for App {
             net: NetState::default(),
             ui,
             rss,
+            watch,
         };
         // Report an unreadable config in the UI: stderr is invisible in a GUI
         // launch and the user needs to know their settings were reset (and that a
@@ -1408,6 +1446,93 @@ impl App {
                 self.refresh_feed(i);
             }
         }
+    }
+
+    // ── Saved searches (watches) ──────────────────────────────────────────
+
+    /// One background fetch for watch `idx`. The worker owns a config clone and
+    /// the watch snapshot; the UI only sees the id + rows via `poll_watches`.
+    pub(crate) fn refresh_watch(&mut self, idx: usize) {
+        self.watch.sync(self.cfg.watches.len());
+        if idx >= self.cfg.watches.len() || self.watch.in_flight[idx] {
+            return;
+        }
+        let Some(w) = self.cfg.watches.get(idx).cloned() else {
+            return;
+        };
+        let id = w.id;
+        let cfg = self.cfg.clone();
+        let tx = self.watch.tx.clone();
+        self.watch.in_flight[idx] = true;
+        self.watch.last_refresh[idx] = Instant::now();
+        crate::watch::start_fetch(cfg, w, id, tx);
+    }
+
+    /// Drain finished watch polls. A success runs `watch::apply_rows` (baseline
+    /// seeds silently; later polls report new rows) and saves the config when
+    /// `seen`/`seeded` changed. A failure increments the backoff counter. A
+    /// worker that died without sending is reaped by `auto_refresh_watches`
+    /// after FETCH_WATCHDOG, so a panic cannot wedge a watch forever.
+    pub(crate) fn poll_watches(&mut self) {
+        self.watch.sync(self.cfg.watches.len());
+        while let Ok((id, res)) = self.watch.rx.try_recv() {
+            let Some(idx) = self.cfg.watches.iter().position(|w| w.id == id) else {
+                continue;
+            };
+            self.watch.in_flight[idx] = false;
+            match res {
+                Ok(rows) => {
+                    let d = crate::watch::apply_rows(&mut self.cfg.watches[idx], rows);
+                    self.watch.failures[idx] = 0;
+                    if d.seeded || !d.new_rows.is_empty() {
+                        let _ = save_cfg(&self.cfg);
+                    }
+                }
+                Err(_) => {
+                    self.watch.failures[idx] = self.watch.failures[idx].saturating_add(1);
+                }
+            }
+        }
+    }
+
+    /// Wake when the next watch poll is due (0 when one is due now). Shares
+    /// `rss_refresh_secs` and the RSS backoff curve; `in_flight` polls wake every
+    /// 500 ms to drain their result.
+    pub(crate) fn auto_refresh_watches(&mut self) -> Option<Duration> {
+        let interval = self.cfg.rss_refresh_secs;
+        self.watch.sync(self.cfg.watches.len());
+        if interval == 0 {
+            return None;
+        }
+        let interval = Duration::from_secs(interval);
+        let now = Instant::now();
+        let mut wake_in: Option<Duration> = None;
+        let sooner = |d: Duration, cur: Option<Duration>| Some(cur.map_or(d, |c| c.min(d)));
+        for i in 0..self.cfg.watches.len() {
+            if !self.cfg.watches[i].enabled {
+                continue;
+            }
+            if self.watch.in_flight[i] {
+                if self.watch.last_refresh[i].elapsed() > crate::FETCH_WATCHDOG {
+                    // The worker never reported: fail this attempt and let the
+                    // normal backoff retry it.
+                    self.watch.in_flight[i] = false;
+                    self.watch.failures[i] = self.watch.failures[i].saturating_add(1);
+                } else {
+                    wake_in = sooner(Duration::from_millis(500), wake_in);
+                    continue;
+                }
+            }
+            let elapsed = now.saturating_duration_since(self.watch.last_refresh[i]);
+            let wait = crate::watch::due_in(interval, self.watch.failures[i], elapsed);
+            if wait.is_zero() {
+                self.refresh_watch(i);
+                wake_in = sooner(interval, wake_in);
+            } else {
+                wake_in = sooner(wait, wake_in);
+            }
+        }
+        wake_in
     }
 
     pub(crate) fn poll_rss(&mut self) {
