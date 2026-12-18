@@ -1048,12 +1048,13 @@ impl WatchUi {
 }
 
 /// Settings connection-check state. One check at a time (the buttons disable
-/// while one is in flight); the last result is shown inline on its own row.
+/// while one is in flight); each server row keeps its own last result.
 pub(crate) struct ConnUi {
     pub(crate) tx: std::sync::mpsc::Sender<(crate::conncheck::Service, Result<String, String>)>,
     pub(crate) rx: std::sync::mpsc::Receiver<(crate::conncheck::Service, Result<String, String>)>,
     pub(crate) in_flight: Option<crate::conncheck::Service>,
-    pub(crate) result: Option<(crate::conncheck::Service, Result<String, String>)>,
+    pub(crate) results:
+        std::collections::BTreeMap<crate::conncheck::Service, Result<String, String>>,
 }
 
 impl ConnUi {
@@ -1063,7 +1064,7 @@ impl ConnUi {
             tx,
             rx,
             in_flight: None,
-            result: None,
+            results: std::collections::BTreeMap::new(),
         }
     }
 
@@ -1079,7 +1080,7 @@ impl ConnUi {
     pub(crate) fn poll(&mut self) {
         while let Ok((svc, res)) = self.rx.try_recv() {
             self.in_flight = None;
-            self.result = Some((svc, res));
+            self.results.insert(svc, res);
         }
     }
 }
@@ -2201,5 +2202,31 @@ mod indexer_watchdog_tests {
         assert!(!net.indexers_loading);
         assert!(net.indexers_retry_at.is_none());
         assert!(net.jackett_ok.is_none());
+    }
+}
+
+#[cfg(test)]
+mod conn_ui_tests {
+    use super::ConnUi;
+    use crate::conncheck::Service;
+
+    #[test]
+    fn each_service_keeps_its_own_test_result() {
+        let mut c = ConnUi::new();
+        let tx = c.tx.clone();
+        tx.send((Service::Jackett, Ok("jackett ok".into())))
+            .unwrap();
+        tx.send((Service::TorrServer, Err("torr down".into())))
+            .unwrap();
+        c.poll();
+        assert_eq!(
+            c.results.get(&Service::Jackett),
+            Some(&Ok("jackett ok".to_string()))
+        );
+        assert_eq!(
+            c.results.get(&Service::TorrServer),
+            Some(&Err("torr down".to_string()))
+        );
+        assert!(!c.results.contains_key(&Service::Prowlarr));
     }
 }
