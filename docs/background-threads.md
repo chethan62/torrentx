@@ -31,6 +31,7 @@ done.
 | player `list_files` (`player.rs`) | `FlightGuard` decrements on Drop, so a panic still releases it | ok |
 | player stream-cache cleanup (`player.rs`) | fire-and-forget, no flag | benign |
 | SIGTERM watcher (`term.rs`) | one process-lifetime thread blocked on a socketpair; handler writes a byte, thread only calls `wake_ui`; UI loop flushes + closes | ok |
+| Settings connection check (`conncheck.rs`) | worker catches panics and sends `Err`, so `ConnUi::in_flight` always clears; a lost channel only matters if the app is gone | ok |
 | saved-search watch poll (`watch.rs`, driven from `app.rs`) | `in_flight[i]` would stay true forever, blocking that watch's retries; `auto_refresh_watches` clears it after `FETCH_WATCHDOG` and bumps the backoff counter | ok |
 | player TorrServer start + monitor (`player.rs`) | one worker: add → file list → spawn player → poll stats/position → drop. `STREAM_GEN` is read after `stop_play()` and compared before the child is stored; the monitor clears `TORR_STATS` on every exit (gen bump or player exit) | ok |
 

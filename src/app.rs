@@ -161,6 +161,7 @@ pub(crate) struct App {
     pub(crate) ui: UiState,
     pub(crate) rss: RssUi,
     pub(crate) watch: WatchUi,
+    pub(crate) conn: ConnUi,
 }
 
 impl Drop for App {
@@ -1060,6 +1061,43 @@ impl WatchUi {
     }
 }
 
+/// Settings connection-check state. One check at a time (the buttons disable
+/// while one is in flight); the last result is shown inline on its own row.
+pub(crate) struct ConnUi {
+    pub(crate) tx: std::sync::mpsc::Sender<(crate::conncheck::Service, Result<String, String>)>,
+    pub(crate) rx: std::sync::mpsc::Receiver<(crate::conncheck::Service, Result<String, String>)>,
+    pub(crate) in_flight: Option<crate::conncheck::Service>,
+    pub(crate) result: Option<(crate::conncheck::Service, Result<String, String>)>,
+}
+
+impl ConnUi {
+    pub(crate) fn new() -> Self {
+        let (tx, rx) = std::sync::mpsc::channel();
+        Self {
+            tx,
+            rx,
+            in_flight: None,
+            result: None,
+        }
+    }
+
+    pub(crate) fn start(&mut self, svc: crate::conncheck::Service, cfg: Config) -> bool {
+        if self.in_flight.is_some() {
+            return false;
+        }
+        self.in_flight = Some(svc);
+        crate::conncheck::start(svc, cfg, self.tx.clone());
+        true
+    }
+
+    pub(crate) fn poll(&mut self) {
+        while let Ok((svc, res)) = self.rx.try_recv() {
+            self.in_flight = None;
+            self.result = Some((svc, res));
+        }
+    }
+}
+
 impl Default for App {
     fn default() -> Self {
         // A crash or a kill leaves last session's streamed pieces on disk; they
@@ -1072,6 +1110,7 @@ impl Default for App {
         let tokens = VisualTokens::default();
         let rss = RssUi::new(&cfg.rss_feeds);
         let watch = WatchUi::new(cfg.watches.len());
+        let conn = ConnUi::new();
         // Restore the last active tab (persisted across sessions).
         let tab = cfg
             .last_tab
@@ -1102,6 +1141,7 @@ impl Default for App {
             ui,
             rss,
             watch,
+            conn,
         };
         // Report an unreadable config in the UI: stderr is invisible in a GUI
         // launch and the user needs to know their settings were reset (and that a

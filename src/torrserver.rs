@@ -92,6 +92,36 @@ fn post(cfg: &Config, path: &str, body: Value) -> Result<Value, String> {
     Ok(v)
 }
 
+/// `GET /echo` — connectivity + auth probe for Settings. TorrServer answers
+/// with a plain-text build string (verified live: `MatriX.152`).
+pub(crate) fn echo(cfg: &Config) -> Result<String, String> {
+    let url = format!("{}/echo", base(cfg));
+    let mut req = crate::jackett::shared_client()
+        .get(&url)
+        .timeout(Duration::from_secs(5));
+    if let Some(h) = basic_header(&cfg.torrserver_user, &cfg.torrserver_pass) {
+        req = req.header("Authorization", h);
+    }
+    let resp = req
+        .send()
+        .map_err(|e| format!("TorrServer unreachable at {url}: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("TorrServer answered {}", status.as_u16()));
+    }
+    let ver = echo_version(&body)
+        .ok_or_else(|| "TorrServer answered /echo with an empty response".to_string())?;
+    Ok(format!("TorrServer {ver}"))
+}
+
+/// First non-empty line of `/echo`, trimmed and bounded (never logs more than
+/// the server's own build id if it returns HTML or an error page).
+fn echo_version(body: &str) -> Option<String> {
+    let first = body.lines().map(str::trim).find(|l| !l.is_empty())?;
+    Some(first.chars().take(40).collect())
+}
+
 /// Add a magnet and return its infohash (as TorrServer knows it).
 pub(crate) fn add(cfg: &Config, magnet: &str) -> Result<String, String> {
     let v = post(cfg, "/torrents", json!({"action": "add", "link": magnet}))?;
@@ -305,7 +335,19 @@ mod tests {
     }
 
     #[test]
-    fn parse_files_maps_torrentserver_file_stats() {
+    fn echo_reports_a_torrserver_build_string_and_rejects_empty() {
+        assert_eq!(echo_version("MatriX.152\n"), Some("MatriX.152".into()));
+        assert_eq!(
+            echo_version("  \n  MatriX.152  \nrest"),
+            Some("MatriX.152".into())
+        );
+        assert_eq!(echo_version(""), None);
+        assert_eq!(echo_version("   \n"), None);
+        assert_eq!(echo_version(&"x".repeat(100)).unwrap().chars().count(), 40);
+    }
+
+    #[test]
+    fn parse_files_maps_torrserver_file_stats() {
         // Real response body from POST /torrents {"action":"get",...} (MatriX.152).
         let v: Value = serde_json::from_str(
             r#"{
@@ -356,8 +398,11 @@ mod tests {
     }
 
     /// Live round-trip against a real TorrServer (e.g. the user unit on :8090).
+    /// No display needed (HTTP only).
     /// Run: TORRENTX_LIVE_TORRSERVER=http://127.0.0.1:8090 \
     ///      cargo test --lib live_torrserver -- --ignored --nocapture
+    /// `position()` checks the local position store (server `/viewed` rows read
+    /// back 0.0 when the server's Track timecode option is off).
     #[test]
     #[ignore = "needs a real TorrServer (TORRENTX_LIVE_TORRSERVER)"]
     fn live_torrserver_roundtrip() {

@@ -3,6 +3,7 @@
 use super::*;
 
 use crate::app::App;
+use crate::conncheck::Service;
 use crate::lock_or_recover;
 
 impl App {
@@ -286,6 +287,42 @@ impl App {
         });
     }
 
+    /// One row-level "Test" button + inline result (green pass / red error).
+    /// Only one check runs at a time; the result is truncated so a long error
+    /// cannot push the Settings window wider.
+    fn conn_test_ui(&mut self, ui: &mut egui::Ui, svc: Service) {
+        let busy = self.conn.in_flight.is_some();
+        let clicked = ui
+            .add_enabled(
+                !busy,
+                egui::Button::new(RichText::new("Test").size(11.5)).min_size(egui::vec2(0.0, 25.0)),
+            )
+            .on_hover_text("Check this server connection now")
+            .clicked();
+        if clicked {
+            let cfg = self.cfg.clone();
+            self.conn.start(svc, cfg);
+        }
+        let status: Option<(String, Color32)> = if self.conn.in_flight == Some(svc) {
+            Some(("testing…".to_string(), self.pal.dim))
+        } else {
+            self.conn
+                .result
+                .as_ref()
+                .filter(|(s, _)| *s == svc)
+                .map(|(_, res)| match res {
+                    Ok(msg) => (msg.clone(), self.pal.green),
+                    Err(e) => (e.clone(), self.pal.red),
+                })
+        };
+        if let Some((mut text, col)) = status {
+            if text.chars().count() > 110 {
+                text = format!("{}…", text.chars().take(109).collect::<String>());
+            }
+            lbl(ui, &text, col, 11.5);
+        }
+    }
+
     /// Connection: Jackett URL + API key, timeout, RSS interval and player,
     /// plus the Start/Open Jackett actions.
     fn settings_connection(&mut self, ui: &mut egui::Ui) {
@@ -324,6 +361,8 @@ impl App {
             {
                 self.ui.key_vis = !self.ui.key_vis;
             }
+            ui.add_space(SP3);
+            self.conn_test_ui(ui, Service::Qbittorrent);
         });
         // What the empty URL actually resolved to. Without this the user cannot
         // tell whether detection found anything — which is the whole feature.
@@ -453,6 +492,8 @@ impl App {
                 {
                     let _ = crate::safe_open(self.cfg.jackett_url.clone());
                 }
+                ui.add_space(SP2);
+                self.conn_test_ui(ui, Service::Jackett);
             });
             // Worker result: adopt the url/key, or report why not.
             let done = lock_or_recover(&crate::jackett::MANAGED).take();
@@ -498,6 +539,8 @@ impl App {
                     .hint_text("from Prowlarr Settings → API")
                     .font(FontId::monospace(12.0)),
             );
+            ui.add_space(SP3);
+            self.conn_test_ui(ui, Service::Prowlarr);
         });
 
         // Timeout, feed/watch refresh and the player share a row.
@@ -602,6 +645,8 @@ impl App {
             {
                 let _ = save_cfg(&self.cfg);
             }
+            ui.add_space(SP3);
+            self.conn_test_ui(ui, Service::TorrServer);
         });
         // What the configured Jackett actually is — a wrong key or port shows
         // here instead of as a 401 on every search.

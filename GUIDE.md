@@ -293,6 +293,13 @@ open.
 | TorrServer User/Password | string | only for a server started with HTTP auth |
 | TorrServer playlist | on/off | follow every file of a multi-file torrent |
 
+Each server row (qBittorrent, Jackett, Prowlarr, TorrServer) has a **Test**
+button that checks connectivity and credentials inline without freezing the
+window — TorrServer `GET /echo` (build string), Prowlarr
+`GET /api/v1/system/status`, the Jackett Torznab indexer list, and qBittorrent
+`GET /api/v2/app/version`. Errors are shown in red on the same row and never
+include API keys.
+
 Changes apply immediately; press **Save** to persist connection changes.
 
 ## Keyboard shortcuts

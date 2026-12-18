@@ -792,6 +792,43 @@ pub(crate) fn fetch_indexers(url: &str, key: &str) -> Option<IndexerCatalogue> {
     Some(cat)
 }
 
+/// Settings connectivity + key check. Uses the same Torznab indexer list as
+/// `fetch_indexers` but returns the parsed count (or a scrubbed error message)
+/// instead of swallowing failures.
+pub(crate) fn check(url: &str, key: &str) -> Result<String, String> {
+    let base = url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("Jackett URL is empty".into());
+    }
+    if key.trim().is_empty() {
+        return Err("Jackett API key is empty".into());
+    }
+    let ep = format!(
+        "{}/api/v2.0/indexers/all/results/torznab/api?apikey={}&t=indexers",
+        base,
+        urlenc(key)
+    );
+    let resp = shared_client()
+        .get(&ep)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .map_err(|e| request_error(e, 10, base))?;
+    let status = resp.status();
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("Jackett answered {}", status.as_u16()));
+    }
+    match parse_indexers_xml(&body) {
+        Some(cat) => Ok(format!(
+            "Jackett · {} indexers configured",
+            cat.configured.len()
+        )),
+        None => {
+            Err("Jackett answered, but the indexer list was unreadable — check the API key".into())
+        }
+    }
+}
+
 /// Curated groups for the catalogue. Only ids Jackett actually ships are listed
 /// here; `catalogue_matches` intersects them with what the server returns, so a
 /// removed indexer simply disappears instead of advertising a dead name.
@@ -3370,6 +3407,45 @@ mod managed_watchdog_tests {
         assert!(
             r.unwrap_err().contains("panicked"),
             "the message must say what happened"
+        );
+    }
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::check;
+
+    #[test]
+    fn check_counts_configured_indexers_from_torznab_xml() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        let h = std::thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf);
+                let body = r#"<indexers><indexer id="yts" configured="true"><title>YTS</title></indexer><indexer id="tpb" configured="true"><title>TPB</title></indexer><indexer id="off" configured="false"><title>Off</title></indexer></indexers>"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let r = check(&format!("http://{addr}/"), "k").unwrap();
+        h.join().unwrap();
+        assert!(r.contains("2 indexers configured"), "{r}");
+    }
+
+    #[test]
+    fn check_rejects_empty_url_or_key_before_any_request() {
+        assert!(check("", "k").unwrap_err().contains("URL"));
+        assert!(
+            check("http://localhost:1", " ")
+                .unwrap_err()
+                .contains("API key")
         );
     }
 }

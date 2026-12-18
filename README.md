@@ -81,6 +81,7 @@ and hovering names them.
 - 19 themes plus a custom accent colour
 - Keyboard-driven (see [Usage](#usage)); interface scaling for HiDPI
 - System tray, a notification when a search finishes or a watch finds new releases (hidden/unfocused), release-update check (opt-out)
+- **Test buttons in Settings** for qBittorrent, Jackett, Prowlarr and TorrServer — inline connectivity/credential check without blocking the window
 - `--config <path>` for a portable profile; `--minimized` to start in the tray
 
 ## Requirements

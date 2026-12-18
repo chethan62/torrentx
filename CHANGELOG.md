@@ -7,6 +7,13 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Settings connection checks: every server row (qBittorrent, Jackett, Prowlarr,
+  TorrServer) has a **Test** button that reports pass/fail inline without
+  blocking the window (one background worker, audited; panic-safe). Checks are
+  `GET /api/v2/app/version` (qBittorrent, reusing the normal auth/API-key/login
+  path), the Jackett Torznab indexer list (configured count), Prowlarr
+  `GET /api/v1/system/status` (app name/version), and TorrServer `GET /echo`
+  (typed build string, Basic auth aware). Errors are scrubbed of keys.
 - Saved searches (Watches): save a query, category and the nine-field filter
   snapshot from the results summary (`Save search`); background polling goes
   through whichever backend is active (Prowlarr, Jackett, built-in sources,
