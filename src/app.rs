@@ -190,13 +190,20 @@ pub(crate) struct FilterQuery {
     pub(crate) x265: bool,
 }
 
+/// `Max GB` to bytes without truncating the fractional GB first (`0.5` used to
+/// become 0 bytes = no limit; `1.5` became 1 GB). Invalid/negative input means
+/// no limit.
+fn max_bytes_from_gb(s: &str) -> u64 {
+    let gb: f64 = s.trim().parse::<f64>().unwrap_or(0.0).max(0.0);
+    (gb * 1_073_741_824.0) as u64
+}
+
 impl FilterQuery {
     pub(crate) fn from_search(_s: &SearchUi, c: &Config) -> Self {
-        let max_gb: f64 = c.filter_size.parse::<f64>().unwrap_or(0.0).max(0.0);
         Self {
-            min_seed: c.filter_seed.parse().unwrap_or(0),
-            max_bytes: (max_gb as u64).saturating_mul(1_073_741_824),
-            min_year: c.filter_year.parse().unwrap_or(0),
+            min_seed: c.filter_seed.trim().parse().unwrap_or(0),
+            max_bytes: max_bytes_from_gb(&c.filter_size),
+            min_year: c.filter_year.trim().parse().unwrap_or(0),
             tracker: c.filter_tracker.to_lowercase(),
             text: c.filter_text.to_lowercase(),
             health: c.filter_health.clone(),
@@ -507,6 +514,17 @@ mod view_tests {
         assert_eq!(count(&q), 2); // 2160p HDR and 720p both say x265
         q.res = Some(crate::filters::Res::Fhd);
         assert_eq!(count(&q), 0); // chips AND together; the 1080p row is x264
+    }
+
+    #[test]
+    fn max_size_filter_keeps_fractional_gigabytes() {
+        assert_eq!(max_bytes_from_gb("0.5"), 536_870_912);
+        assert_eq!(max_bytes_from_gb("1.5"), 1_610_612_736);
+        assert_eq!(max_bytes_from_gb(" 2 "), 2_147_483_648);
+        assert_eq!(max_bytes_from_gb("0"), 0);
+        assert_eq!(max_bytes_from_gb(""), 0);
+        assert_eq!(max_bytes_from_gb("abc"), 0);
+        assert_eq!(max_bytes_from_gb("-1"), 0);
     }
 
     #[test]
