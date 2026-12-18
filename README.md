@@ -358,7 +358,7 @@ found, and where the proof stalls) in [docs/anneal.md](docs/anneal.md).
 
 ## Tech
 
-- **GUI:** egui 0.37 + eframe (GPU-accelerated via wgpu, software-GL fallback)
+- **GUI:** egui 0.38 + eframe (GPU-accelerated via wgpu, software-GL fallback)
 - **HTTP:** reqwest (blocking)
 - **Config:** `~/.config/torrentx/config.json`
 - **Binary size:** ~36 MB stripped + thin LTO; ~17 MB packed as AppImage (measured)
