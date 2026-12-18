@@ -145,6 +145,57 @@ fn cap_seen(seen: &mut Vec<String>) {
     }
 }
 
+/// One-line description of the active filters in a watch snapshot (only
+/// non-default fields; "no filters" when everything is at defaults).
+pub(crate) fn filter_summary(q: &FilterQuery) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !q.text.is_empty() {
+        parts.push(format!("text \u{201c}{}\u{201d}", q.text));
+    }
+    if q.min_seed > 0 {
+        parts.push(format!("\u{2265} {} seeds", q.min_seed));
+    }
+    if q.max_bytes > 0 {
+        let gb = q.max_bytes as f64 / 1_073_741_824.0;
+        parts.push(if (gb.fract()).abs() < 1e-9 {
+            format!("\u{2264} {} GB", gb as u64)
+        } else {
+            format!("\u{2264} {gb:.2} GB")
+        });
+    }
+    if q.min_year > 0 {
+        parts.push(format!("year \u{2265} {}", q.min_year));
+    }
+    if !q.tracker.is_empty() {
+        parts.push(format!("tracker {}", q.tracker));
+    }
+    if q.health != crate::jackett::Hlth::All {
+        parts.push(format!("health {}", q.health.label()));
+    }
+    if let Some(res) = q.res {
+        parts.push(
+            match res {
+                crate::filters::Res::Uhd => "4K",
+                crate::filters::Res::Fhd => "1080p",
+                crate::filters::Res::Hd => "720p",
+                crate::filters::Res::Sd => "SD",
+            }
+            .to_string(),
+        );
+    }
+    if q.hdr {
+        parts.push("HDR".into());
+    }
+    if q.x265 {
+        parts.push("x265".into());
+    }
+    if parts.is_empty() {
+        "no filters".into()
+    } else {
+        parts.join(" \u{00b7} ")
+    }
+}
+
 /// How long until this watch is due. Zero means "poll now". The backoff is
 /// the RSS one (`rss::refresh_delay`: doubles on consecutive failures, capped
 /// at 30 min), so one broken source cannot turn a 10-minute watch into a
@@ -521,6 +572,33 @@ mod tests {
         h.join().unwrap();
         assert!(!err.is_empty());
         assert!(!err.contains("wrong"), "the API key must not leak: {err}");
+    }
+
+    #[test]
+    fn filter_summary_lists_only_active_filters() {
+        assert_eq!(filter_summary(&FilterQuery::default()), "no filters");
+        let q = FilterQuery {
+            min_seed: 10,
+            max_bytes: 4 * 1_073_741_824,
+            min_year: 2020,
+            tracker: "1337".into(),
+            text: "dune".into(),
+            health: Hlth::Good,
+            res: Some(Res::Uhd),
+            hdr: true,
+            x265: true,
+        };
+        let s = filter_summary(&q);
+        for needle in [
+            "text", "dune", "10 seeds", "4 GB", "2020", "1337", "GOOD", "4K", "HDR", "x265",
+        ] {
+            assert!(s.contains(needle), "summary {s:?} missing {needle}");
+        }
+        let q = FilterQuery {
+            max_bytes: 1_610_612_736, // 1.5 GiB
+            ..FilterQuery::default()
+        };
+        assert_eq!(filter_summary(&q), "\u{2264} 1.50 GB");
     }
 
     #[test]
