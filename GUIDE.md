@@ -12,6 +12,7 @@ Everything you need to run and use TorrentX effectively.
 - [Batch actions](#batch-actions)
 - [Favorites](#favorites)
 - [RSS feeds](#rss-feeds)
+- [Watches (saved searches)](#watches-saved-searches)
 - [Direct play](#direct-play)
 - [Settings reference](#settings-reference)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -200,10 +201,35 @@ the only sort control (the filter band no longer duplicates it).
 The RSS tab watches Torznab feeds served by Jackett:
 
 1. Add a feed: name it, optionally pin an indexer, query, and category
-2. Enable **auto-refresh** for background polling (interval set globally in
-   Settings, default 10 min, 0 disables)
+2. Enable **auto-refresh** for background polling (interval set globally by
+   Settings → Feed & watch refresh, default 10 min, 0 disables)
 3. Items are deduplicated by feed `<guid>` (falls back to the same content-marker
    key the search results use)
+
+## Watches (saved searches)
+
+Saved searches poll in the background and alert only when something **new**
+appears — usable with Prowlarr, Jackett, the built-in sources or your own JSON
+indexers, with no server-side setup.
+
+1. Run a search, set the category and any filters you want, then press
+   **Save search** (left of Export CSV). Watch names default to the query
+   (or `query · Category` when a category is selected).
+2. The first successful background poll **seeds** existing releases silently;
+   later polls alert only for new titles (deduplicated the same way the results
+   table dedupes), shown as a toast and, when the window is hidden or
+   unfocused, a desktop notification. Android is in-app only.
+3. Open the **Watches** tab (bell icon, unseen badge): each card offers an
+   editable name, **Enabled**, **Check now**, **Open results** (restores the
+   query, category and filter snapshot into Search and clears the unseen
+   count), and **Delete**. The status line shows Loading / error / last check
+   time and `+N new`.
+4. Polling uses the same interval as RSS: **Settings → Feed & watch refresh**
+   (seconds, 0 disables both). Failing watches back off exponentially (capped
+   at 30 minutes); a worker that never answers is reaped after the fetch
+   watchdog.
+5. Each watch remembers up to 500 recent dedupe keys (`seen`) in `config.json`;
+   an older release pushed past that cap can notify once if it resurfaces.
 
 ## Direct play
 
@@ -249,7 +275,7 @@ open.
 | Prowlarr key | string | `X-Api-Key`; required when the URL is set |
 | API Key | string | from the Jackett dashboard |
 | Timeout | 5–120 s | per request; an **All** search caps each indexer at 20 s |
-| RSS refresh | seconds | 0 = never auto-refresh |
+| Feed & watch refresh | seconds | background interval for RSS feeds and saved-search watches; 0 = never auto-refresh |
 | Rows | Compact / Normal / Roomy | row height |
 | Scale | 80% / 90% / 100% / 110% / 125% / 150% | scales text, rows and icons together (Ctrl +/- steps 5%) |
 | Page | 25 / 50 / 100 / All | results per page |
@@ -258,7 +284,7 @@ open.
 
 | Dedupe | on (default) / off | merge near-duplicate titles across trackers, keeping the best-seeded copy |
 | Updates | on/off | startup check for newer releases |
-| At login | on/off | Linux only: writes `~/.config/autostart/torrentx.desktop` (launched with `--minimized`, tray only) so RSS keeps polling |
+| At login | on/off | Linux only: writes `~/.config/autostart/torrentx.desktop` (launched with `--minimized`, tray only) so RSS feeds and watches keep polling |
 | Category bar | on/off | category chips above results |
 | Columns | per-column toggles + ◀ ▶ | Tracker…Date; the arrows move a column, Name and Seeds stay pinned |
 | Accent | color | overrides the theme's accent |
@@ -306,7 +332,8 @@ your API key). All fields are managed by the UI; the notable ones:
 | `favorites` | saved torrents |
 | `theme`, `accent` | appearance |
 | `columns` | results columns, left to right: `{name, shown, width}` (Name and Seeds stay pinned in the Settings reorder) |
-| `rss_feeds`, `rss_refresh_secs` | RSS tab |
+| `rss_feeds`, `rss_refresh_secs` | RSS tab; `rss_refresh_secs` also drives watch polling |
+| `watches`, `next_watch_id` | saved searches: `{id, name, query, category, enabled, filters{…}, seeded, seen[]}` (seen capped at 500 keys) |
 | `check_updates` | startup release check |
 | `last_tab`, `win_size` | session restore |
 | `qbittorrent_url`, `qbittorrent_user`, `qbittorrent_pass` | qBittorrent Web UI root (e.g. `http://localhost:8080`), user and password — empty URL hides Send to qBittorrent |

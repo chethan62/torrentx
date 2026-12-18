@@ -60,6 +60,7 @@ and hovering names them.
 - Results stream in per tracker; the status bar names any tracker that failed
 - **Same torrent on several trackers is one row** — grouped by infohash, best-seeded copy shown, `Tracker +2` names the rest
 - Deduplication across trackers (search and RSS), search history with per-item delete
+- **Saved searches (Watches)** — save a query + category + filter snapshot; background polling through the active backend (Prowlarr, Jackett, built-ins) alerts only on new releases (toast + desktop notification), with a Watches tab to enable, check, open and delete
 
 **Results and filtering**
 
@@ -79,7 +80,7 @@ and hovering names them.
 
 - 19 themes plus a custom accent colour
 - Keyboard-driven (see [Usage](#usage)); interface scaling for HiDPI
-- System tray, a notification when a search finishes, release-update check (opt-out)
+- System tray, a notification when a search finishes or a watch finds new releases (hidden/unfocused), release-update check (opt-out)
 - `--config <path>` for a portable profile; `--minimized` to start in the tray
 
 ## Requirements

@@ -7,6 +7,17 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Saved searches (Watches): save a query, category and the nine-field filter
+  snapshot from the results summary (`Save search`); background polling goes
+  through whichever backend is active (Prowlarr, Jackett, built-in sources,
+  user JSON indexers), respects disabled indexers, seeds existing releases
+  silently on the first poll, and alerts only on new titles (toast; desktop
+  notification when the window is hidden or unfocused, Android in-app only).
+  New `Watches` tab (bell icon + unseen badge): editable name, Enabled,
+  Check now, Open results (restores filters into Search), Delete, status line.
+  Per-watch seen keys are capped at 500; polling shares `rss_refresh_secs` and
+  the RSS backoff/watchdog (Settings label now `Feed & watch refresh`). Config
+  gains `watches` and `next_watch_id`.
 - Quality filter chips in the filter bar: 4K / 1080p / 720p, HDR and x265,
   classified from the release title by a small pure module (`src/filters.rs`,
   whole-token matches only). Persisted in the config (`filter_res`,
