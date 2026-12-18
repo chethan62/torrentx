@@ -111,14 +111,18 @@ impl App {
             (SvgIcon::Search, "Search", "Search torrents", Tab::Search),
             (SvgIcon::Star, "Favorites", "Saved torrents", Tab::Favorites),
             (SvgIcon::Rss, "RSS", "RSS feed reader", Tab::Rss),
+            (SvgIcon::Bell, "Watches", "Saved searches", Tab::Watches),
             (SvgIcon::Info, "About", "About TorrentX", Tab::About),
         ] {
             let active = self.ui.tab == tab;
             // Favorites carries a count because it is a saved set you act on.
             // Search used to repeat its result count here too — that number is
             // already in the summary row and the status line, so it was noise.
+            let unseen: usize = self.watch.last_new.iter().sum();
             let badge = if tab == Tab::Favorites && !self.cfg.favorites.is_empty() {
                 format!(" {}", self.cfg.favorites.len())
+            } else if tab == Tab::Watches && unseen > 0 {
+                format!(" {unseen}")
             } else {
                 String::new()
             };

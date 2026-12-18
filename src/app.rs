@@ -1021,6 +1021,11 @@ pub(crate) struct WatchUi {
     pub(crate) last_refresh: Vec<Instant>,
     pub(crate) in_flight: Vec<bool>,
     pub(crate) failures: Vec<u32>,
+    /// Per-watch display state for the Watches tab: Idle/Loading/Ok/Error,
+    /// last error message, and unseen new rows from the most recent poll.
+    pub(crate) status: Vec<FeedStatus>,
+    pub(crate) errors: Vec<Option<String>>,
+    pub(crate) last_new: Vec<usize>,
     pub(crate) tx:
         std::sync::mpsc::Sender<(u64, Result<Vec<crate::jackett::TorrentResult>, String>)>,
     pub(crate) rx:
@@ -1034,6 +1039,9 @@ impl WatchUi {
             last_refresh: vec![Instant::now(); n],
             in_flight: vec![false; n],
             failures: vec![0; n],
+            status: vec![FeedStatus::Idle; n],
+            errors: vec![None; n],
+            last_new: vec![0; n],
             tx,
             rx,
         }
@@ -1046,6 +1054,9 @@ impl WatchUi {
         self.last_refresh.resize(n, Instant::now());
         self.in_flight.resize(n, false);
         self.failures.resize(n, 0);
+        self.status.resize(n, FeedStatus::Idle);
+        self.errors.resize(n, None);
+        self.last_new.resize(n, 0);
     }
 }
 
@@ -1470,6 +1481,51 @@ impl App {
         true
     }
 
+    /// Load a watch's query + category + filter snapshot back into the Search
+    /// screen and run it. Clears its unseen counter. Returns false for a stale
+    /// index (watch was deleted).
+    pub(crate) fn open_watch_results(&mut self, idx: usize) -> bool {
+        let Some(w) = self.cfg.watches.get(idx).cloned() else {
+            return false;
+        };
+        if idx < self.watch.last_new.len() {
+            self.watch.last_new[idx] = 0;
+        }
+        let q = &w.filters;
+        self.cfg.filter_seed = if q.min_seed > 0 {
+            q.min_seed.to_string()
+        } else {
+            String::new()
+        };
+        self.cfg.filter_size = if q.max_bytes > 0 {
+            let gb = q.max_bytes as f64 / 1_073_741_824.0;
+            if (gb.fract()).abs() < 1e-9 {
+                format!("{}", gb as u64)
+            } else {
+                format!("{gb:.2}")
+            }
+        } else {
+            String::new()
+        };
+        self.cfg.filter_year = if q.min_year > 0 {
+            q.min_year.to_string()
+        } else {
+            String::new()
+        };
+        self.cfg.filter_tracker = q.tracker.clone();
+        self.cfg.filter_text = q.text.clone();
+        self.cfg.filter_health = q.health.clone();
+        self.cfg.filter_res = q.res;
+        self.cfg.filter_hdr = q.hdr;
+        self.cfg.filter_x265 = q.x265;
+        self.ui.filter_change_at = None;
+        self.search.query = w.query.clone();
+        self.search.cat = w.category.clone();
+        self.set_tab(Tab::Search);
+        self.do_search();
+        true
+    }
+
     /// One background fetch for watch `idx`. The worker owns a config clone and
     /// the watch snapshot; the UI only sees the id + rows via `poll_watches`.
     pub(crate) fn refresh_watch(&mut self, idx: usize) {
@@ -1485,6 +1541,8 @@ impl App {
         let tx = self.watch.tx.clone();
         self.watch.in_flight[idx] = true;
         self.watch.last_refresh[idx] = Instant::now();
+        self.watch.status[idx] = FeedStatus::Loading;
+        self.watch.errors[idx] = None;
         crate::watch::start_fetch(cfg, w, id, tx);
     }
 
@@ -1504,12 +1562,19 @@ impl App {
                 Ok(rows) => {
                     let d = crate::watch::apply_rows(&mut self.cfg.watches[idx], rows);
                     self.watch.failures[idx] = 0;
-                    if d.seeded || !d.new_rows.is_empty() {
+                    self.watch.status[idx] = FeedStatus::Ok;
+                    self.watch.errors[idx] = None;
+                    if d.seeded {
+                        let _ = save_cfg(&self.cfg);
+                    } else if !d.new_rows.is_empty() {
+                        self.watch.last_new[idx] = d.new_rows.len();
                         let _ = save_cfg(&self.cfg);
                     }
                 }
-                Err(_) => {
+                Err(e) => {
                     self.watch.failures[idx] = self.watch.failures[idx].saturating_add(1);
+                    self.watch.status[idx] = FeedStatus::Error;
+                    self.watch.errors[idx] = Some(e);
                 }
             }
         }
@@ -1538,6 +1603,9 @@ impl App {
                     // normal backoff retry it.
                     self.watch.in_flight[i] = false;
                     self.watch.failures[i] = self.watch.failures[i].saturating_add(1);
+                    self.watch.status[i] = FeedStatus::Error;
+                    self.watch.errors[i] =
+                        Some("No answer from the poll worker (timed out)".to_string());
                 } else {
                     wake_in = sooner(Duration::from_millis(500), wake_in);
                     continue;

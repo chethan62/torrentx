@@ -76,6 +76,7 @@ pub(crate) enum Tab {
     Search,
     Favorites,
     Rss,
+    Watches,
     About,
 }
 
@@ -86,6 +87,7 @@ impl Tab {
             Tab::Search => "Search",
             Tab::Favorites => "Favorites",
             Tab::Rss => "Rss",
+            Tab::Watches => "Watches",
             Tab::About => "About",
         }
     }
@@ -95,6 +97,7 @@ impl Tab {
             "Search" => Tab::Search,
             "Favorites" => Tab::Favorites,
             "Rss" => Tab::Rss,
+            "Watches" => Tab::Watches,
             "About" => Tab::About,
             _ => return None,
         })
@@ -1979,7 +1982,13 @@ mod tests {
 
     #[test]
     fn tab_key_round_trip() {
-        for t in [Tab::Search, Tab::Favorites, Tab::Rss, Tab::About] {
+        for t in [
+            Tab::Search,
+            Tab::Favorites,
+            Tab::Rss,
+            Tab::Watches,
+            Tab::About,
+        ] {
             assert_eq!(Tab::from_key(t.key()), Some(t));
         }
         assert_eq!(Tab::from_key("Nonsense"), None);

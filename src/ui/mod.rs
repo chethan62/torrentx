@@ -16,6 +16,7 @@ mod results;
 mod rss;
 mod search;
 mod tokens;
+mod watches;
 mod widgets;
 
 /// Quiet period after the last filter keystroke before the config write
@@ -790,6 +791,7 @@ impl eframe::App for App {
                 Tab::Search => self.draw_search(ui, &ctx, &state, view.as_ref()),
                 Tab::Favorites => self.draw_favorites(ui),
                 Tab::Rss => self.draw_rss(ui, &ctx),
+                Tab::Watches => self.draw_watches(ui),
                 Tab::About => self.draw_about(ui),
             });
 
