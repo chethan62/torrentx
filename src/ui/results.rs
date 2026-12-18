@@ -156,7 +156,7 @@ impl App {
                 .map(|c| {
                     self.cfg
                         .col_width(*c)
-                        .map(crate::config::clamp_col_width)
+                        .map(|w| crate::config::clamp_col_width(c.label(), w))
                         .unwrap_or(c.width().max(COL_MIN_W))
                 })
                 .collect();
@@ -196,7 +196,21 @@ impl App {
         } else {
             (budget - table_extra).max(1.0)
         };
-        let base_now: f32 = widths.iter().sum::<f32>() + action_w;
+        let mut base_now: f32 = widths.iter().sum::<f32>() + action_w;
+        // Stored widths from an old config can add up to more than the window;
+        // shrink Name (down to its own readable width) before letting the table
+        // scroll horizontally and clip whole columns.
+        if !phone
+            && base_now > stretch_budget
+            && let Some(i) = cols.iter().position(|c| *c == TableCol::Name)
+        {
+            let min_name = cols[i].width().max(COL_MIN_W);
+            let other = base_now - widths[i];
+            if stretch_budget > other {
+                widths[i] = (stretch_budget - other).max(min_name);
+                base_now = widths.iter().sum::<f32>() + action_w;
+            }
+        }
         if !phone
             && self.cfg.col_width(TableCol::Name).is_none()
             && let Some(i) = cols.iter().position(|c| *c == TableCol::Name)
@@ -288,8 +302,8 @@ impl App {
                 // undraggable once moved (the stuck-drag bug).
                 // Actions holds up to 5 icon buttons (32px each + gaps ≈ 190px), so
                 // its floor must stay high; the Name remainder shrinks to absorb
-                // narrow width. egui_extras 0.36 hardcodes hscroll OFF → columns clip
-                // past the viewport, but every column is user-resizable.
+                // narrow width. egui_extras' table hardcodes hscroll OFF → columns
+                // clip past the viewport, but every column is user-resizable.
                 // Every column has an owned, exact width: no remainder, so nothing
                 // compensates for a resize. egui_extras' own drag handles are off — this
                 // file draws its own at the boundaries below the table body.
@@ -425,7 +439,8 @@ impl App {
                     (ui.ctx().pointer_latest_pos(), self.ui.col_drag)
                 && ci == i
             {
-                let w = (start_w + (pos.x - start_x) * drag_scale).clamp(COL_MIN_W, COL_MAX_W);
+                let min_w = cols[i].width().max(COL_MIN_W);
+                let w = (start_w + (pos.x - start_x) * drag_scale).clamp(min_w, COL_MAX_W);
                 if let Some(slot) = self.ui.col_w.get_mut(i) {
                     *slot = w;
                 }

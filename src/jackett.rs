@@ -147,9 +147,10 @@ impl TableCol {
         match self {
             TableCol::Name => 295.0,
             TableCol::Tracker => 104.0,
-            // Room for "23.23 GB" and "2026-12-01" at the default 16 px font
-            // with cell padding; at the old 72/84 both clipped with an ellipsis.
-            TableCol::Size => 84.0,
+            // Room for "23.23 GB" at a 16 px font with cell padding (84 pt
+            // still clipped monospace "5.78 GB" by a few px); the old 72/84
+            // also clipped Date.
+            TableCol::Size => 96.0,
             // Seeds/Leech headers now carry a sort arrow (and are right-aligned
             // with their cells): 62 pt clipped "Seeds" to "Se…".
             TableCol::Seeds => 84.0,
