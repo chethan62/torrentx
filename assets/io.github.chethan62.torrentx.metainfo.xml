@@ -45,6 +45,14 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.15.0" date="2026-12-18">
+      <description>
+        <p>TorrServer playback backend: Play streams through an existing TorrServer with optional HTTP auth, a live peers/state line, mpv resume via IPC, and M3U playlists.</p>
+        <p>Prowlarr joins Jackett as an alternative search backend (URL + API key), and the results filter bar gains 4K/1080p/720p, HDR and x265 chips; every filter field persists across launches.</p>
+        <p>Saved searches ("Watches"): save a query with its category and filters, poll it in the background through whichever backend is active, and get a toast or desktop notification (when hidden) for new releases.</p>
+        <p>Settings gains inline Test buttons for qBittorrent, Jackett, Prowlarr and TorrServer, plus grouped connection rows; results table polish includes right-aligned numeric/date columns, numeric Ratio and no horizontal overflow.</p>
+      </description>
+    </release>
     <release version="18.14.0" date="2026-12-15">
       <description>
         <p>Windows arm64 zip added to the release assets, and multi-arch Docker images (amd64 + arm64) published to ghcr.io/chethan62/torrentx.</p>
