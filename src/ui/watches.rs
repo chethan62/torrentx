@@ -116,6 +116,20 @@ impl App {
                                 if name_resp.changed() {
                                     let _ = save_cfg(&self.cfg);
                                 }
+                                if unseen > 0 {
+                                    egui::Frame::NONE
+                                        .fill(tint(pal.accent, 36))
+                                        .corner_radius(R_SM)
+                                        .inner_margin(margin(SP2, SP1))
+                                        .show(ui, |ui| {
+                                            lbl(
+                                                ui,
+                                                &format!("+{unseen} new"),
+                                                pal.accent,
+                                                fs - 2.5,
+                                            );
+                                        });
+                                }
 
                                 if v_checkbox(
                                     ui,

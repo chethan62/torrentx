@@ -722,7 +722,8 @@ impl eframe::App for App {
         // ── RSS polling ───────────────────────────────────────────────
         self.poll_rss();
         self.poll_pick();
-        self.poll_watches();
+        let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+        self.poll_watches(focused);
         // Wake again when the next auto-refresh is due; without this the loop
         // stays parked while the app is idle and the timer never fires. Feeds
         // and saved-search watches share one shortest-wait clock.
