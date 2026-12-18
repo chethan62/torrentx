@@ -171,56 +171,6 @@ pub(crate) enum SearchState {
     Error(String),
 }
 
-#[derive(Clone, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Hlth {
-    #[default]
-    All,
-    Hot,
-    Good,
-    Slow,
-    /// 1..=10 seeds — the band the row badge calls DYING. The chip was named
-    /// DEAD while selecting this band too, so filtering "DEAD" listed rows
-    /// labelled DYING.
-    Dying,
-    Dead,
-}
-
-impl Hlth {
-    pub(crate) fn label(&self) -> &'static str {
-        match self {
-            Hlth::All => "All",
-            Hlth::Hot => "HOT",
-            Hlth::Good => "GOOD",
-            Hlth::Slow => "SLOW",
-            Hlth::Dying => "DYING",
-            Hlth::Dead => "DEAD",
-        }
-    }
-    /// The bands must partition exactly as `hlth_lbl` (the row badge) does — a chip
-    /// must select precisely the rows it is named after. Enforced by
-    /// `health_chips_match_the_row_badge_bands`.
-    pub(crate) fn ok(&self, s: u32) -> bool {
-        match self {
-            Hlth::All => true,
-            Hlth::Hot => s > 500,
-            Hlth::Good => (101..=500).contains(&s),
-            Hlth::Slow => (11..=100).contains(&s),
-            Hlth::Dying => (1..=10).contains(&s),
-            Hlth::Dead => s == 0,
-        }
-    }
-
-    /// Same bands, but for a source that publishes no seeder count at all
-    /// (btdig and other DHT indexes): unknown belongs under `All` only, never
-    /// under DEAD — "we do not know" is not "the swarm is empty".
-    pub(crate) fn ok_opt(&self, s: Option<u32>) -> bool {
-        match s {
-            Some(v) => self.ok(v),
-            None => matches!(self, Hlth::All),
-        }
-    }
-}
 // ─── Pure helpers ──────────────────────────────────────────────────────────
 
 pub(crate) fn fmt_size(b: u64) -> String {
@@ -2004,12 +1954,12 @@ mod append_tests {
 #[cfg(test)]
 mod tests {
     use super::{
-        CATALOGUE_GROUPS, Hlth, INDEXER_CACHE_TTL, IndexerCatalogue, JackettResponse, SearchState,
-        Tab, TorrentResult, asset_prefix, cache_fresh, catalogue_matches, category_id,
+        CATALOGUE_GROUPS, INDEXER_CACHE_TTL, IndexerCatalogue, JackettResponse, SearchState, Tab,
+        TorrentResult, asset_prefix, cache_fresh, catalogue_matches, category_id,
         dedupe_best_seeded, dedupe_key, failed_note, find_bin, fmt_size, free_port, group_entries,
-        hlth_lbl, indexer_cache_path, is_connection_error, is_magnet, local_status_at,
-        managed_config, managed_root, normalize, note_source_result, parse_indexers_xml,
-        parse_latest_tag, per_source_note, port_open, pub_date_key, pub_year, read_server_config,
+        indexer_cache_path, is_connection_error, is_magnet, local_status_at, managed_config,
+        managed_root, normalize, note_source_result, parse_indexers_xml, parse_latest_tag,
+        per_source_note, port_open, pub_date_key, pub_year, read_server_config,
         scrub_indexer_error, search_targets, set_err, start_local, stop_local, time_ago,
         truncate_magnet, urlenc, user_config, validate_jackett_url,
     };
@@ -2261,45 +2211,6 @@ mod tests {
         assert_eq!(tied.len(), 1);
         assert_eq!(tied[0].tracker.as_deref(), Some("a"));
         assert!(dedupe_best_seeded(vec![]).is_empty());
-    }
-
-    #[test]
-    fn unknown_seeders_are_not_dead() {
-        // btdig publishes no seeder count: such a row is unknown, so it must stay
-        // out of every band chip (especially DEAD — "we do not know" is not
-        // "empty swarm") and remain visible under All.
-        assert!(Hlth::All.ok_opt(None));
-        for chip in [Hlth::Hot, Hlth::Good, Hlth::Slow, Hlth::Dying, Hlth::Dead] {
-            assert!(
-                !chip.ok_opt(None),
-                "{} claimed an unknown row",
-                chip.label()
-            );
-        }
-        // A real zero still lands in DEAD; known values still follow the bands.
-        assert!(Hlth::Dead.ok_opt(Some(0)));
-        assert!(Hlth::Hot.ok_opt(Some(501)));
-    }
-
-    #[test]
-    fn health_chips_match_the_row_badge_bands() {
-        // The chip a user clicks must select exactly the rows it is named after.
-        // Hlth::Dead used to cover 1..=10 too, while the row badge called those
-        // DYING — so filtering "DEAD" listed rows labelled DYING.
-        let chips = [Hlth::Hot, Hlth::Good, Hlth::Slow, Hlth::Dying, Hlth::Dead];
-        for s in [0u32, 1, 5, 10, 11, 100, 101, 500, 501, 10_000] {
-            let hits: Vec<&str> = chips
-                .iter()
-                .filter(|c| c.ok(s))
-                .map(|c| c.label())
-                .collect();
-            assert_eq!(
-                hits.len(),
-                1,
-                "{s} seeds must match exactly one chip: {hits:?}"
-            );
-            assert_eq!(hits[0], hlth_lbl(s), "badge/chip disagree at {s} seeds");
-        }
     }
 
     #[test]

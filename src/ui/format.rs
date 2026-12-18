@@ -2,7 +2,7 @@
 //!
 //! These lived in `jackett.rs`, which meant the search/network layer imported
 //! `egui::Color32` — a headless build would have needed the GUI toolkit to
-//! decide what colour a row is. The bands themselves are still `Hlth`'s (and
+//! decide what colour a row is. The bands themselves are the row badge's (and
 //! `hlth_lbl`'s) business; this module only paints them.
 
 use eframe::egui::Color32;
@@ -39,6 +39,7 @@ pub(crate) fn cat_col(cat: &str) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jackett::hlth_lbl;
 
     /// The colour must follow the same bands as `hlth_lbl`, or a row's badge and
     /// its dot disagree about the same seed count: DEAD is 0 alone, DYING 1–10,
@@ -53,6 +54,15 @@ mod tests {
         assert_ne!(c(100), c(101), "100 vs 101 crosses into GOOD");
         assert_eq!(c(101), c(500), "101 and 500 are both GOOD");
         assert_ne!(c(500), c(501), "500 vs 501 crosses into HOT");
+    }
+
+    #[test]
+    fn health_labels_follow_the_bands() {
+        assert_eq!(hlth_lbl(0), "DEAD");
+        assert_eq!(hlth_lbl(1), "DYING");
+        assert_eq!(hlth_lbl(11), "SLOW");
+        assert_eq!(hlth_lbl(101), "GOOD");
+        assert_eq!(hlth_lbl(501), "HOT");
     }
 
     #[test]

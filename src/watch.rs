@@ -221,12 +221,6 @@ pub(crate) fn filter_summary(q: &FilterQuery) -> String {
     if q.min_year > 0 {
         parts.push(format!("year \u{2265} {}", q.min_year));
     }
-    if !q.tracker.is_empty() {
-        parts.push(format!("tracker {}", q.tracker));
-    }
-    if q.health != crate::jackett::Hlth::All {
-        parts.push(format!("health {}", q.health.label()));
-    }
     if let Some(res) = q.res {
         parts.push(
             match res {
@@ -345,7 +339,7 @@ pub(crate) fn start_fetch(
 mod tests {
     use super::*;
     use crate::filters::Res;
-    use crate::jackett::{Hlth, TorrentResult};
+    use crate::jackett::TorrentResult;
     use serde_json::json;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -375,9 +369,7 @@ mod tests {
             min_seed: 10,
             max_bytes: 4_294_967_296,
             min_year: 2020,
-            tracker: "1337".into(),
             text: "dune".into(),
-            health: Hlth::Good,
             res: Some(Res::Uhd),
             hdr: true,
             x265: true,
@@ -389,7 +381,6 @@ mod tests {
         assert_eq!(back, w);
         // Enum snapshots stay readable in config.json (lowercase, same as the
         // filter fields in Config).
-        assert!(j.contains("\"health\":\"good\""));
         assert!(j.contains("\"res\":\"uhd\""));
         // Missing fields in a hand-edited/older watch fall back to Default.
         let partial: SavedWatch = serde_json::from_value(json!({"id": 9, "query": "x"})).unwrap();
@@ -677,16 +668,14 @@ mod tests {
             min_seed: 10,
             max_bytes: 4 * 1_073_741_824,
             min_year: 2020,
-            tracker: "1337".into(),
             text: "dune".into(),
-            health: Hlth::Good,
             res: Some(Res::Uhd),
             hdr: true,
             x265: true,
         };
         let s = filter_summary(&q);
         for needle in [
-            "text", "dune", "10 seeds", "4 GB", "2020", "1337", "GOOD", "4K", "HDR", "x265",
+            "text", "dune", "10 seeds", "4 GB", "2020", "4K", "HDR", "x265",
         ] {
             assert!(s.contains(needle), "summary {s:?} missing {needle}");
         }

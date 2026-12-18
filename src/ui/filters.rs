@@ -1,4 +1,4 @@
-//! The filter bar: five label+field cells, the health chips and the batch
+//! The filter bar: four label+field cells, the quality chips and the batch
 //! selection group, laid out for a wide window and for a phone.
 
 use super::*;
@@ -13,16 +13,9 @@ enum Slot {
     Seeds,
     Size,
     Year,
-    Tracker,
 }
 
-const ALL_SLOTS: [Slot; 5] = [
-    Slot::Text,
-    Slot::Seeds,
-    Slot::Size,
-    Slot::Year,
-    Slot::Tracker,
-];
+const ALL_SLOTS: [Slot; 4] = [Slot::Text, Slot::Seeds, Slot::Size, Slot::Year];
 
 impl App {
     /// A label and its field as ONE atom. As separate items in a wrapping row a
@@ -54,12 +47,6 @@ impl App {
                 "Year ≥",
                 egui::TextEdit::singleline(&mut self.cfg.filter_year)
                     .desired_width(FILTER_YEAR_W)
-                    .hint_text("any"),
-            ),
-            Slot::Tracker => (
-                "Tracker",
-                egui::TextEdit::singleline(&mut self.cfg.filter_tracker)
-                    .desired_width(FILTER_TRK_W)
                     .hint_text("any"),
             ),
         };
@@ -95,8 +82,6 @@ impl App {
             || !self.cfg.filter_seed.is_empty()
             || !self.cfg.filter_size.is_empty()
             || !self.cfg.filter_year.is_empty()
-            || !self.cfg.filter_tracker.is_empty()
-            || self.cfg.filter_health != Hlth::All
             || self.cfg.filter_res.is_some()
             || self.cfg.filter_hdr
             || self.cfg.filter_x265
@@ -108,8 +93,6 @@ impl App {
             self.cfg.filter_seed.clear();
             self.cfg.filter_size.clear();
             self.cfg.filter_year.clear();
-            self.cfg.filter_tracker.clear();
-            self.cfg.filter_health = Hlth::All;
             self.cfg.filter_res = None;
             self.cfg.filter_hdr = false;
             self.cfg.filter_x265 = false;
@@ -140,10 +123,7 @@ impl App {
                 changed |= self.filter_cell(&mut c[0], Slot::Seeds, fs, true);
                 changed |= self.filter_cell(&mut c[1], Slot::Size, fs, true);
             });
-            ui.columns(2, |c| {
-                changed |= self.filter_cell(&mut c[0], Slot::Year, fs, true);
-                changed |= self.filter_cell(&mut c[1], Slot::Tracker, fs, true);
-            });
+            changed |= self.filter_cell(ui, Slot::Year, fs, true);
             if self.filters_dirty() {
                 ui.horizontal(|ui| self.reset_filters(ui));
             }
@@ -272,59 +252,8 @@ impl App {
 
                 ui.add_space(SP2);
 
-                // Health chips wrap on their own; the batch group is parked at
-                // the right edge on a wide window and given its own row when
-                // narrow, where a right-to-left child would push the chips off.
-                // Health chips: on a phone the caption gets its own line, so
-                // every chip line starts at the card's left edge instead of
-                // the wrapped second line starting under the caption's x.
-                if tight {
-                    lbl(ui, "Health", self.pal.dim, fs);
-                    ui.add_space(SP1);
-                }
+                // Quality chips: one resolution at a time, HDR and x265 toggle.
                 ui.horizontal_wrapped(|ui| {
-                    if !tight {
-                        lbl(ui, "Health", self.pal.dim, fs);
-                        ui.add_space(SP2);
-                    }
-                    for hf in [
-                        Hlth::All,
-                        Hlth::Hot,
-                        Hlth::Good,
-                        Hlth::Slow,
-                        Hlth::Dying,
-                        Hlth::Dead,
-                    ] {
-                        let on = self.cfg.filter_health == hf;
-                        let chip_col = match hf {
-                            Hlth::All => self.pal.sub,
-                            Hlth::Hot | Hlth::Good => self.pal.green,
-                            Hlth::Slow | Hlth::Dying => self.pal.yellow,
-                            Hlth::Dead => self.pal.red,
-                        };
-                        if ui
-                            .add(egui::Button::selectable(
-                                on,
-                                RichText::new(hf.label())
-                                    .font(FontId::proportional(fs - 1.0))
-                                    .color(if on { self.pal.accent } else { chip_col }),
-                            ))
-                            .clicked()
-                        {
-                            if self.cfg.filter_health != hf {
-                                self.cfg.filter_health = hf;
-                                let _ = save_cfg(&self.cfg);
-                                self.ui.sel_set.clear();
-                                self.ui.sel_mode = false; // filter changed
-                            }
-                            self.search.page = 0;
-                        }
-                        ui.add_space(SP1);
-                    }
-                    // Quality chips: one resolution at a time, HDR and x265 toggle.
-                    // A wider gap separates the two chip groups (health band vs
-                    // release tags); with only SP3 they read as one long row.
-                    ui.add_space(SP6);
                     lbl(ui, "Quality", self.pal.dim, fs);
                     ui.add_space(SP2);
                     let mut q_changed = false;

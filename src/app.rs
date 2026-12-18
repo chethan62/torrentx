@@ -6,8 +6,8 @@
 
 use crate::config::{Config, Favorite, save_cfg};
 use crate::jackett::{
-    Hlth, SearchState, SortCol, SortDir, TorrentResult, dedupe_best_seeded, fmt_size,
-    group_by_infohash, is_magnet, now_str, pub_date_key, pub_year, set_err, start_search, time_ago,
+    SearchState, SortCol, SortDir, TorrentResult, dedupe_best_seeded, fmt_size, group_by_infohash,
+    is_magnet, now_str, pub_date_key, pub_year, set_err, start_search, time_ago,
 };
 use crate::lock_or_recover;
 use crate::rss::{FeedStatus, RssFeedConfig, RssItem, start_rss_fetch};
@@ -182,9 +182,7 @@ pub(crate) struct FilterQuery {
     pub(crate) min_seed: u32,
     pub(crate) max_bytes: u64,
     pub(crate) min_year: u32,
-    pub(crate) tracker: String,
     pub(crate) text: String,
-    pub(crate) health: Hlth,
     pub(crate) res: Option<crate::filters::Res>,
     pub(crate) hdr: bool,
     pub(crate) x265: bool,
@@ -204,9 +202,7 @@ impl FilterQuery {
             min_seed: c.filter_seed.trim().parse().unwrap_or(0),
             max_bytes: max_bytes_from_gb(&c.filter_size),
             min_year: c.filter_year.trim().parse().unwrap_or(0),
-            tracker: c.filter_tracker.to_lowercase(),
             text: c.filter_text.to_lowercase(),
-            health: c.filter_health.clone(),
             res: c.filter_res,
             hdr: c.filter_hdr,
             x265: c.filter_x265,
@@ -220,9 +216,7 @@ impl FilterQuery {
             min_seed: 0,
             max_bytes: 0,
             min_year: 0,
-            tracker: String::new(),
             text: String::new(),
-            health: Hlth::All,
             res: None,
             hdr: false,
             x265: false,
@@ -248,16 +242,6 @@ pub(crate) fn matches_filters(r: &TorrentResult, q: &FilterQuery) -> bool {
     if q.min_year > 0 && r.publish_date.as_deref().map(pub_year).unwrap_or(0) < q.min_year {
         return false;
     }
-    if !q.tracker.is_empty()
-        && !r
-            .tracker
-            .as_deref()
-            .unwrap_or("")
-            .to_lowercase()
-            .contains(&q.tracker)
-    {
-        return false;
-    }
     if !q.text.is_empty() {
         let hay = format!(
             "{} {} {}",
@@ -281,7 +265,7 @@ pub(crate) fn matches_filters(r: &TorrentResult, q: &FilterQuery) -> bool {
             return false;
         }
     }
-    q.health.ok_opt(r.seeders)
+    true
 }
 
 /// Sort in place. Descending for every column, reversed for `Asc`; dates compare
@@ -419,17 +403,7 @@ mod view_tests {
         assert_eq!(got[0].title, "Sintel 1080p");
 
         q = FilterQuery::none();
-        q.tracker = "pirate".into(); // case-insensitive substring
-        assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
-
-        q = FilterQuery::none();
         q.text = "software".into(); // matches category_desc, not just the title
-        assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
-
-        q = FilterQuery::none();
-        q.health = Hlth::Hot; // > 500 seeds
-        assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
-        q.health = Hlth::Dead; // exactly 0
         assert_eq!(rows.iter().filter(|r| matches_filters(r, &q)).count(), 1);
     }
 
@@ -442,8 +416,6 @@ mod view_tests {
             filter_seed: "10".into(),
             filter_size: "4".into(),
             filter_year: "2020".into(),
-            filter_tracker: "1337X".into(),
-            filter_health: Hlth::Hot,
             filter_res: Some(crate::filters::Res::Uhd),
             filter_hdr: true,
             filter_x265: true,
@@ -454,8 +426,6 @@ mod view_tests {
         assert_eq!(q.min_seed, 10);
         assert_eq!(q.max_bytes, 4 * 1_073_741_824);
         assert_eq!(q.min_year, 2020);
-        assert_eq!(q.tracker, "1337x");
-        assert_eq!(q.health, Hlth::Hot);
         assert_eq!(q.res, Some(crate::filters::Res::Uhd));
         assert!(q.hdr && q.x265);
         // Empty strings = no filter, exactly like the old default session state.
@@ -464,8 +434,6 @@ mod view_tests {
         assert_eq!(none.min_seed, 0);
         assert_eq!(none.max_bytes, 0);
         assert_eq!(none.min_year, 0);
-        assert_eq!(none.tracker, "");
-        assert_eq!(none.health, Hlth::All);
         assert_eq!(none.res, None);
         assert!(!none.hdr && !none.x265);
     }
@@ -1588,9 +1556,7 @@ impl App {
         } else {
             String::new()
         };
-        self.cfg.filter_tracker = q.tracker.clone();
         self.cfg.filter_text = q.text.clone();
-        self.cfg.filter_health = q.health.clone();
         self.cfg.filter_res = q.res;
         self.cfg.filter_hdr = q.hdr;
         self.cfg.filter_x265 = q.x265;
@@ -1953,8 +1919,6 @@ impl App {
         self.cfg.filter_seed.hash(&mut h);
         self.cfg.filter_size.hash(&mut h);
         self.cfg.filter_year.hash(&mut h);
-        self.cfg.filter_tracker.hash(&mut h);
-        (self.cfg.filter_health.clone() as u8).hash(&mut h);
         self.cfg.filter_res.map(|r| r as u8).hash(&mut h);
         self.cfg.filter_hdr.hash(&mut h);
         self.cfg.filter_x265.hash(&mut h);

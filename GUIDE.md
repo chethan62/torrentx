@@ -163,9 +163,9 @@ Cardigann definitions instead (see [Known limitations](#known-limitations)).
 ### Filters & sorting
 
 Filters apply within the results already fetched — changing one does not issue a
-new request. Every filter field (text, seeds, max GB, year, tracker, health and
-the quality chips) is saved in the config as typed, kept across searches and
-restored on the next launch; **Reset** clears them all.
+new request. Every filter field (text, seeds, max GB, year and the quality
+chips) is saved in the config as typed, kept across searches and restored on
+the next launch; **Reset** clears them all.
 
 | Filter | Meaning |
 |--------|---------|
@@ -173,8 +173,6 @@ restored on the next launch; **Reset** clears them all.
 | Seeds ≥ | minimum seeders |
 | Max GB | maximum size in GiB |
 | Year ≥ | earliest publish year |
-| Tracker | substring match on tracker name |
-| Health | HOT (>500 seeds) · GOOD (101–500) · SLOW (11–100) · DEAD (≤10) |
 | Quality | 4K / 1080p / 720p (one at a time), HDR and x265 toggles — read from the release title; chips combine with AND and are remembered across launches (`filter_res`, `filter_hdr`, `filter_x265`) |
 
 Sort by Name, Tracker, Size, Seeds, Leechers, Ratio, or Date: click a column
