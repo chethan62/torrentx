@@ -773,6 +773,12 @@ impl App {
                         if outline_btn(ui, "Export CSV", self.pal.sub) {
                             self.export_csv(sorted);
                         }
+                        if !self.search.last_query.trim().is_empty() {
+                            ui.add_space(SP3);
+                            if outline_btn(ui, "Save search", self.pal.sub) {
+                                self.save_current_search_as_watch();
+                            }
+                        }
                     });
                 });
 

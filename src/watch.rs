@@ -40,6 +40,35 @@ pub(crate) struct SavedWatch {
     pub(crate) seen: Vec<String>,
 }
 
+impl SavedWatch {
+    /// A fresh, enabled watch for the current Search state. `All` (or an empty
+    /// category) keeps the plain query as its name; a specific category is
+    /// appended so two watches on the same query stay distinguishable.
+    pub(crate) fn new(id: u64, query: &str, category: &str, filters: FilterQuery) -> Self {
+        let q = query.trim();
+        let cat = category.trim();
+        let name = if cat.is_empty() || cat.eq_ignore_ascii_case("All") {
+            q.to_string()
+        } else {
+            format!("{q} · {cat}")
+        };
+        Self {
+            id,
+            name,
+            query: q.to_string(),
+            category: if cat.is_empty() {
+                "All".into()
+            } else {
+                cat.to_string()
+            },
+            enabled: true,
+            filters,
+            seeded: false,
+            seen: Vec::new(),
+        }
+    }
+}
+
 impl Default for SavedWatch {
     fn default() -> Self {
         Self {
@@ -264,6 +293,27 @@ mod tests {
         assert_eq!(partial.filters, FilterQuery::default());
         assert!(!partial.seeded);
         assert!(partial.seen.is_empty());
+    }
+
+    #[test]
+    fn new_watch_names_and_defaults() {
+        let filters = FilterQuery {
+            min_seed: 7,
+            ..FilterQuery::default()
+        };
+        let w = SavedWatch::new(3, "  dune  ", "All", filters.clone());
+        assert_eq!(w.id, 3);
+        assert_eq!(w.name, "dune");
+        assert_eq!(w.query, "dune");
+        assert_eq!(w.category, "All");
+        assert!(w.enabled);
+        assert_eq!(w.filters, filters);
+        assert!(!w.seeded);
+        assert!(w.seen.is_empty());
+
+        let w = SavedWatch::new(4, "dune", "Movies", FilterQuery::default());
+        assert_eq!(w.name, "dune · Movies");
+        assert_eq!(w.category, "Movies");
     }
 
     #[test]
