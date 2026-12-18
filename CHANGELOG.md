@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Result filters: removed the Tracker text field and the Health chips from the
+  filter bar. Tracker matching overlaps the Indexer menu (and the Text filter
+  already searches tracker names); seeder health is still visible in the
+  Health column and detail panel. Legacy `filter_tracker`/`filter_health`
+  values in config.json and saved-watch snapshots are ignored.
+
 ### Fixed
 - Result filters: `Max GB` now keeps fractional values (`0.5 GB` no longer
   becomes 0 bytes / no limit; `1.5 GB` is 1.5 GB, not 1 GB). Numeric filter

@@ -65,7 +65,7 @@ and hovering names them.
 **Results and filtering**
 
 - Multi-column table — Name, Tracker, Size, Seeds, Leechers, Ratio, Health, Date (toggle in Settings → Columns)
-- Filters: text, min seeds, max size, year, tracker, health status, category chips
+- Filters: text, min seeds, max size, year, quality chips, category chips
 - Sort by any column, drag separators to resize, three row densities (Compact / Normal / Roomy)
 - Pagination 25/50/100/All, CSV export, batch select + copy N magnets
 
@@ -251,8 +251,8 @@ troubleshooting and privacy notes.
 
 1. **Search** — type a query and press `Enter`. Rows appear per tracker as each one answers; the
    status bar names any tracker that failed.
-2. **Narrow it** — set Category and Indexer, then `Filters` (text, min seeds, max GB, year, tracker,
-   health) and the category chips. Click a header to sort, drag a column separator to resize.
+2. **Narrow it** — set Category and Indexer, then `Filters` (text, min seeds, max GB, year,
+   quality) and the category chips. Click a header to sort, drag a column separator to resize.
 3. **Inspect** — click a row: the detail panel shows tracker, size, ratio, health, the magnet and the
    file list.
 4. **Act on the selection** — `M` opens the magnet, `P` streams it (mpv or vlc, via

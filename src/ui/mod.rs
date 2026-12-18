@@ -35,8 +35,8 @@ pub(crate) fn filter_debounce(elapsed: std::time::Duration) -> Result<(), std::t
 
 pub(crate) use crate::config::{ROW_HEIGHT_COMPACT, ROW_HEIGHT_NORMAL, ROW_HEIGHT_ROOMY, save_cfg};
 pub(crate) use crate::jackett::{
-    Hlth, SearchState, SortCol, SortDir, Tab, TableCol, TorrentResult, fmt_size, hlth_lbl,
-    is_magnet, time_ago,
+    SearchState, SortCol, SortDir, Tab, TableCol, TorrentResult, fmt_size, hlth_lbl, is_magnet,
+    time_ago,
 };
 pub(crate) use crate::rss::{FeedStatus, RssFeedConfig, RssFeedState, RssItem};
 pub(crate) use crate::themes::{Pal, Theme, rgb, rgba, tint};
@@ -56,7 +56,6 @@ pub(crate) use tokens::*;
 pub(crate) const FILTER_TEXT_W: f32 = 115.0; // "within results"
 pub(crate) const FILTER_NUM_W: f32 = 38.0; // Seeds ≥ / Max GB
 pub(crate) const FILTER_YEAR_W: f32 = 44.0; // Year ≥
-pub(crate) const FILTER_TRK_W: f32 = 86.0; // Tracker
 /// Settings-panel input widths (px). URL/Key shrink with the window so they
 /// never clip at narrow widths (min ensures they stay usable).
 pub(crate) const SETTINGS_URL_W: f32 = 172.0;
