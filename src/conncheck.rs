@@ -14,6 +14,35 @@ pub(crate) enum Service {
 }
 
 impl Service {
+    /// Hash of the config fields this service's check reads. Settings hides a
+    /// row's previous result once its URL/key/user/password changes, so an
+    /// edited URL never shows the old server's pass/fail line.
+    pub(crate) fn signature(&self, cfg: &Config) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        match self {
+            Service::Jackett => {
+                cfg.jackett_url.hash(&mut h);
+                cfg.api_key.hash(&mut h);
+            }
+            Service::Prowlarr => {
+                cfg.prowlarr_url.hash(&mut h);
+                cfg.prowlarr_key.hash(&mut h);
+            }
+            Service::Qbittorrent => {
+                cfg.qbittorrent_url.hash(&mut h);
+                cfg.qbittorrent_user.hash(&mut h);
+                cfg.qbittorrent_pass.hash(&mut h);
+            }
+            Service::TorrServer => {
+                cfg.torrserver_url.hash(&mut h);
+                cfg.torrserver_user.hash(&mut h);
+                cfg.torrserver_pass.hash(&mut h);
+            }
+        }
+        h.finish()
+    }
+
     /// Blocking connectivity + credential check for one service.
     pub(crate) fn check(&self, cfg: &Config) -> Result<String, String> {
         match self {
