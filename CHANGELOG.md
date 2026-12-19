@@ -14,6 +14,9 @@ versions follow [SemVer](https://semver.org/).
   values in config.json and saved-watch snapshots are ignored.
 
 ### Fixed
+- Saved searches (Watches): deleting one keeps the remaining watches' status,
+  backoff, unseen count and in-flight flag aligned with their own entries
+  instead of shifting onto the next watch.
 - Settings: each server row keeps its own inline **Test** result; testing
   another service no longer clears the previous row's pass/fail message, and
   editing that server's URL/key/credentials clears its stale result.

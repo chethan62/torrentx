@@ -214,6 +214,7 @@ impl App {
             }
             Some((i, Act::Delete)) if i < self.cfg.watches.len() => {
                 let w: SavedWatch = self.cfg.watches.remove(i);
+                self.watch.remove(i);
                 let _ = save_cfg(&self.cfg);
                 self.watch.sync(self.cfg.watches.len());
                 self.toast(
