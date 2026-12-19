@@ -1053,8 +1053,9 @@ pub(crate) struct ConnUi {
     pub(crate) tx: std::sync::mpsc::Sender<(crate::conncheck::Service, Result<String, String>)>,
     pub(crate) rx: std::sync::mpsc::Receiver<(crate::conncheck::Service, Result<String, String>)>,
     pub(crate) in_flight: Option<crate::conncheck::Service>,
+    pub(crate) in_flight_sig: Option<u64>,
     pub(crate) results:
-        std::collections::BTreeMap<crate::conncheck::Service, Result<String, String>>,
+        std::collections::BTreeMap<crate::conncheck::Service, (u64, Result<String, String>)>,
 }
 
 impl ConnUi {
@@ -1064,6 +1065,7 @@ impl ConnUi {
             tx,
             rx,
             in_flight: None,
+            in_flight_sig: None,
             results: std::collections::BTreeMap::new(),
         }
     }
@@ -1073,6 +1075,7 @@ impl ConnUi {
             return false;
         }
         self.in_flight = Some(svc);
+        self.in_flight_sig = Some(svc.signature(&cfg));
         crate::conncheck::start(svc, cfg, self.tx.clone());
         true
     }
@@ -1080,7 +1083,8 @@ impl ConnUi {
     pub(crate) fn poll(&mut self) {
         while let Ok((svc, res)) = self.rx.try_recv() {
             self.in_flight = None;
-            self.results.insert(svc, res);
+            let sig = self.in_flight_sig.take().unwrap_or(0);
+            self.results.insert(svc, (sig, res));
         }
     }
 }
@@ -2208,25 +2212,34 @@ mod indexer_watchdog_tests {
 #[cfg(test)]
 mod conn_ui_tests {
     use super::ConnUi;
+    use crate::config::Config;
     use crate::conncheck::Service;
 
     #[test]
-    fn each_service_keeps_its_own_test_result() {
+    fn each_service_keeps_its_own_test_result_and_signature() {
         let mut c = ConnUi::new();
         let tx = c.tx.clone();
+        let sig = Service::Jackett.signature(&Config::default());
+        c.in_flight_sig = Some(sig);
         tx.send((Service::Jackett, Ok("jackett ok".into())))
-            .unwrap();
-        tx.send((Service::TorrServer, Err("torr down".into())))
             .unwrap();
         c.poll();
         assert_eq!(
             c.results.get(&Service::Jackett),
-            Some(&Ok("jackett ok".to_string()))
+            Some(&(sig, Ok("jackett ok".to_string())))
         );
+        c.in_flight_sig = Some(sig);
+        tx.send((Service::TorrServer, Err("torr down".into())))
+            .unwrap();
+        c.poll();
         assert_eq!(
             c.results.get(&Service::TorrServer),
-            Some(&Err("torr down".to_string()))
+            Some(&(sig, Err("torr down".to_string())))
         );
         assert!(!c.results.contains_key(&Service::Prowlarr));
+        let mut cfg = Config::default();
+        let before = Service::Jackett.signature(&cfg);
+        cfg.api_key = "changed".into();
+        assert_ne!(before, Service::Jackett.signature(&cfg));
     }
 }

@@ -15,7 +15,8 @@ versions follow [SemVer](https://semver.org/).
 
 ### Fixed
 - Settings: each server row keeps its own inline **Test** result; testing
-  another service no longer clears the previous row's pass/fail message.
+  another service no longer clears the previous row's pass/fail message, and
+  editing that server's URL/key/credentials clears its stale result.
 - Results table: stale narrow column widths stored in older configs (60/72 pt)
   no longer clip Seeds, Size, Health and Date with ellipses. Stored widths are
   raised to each column's readable default on load, drag-resizing uses the same

@@ -306,10 +306,15 @@ impl App {
         let status: Option<(String, Color32)> = if self.conn.in_flight == Some(svc) {
             Some(("testing…".to_string(), self.pal.dim))
         } else {
-            self.conn.results.get(&svc).map(|res| match res {
-                Ok(msg) => (msg.clone(), self.pal.green),
-                Err(e) => (e.clone(), self.pal.red),
-            })
+            let sig = svc.signature(&self.cfg);
+            self.conn
+                .results
+                .get(&svc)
+                .filter(|(s, _)| *s == sig)
+                .map(|(_, res)| match res {
+                    Ok(msg) => (msg.clone(), self.pal.green),
+                    Err(e) => (e.clone(), self.pal.red),
+                })
         };
         if let Some((mut text, col)) = status {
             if text.chars().count() > 110 {
