@@ -1034,9 +1034,8 @@ impl WatchUi {
         }
     }
 
-    /// Keep the per-watch vectors aligned with Config::watches after an
-    /// add/delete. New watches start due immediately; removed ones lose their
-    /// slots (in-flight results for a removed id are ignored).
+    /// Keep the per-watch vectors aligned with Config::watches after an add.
+    /// New watches start due immediately; removed ones go through `remove`.
     pub(crate) fn sync(&mut self, n: usize) {
         self.last_refresh.resize(n, Instant::now());
         self.in_flight.resize(n, false);
@@ -1044,6 +1043,20 @@ impl WatchUi {
         self.status.resize(n, FeedStatus::Idle);
         self.errors.resize(n, None);
         self.last_new.resize(n, 0);
+    }
+
+    /// Drop one watch's slot. Removing the last slot with `resize` instead
+    /// shifted every later watch's status/failure/new count onto its neighbour.
+    /// An in-flight result for the deleted id is ignored in `poll_watches`.
+    pub(crate) fn remove(&mut self, idx: usize) {
+        if idx < self.last_refresh.len() {
+            self.last_refresh.remove(idx);
+            self.in_flight.remove(idx);
+            self.failures.remove(idx);
+            self.status.remove(idx);
+            self.errors.remove(idx);
+            self.last_new.remove(idx);
+        }
     }
 }
 
@@ -2241,5 +2254,28 @@ mod conn_ui_tests {
         let before = Service::Jackett.signature(&cfg);
         cfg.api_key = "changed".into();
         assert_ne!(before, Service::Jackett.signature(&cfg));
+    }
+}
+
+#[cfg(test)]
+mod watch_ui_tests {
+    use super::WatchUi;
+    use crate::rss::FeedStatus;
+
+    #[test]
+    fn removing_a_watch_drops_only_its_slot() {
+        let mut u = WatchUi::new(2);
+        u.status[0] = FeedStatus::Ok;
+        u.in_flight[0] = true;
+        u.failures[0] = 2;
+        u.status[1] = FeedStatus::Error;
+        u.failures[1] = 4;
+        u.last_new[1] = 7;
+        u.remove(0);
+        assert_eq!(u.status.len(), 1);
+        assert!(matches!(u.status[0], FeedStatus::Error));
+        assert!(!u.in_flight[0]);
+        assert_eq!(u.failures[0], 4);
+        assert_eq!(u.last_new[0], 7);
     }
 }
