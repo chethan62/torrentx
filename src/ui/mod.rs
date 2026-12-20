@@ -513,6 +513,11 @@ impl eframe::App for App {
                 // Settings floats above the tabs/panes; Esc closes the topmost
                 // surface instead of clearing the search query behind it.
                 self.set_settings_open(false);
+            } else if self.rss.rss_add_mode || self.rss.rss_edit_idx.is_some() {
+                // RSS add/edit form floats in the item pane; Esc cancels it.
+                self.rss.rss_add_mode = false;
+                self.rss.rss_edit_idx = None;
+                self.rss.rss_new_cfg = crate::rss::RssFeedConfig::new_default();
             } else if self.ui.detail_open {
                 self.close_detail();
             } else if self.rss.rss_detail.is_some() {

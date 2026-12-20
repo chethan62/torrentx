@@ -15,7 +15,8 @@ versions follow [SemVer](https://semver.org/).
 
 ### Fixed
 - Settings: **Esc** closes the Settings window (it previously stayed open while
-  the key cleared the search query behind it).
+  the key cleared the search query behind it); Esc also cancels the RSS
+  add/edit form.
 - RSS feeds: fetch results are matched by a per-fetch token instead of list
   index, so deleting a feed no longer drops a surviving feed's in-flight
   result or shifts its refresh timestamp onto the wrong feed; deleting also
