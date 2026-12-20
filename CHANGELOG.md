@@ -16,7 +16,8 @@ versions follow [SemVer](https://semver.org/).
 ### Fixed
 - RSS feeds: fetch results are matched by a per-fetch token instead of list
   index, so deleting a feed no longer drops a surviving feed's in-flight
-  result or shifts its refresh timestamp onto the wrong feed.
+  result or shifts its refresh timestamp onto the wrong feed; deleting also
+  keeps the selected feed and edit-form index pointing at the same entries.
 - Saved searches (Watches): deleting one keeps the remaining watches' status,
   backoff, unseen count and in-flight flag aligned with their own entries
   instead of shifting onto the next watch.
