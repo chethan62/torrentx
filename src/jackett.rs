@@ -585,9 +585,9 @@ pub(crate) fn pub_date_key(s: &str) -> (u32, u32, u32, u32, u32, u32) {
     (year, mon, day, hh, mm, ss)
 }
 
-/// Validate a Jackett base URL: http/https scheme with a real host.
+/// Validate a service base URL: http/https scheme with a real host.
 /// Returns an error message, or None if the URL is acceptable.
-pub(crate) fn validate_jackett_url(s: &str) -> Option<&'static str> {
+pub(crate) fn validate_url(s: &str) -> Option<&'static str> {
     let t = s.trim();
     if t.is_empty() {
         return Some("URL is empty");
@@ -1962,7 +1962,7 @@ mod tests {
         managed_root, normalize, note_source_result, parse_indexers_xml, parse_latest_tag,
         per_source_note, port_open, pub_date_key, pub_year, read_server_config,
         scrub_indexer_error, search_targets, set_err, start_local, stop_local, time_ago,
-        truncate_magnet, urlenc, user_config, validate_jackett_url,
+        truncate_magnet, urlenc, user_config, validate_url,
     };
     use crate::lock_or_recover;
     use std::thread;
@@ -2096,19 +2096,40 @@ mod tests {
         // Scheme alone is not an address — these used to pass Save and then fail
         // every request.
         assert_eq!(
-            validate_jackett_url("http://"),
+            validate_url("http://"),
             Some("URL must include a host, e.g. http://localhost:9117")
         );
         assert_eq!(
-            validate_jackett_url("http:///api"),
+            validate_url("http:///api"),
             Some("URL must include a host, e.g. http://localhost:9117")
         );
         assert_eq!(
-            validate_jackett_url("http://:9117"),
+            validate_url("http://:9117"),
             Some("URL must include a host, e.g. http://localhost:9117")
         );
         // Whitespace is tolerated around a real host.
-        assert_eq!(validate_jackett_url("  http://localhost:9117  "), None);
+        assert_eq!(validate_url("  http://localhost:9117  "), None);
+    }
+
+    #[test]
+    fn validates_generic_service_url() {
+        assert_eq!(validate_url("http://prowlarr:9696"), None);
+        assert_eq!(validate_url("https://qb.example.com"), None);
+        assert_eq!(validate_url("  http://localhost:8080  "), None);
+        assert_eq!(validate_url(""), Some("URL is empty"));
+        assert_eq!(validate_url("   "), Some("URL is empty"));
+        assert_eq!(
+            validate_url("prowlarr:9696"),
+            Some("URL must start with http:// or https://")
+        );
+        assert_eq!(
+            validate_url("http://"),
+            Some("URL must include a host, e.g. http://localhost:9117")
+        );
+        assert_eq!(
+            validate_url("http:///api"),
+            Some("URL must include a host, e.g. http://localhost:9117")
+        );
     }
 
     fn hashed(title: &str, tracker: &str, hash: &str, seeds: u32) -> TorrentResult {
@@ -3105,18 +3126,18 @@ mod tests {
 
     #[test]
     fn validates_jackett_url_scheme() {
-        assert_eq!(validate_jackett_url("http://localhost:9117"), None);
-        assert_eq!(validate_jackett_url("https://jackett.example.com"), None);
+        assert_eq!(validate_url("http://localhost:9117"), None);
+        assert_eq!(validate_url("https://jackett.example.com"), None);
         assert_eq!(
-            validate_jackett_url("localhost:9117"),
+            validate_url("localhost:9117"),
             Some("URL must start with http:// or https://")
         );
         assert_eq!(
-            validate_jackett_url("ftp://host"),
+            validate_url("ftp://host"),
             Some("URL must start with http:// or https://")
         );
-        assert_eq!(validate_jackett_url(""), Some("URL is empty"));
-        assert_eq!(validate_jackett_url("   "), Some("URL is empty"));
+        assert_eq!(validate_url(""), Some("URL is empty"));
+        assert_eq!(validate_url("   "), Some("URL is empty"));
     }
 
     #[test]

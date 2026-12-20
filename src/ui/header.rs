@@ -952,11 +952,37 @@ impl App {
                 // Validate what will actually be STORED: the validator trims,
                 // so a padded URL used to pass validation and then fail every
                 // request. Same for the API key.
-                let url = self.cfg.jackett_url.trim().to_string();
-                if let Some(err) = crate::jackett::validate_jackett_url(&url) {
-                    self.toast(&format!("Jackett URL invalid: {err}"), self.pal.red);
+                let fields = [
+                    ("Jackett", self.cfg.jackett_url.as_str(), true),
+                    ("Prowlarr", self.cfg.prowlarr_url.as_str(), false),
+                    ("qBittorrent", self.cfg.qbittorrent_url.as_str(), false),
+                    ("TorrServer", self.cfg.torrserver_url.as_str(), false),
+                ];
+                let mut trimmed = [String::new(), String::new(), String::new(), String::new()];
+                let mut error: Option<String> = None;
+                for (i, (label, url, required)) in fields.into_iter().enumerate() {
+                    trimmed[i] = url.trim().to_string();
+                    if !required && trimmed[i].is_empty() {
+                        continue;
+                    }
+                    if let Some(err) = crate::jackett::validate_url(&trimmed[i]) {
+                        error = Some(if required {
+                            format!("Jackett URL invalid: {err}")
+                        } else {
+                            format!("{label} URL: {err}")
+                        });
+                        break;
+                    }
+                }
+                if let Some(msg) = error {
+                    self.toast(&msg, self.pal.red);
                 } else {
-                    self.cfg.jackett_url = url;
+                    // Only mutate after every field passes, so a failing
+                    // TorrServer URL cannot leave earlier fields trimmed.
+                    self.cfg.jackett_url = trimmed[0].clone();
+                    self.cfg.prowlarr_url = trimmed[1].clone();
+                    self.cfg.qbittorrent_url = trimmed[2].clone();
+                    self.cfg.torrserver_url = trimmed[3].clone();
                     self.cfg.api_key = self.cfg.api_key.trim().to_string();
                     // Report the real outcome — the old code toasted success
                     // even when the write failed (read-only dir, full disk).
