@@ -14,6 +14,9 @@ versions follow [SemVer](https://semver.org/).
   values in config.json and saved-watch snapshots are ignored.
 
 ### Fixed
+- RSS feeds: fetch results are matched by a per-fetch token instead of list
+  index, so deleting a feed no longer drops a surviving feed's in-flight
+  result or shifts its refresh timestamp onto the wrong feed.
 - Saved searches (Watches): deleting one keeps the remaining watches' status,
   backoff, unseen count and in-flight flag aligned with their own entries
   instead of shifting onto the next watch.

@@ -378,6 +378,9 @@ impl App {
                 }
                 if let Some(i) = del {
                     self.rss.rss_feeds.remove(i);
+                    if i < self.rss.rss_last_refresh.len() {
+                        self.rss.rss_last_refresh.remove(i);
+                    }
                     // The item panel indexes into rss_feeds[rss_selected].items, so
                     // it must be dropped too — otherwise it shows another feed's
                     // item (or a stale item from the feed just deleted).
