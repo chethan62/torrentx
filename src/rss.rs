@@ -414,10 +414,15 @@ pub(crate) fn start_rss_fetch(
     timeout: u64,
     token: u64,
     tx: std::sync::mpsc::Sender<(u64, Result<Vec<RssItem>, String>)>,
+    prowlarr: bool,
 ) {
     thread::spawn(move || {
-        let url = build_rss_url(&base_url, &api_key, &feed_cfg);
-        let result = fetch_rss(&url, timeout);
+        let result = if prowlarr {
+            crate::prowlarr::fetch_rss(&base_url, &api_key, &feed_cfg, timeout)
+        } else {
+            let url = build_rss_url(&base_url, &api_key, &feed_cfg);
+            fetch_rss(&url, timeout)
+        };
         let _ = tx.send((token, result));
     });
 }
@@ -769,6 +774,59 @@ mod tests {
         assert!(url.contains("apikey=KEY123"));
         assert!(url.contains("q=ubuntu+iso"));
         assert!(url.contains("&cat=2000"));
+    }
+
+    /// Wire-level: Prowlarr mode reuses the same thread/channel/token path and
+    /// calls `/api/v1/search` with the key, query and numeric category.
+    #[test]
+    fn start_rss_fetch_prowlarr_path_uses_search_api_and_returns_token() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let seen2 = std::sync::Arc::clone(&seen);
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).unwrap_or(0);
+                *seen2.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body = r#"[{"title":"Movie 1080p","indexer":"1337x","size":10,"seeders":2,"leechers":1,"infoHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","categories":[{"name":"Movies"}],"protocol":"torrent"}]"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let (tx, rx) = std::sync::mpsc::channel();
+        let cfg = RssFeedConfig {
+            indexer: "all".into(),
+            query: "movie".into(),
+            category: "2000".into(),
+            ..RssFeedConfig::new_default()
+        };
+        super::start_rss_fetch(
+            format!("http://{addr}"),
+            "secret-key".into(),
+            cfg,
+            5,
+            42,
+            tx,
+            true,
+        );
+        let (token, res) = rx.recv().unwrap();
+        assert_eq!(token, 42);
+        let items = res.unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].title, "Movie 1080p");
+        let req = seen.lock().unwrap().clone();
+        assert!(req.contains("/api/v1/search?"), "req: {req}");
+        assert!(req.contains("query=movie"));
+        assert!(req.contains("categories=2000"));
+        assert!(req.to_lowercase().contains("x-api-key: secret-key"));
     }
 
     #[test]

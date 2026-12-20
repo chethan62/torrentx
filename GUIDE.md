@@ -53,7 +53,7 @@ compositor action (click the taskbar / panel entry). On X11 the item is a real
 
 TorrentX is a frontend for [Jackett](https://github.com/Jackett/Jackett) — it
 need a running Jackett instance (or Prowlarr — set its URL and key and it
-replaces Jackett for the indexer list and searches; RSS feeds stay on Jackett):
+replaces Jackett for the indexer list, searches and RSS feeds):
 
 1. Install and start Jackett (`http://localhost:9117` by default)
 2. Add your trackers/indexers in the Jackett dashboard
@@ -196,7 +196,9 @@ the only sort control (the filter band no longer duplicates it).
 
 ## RSS feeds
 
-The RSS tab watches Torznab feeds served by Jackett:
+The RSS tab watches Torznab feeds served by Jackett (or Prowlarr's search API
+when Prowlarr is configured; a feed's indexer is then a Prowlarr indexer name
+and its category is passed as Torznab category numbers):
 
 1. Add a feed: name it, optionally pin an indexer, query, and category
 2. Enable **auto-refresh** for background polling (interval set globally by

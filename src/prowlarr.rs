@@ -150,6 +150,19 @@ pub(crate) fn fetch_indexers(url: &str, key: &str) -> Option<IndexerCatalogue> {
     })
 }
 
+/// Prowlarr category parameter: UI labels map through `category_id`, while
+/// RSS feed configs already store numeric Torznab ids (`2000`, `2000,5000`).
+fn category_param(cat: &str) -> Option<String> {
+    if let Some(id) = category_id(cat) {
+        return Some(id.to_string());
+    }
+    let t = cat.trim();
+    let numeric = !t.is_empty()
+        && t.split(',')
+            .all(|p| !p.trim().is_empty() && p.trim().chars().all(|c| c.is_ascii_digit()));
+    numeric.then(|| t.to_string())
+}
+
 /// Query string for `/api/v1/search`. `indexer` is Prowlarr's numeric id;
 /// None searches every enabled torrent indexer.
 fn search_path(query: &str, cat: &str, indexer: Option<u32>) -> String {
@@ -159,10 +172,28 @@ fn search_path(query: &str, cat: &str, indexer: Option<u32>) -> String {
     if let Some(id) = indexer {
         q.append_pair("indexerIds", &id.to_string());
     }
-    if let Some(id) = category_id(cat) {
-        q.append_pair("categories", id);
+    if let Some(id) = category_param(cat) {
+        q.append_pair("categories", &id);
     }
     format!("/api/v1/search?{}", q.finish())
+}
+
+/// Resolve a picker indexer name (or `all`/empty) to Prowlarr's numeric id,
+/// refreshing the list once on a miss. An unknown name is an error rather
+/// than silently widening the query to every indexer.
+fn resolve_indexer(url: &str, key: &str, idx: &str) -> Result<Option<u32>, String> {
+    if idx.trim().is_empty() || idx.eq_ignore_ascii_case("all") {
+        return Ok(None);
+    }
+    let mut id = crate::lock_or_recover(&IDS).get(idx).copied();
+    if id.is_none() {
+        let _ = fetch_indexers(url, key);
+        id = crate::lock_or_recover(&IDS).get(idx).copied();
+    }
+    match id {
+        Some(id) => Ok(Some(id)),
+        None => Err(format!("Prowlarr has no indexer named `{idx}`")),
+    }
 }
 
 pub(crate) fn parse_search(body: &str) -> Result<Vec<TorrentResult>, String> {
@@ -217,23 +248,81 @@ pub(crate) fn fetch(
     idx: &str,
     timeout: u64,
 ) -> Result<Vec<TorrentResult>, String> {
-    let id = if idx.eq_ignore_ascii_case("all") {
-        None
-    } else {
-        // Unknown name: refresh once (list never fetched, or the server changed
-        // since). One extra call only on the miss path.
-        let mut id = crate::lock_or_recover(&IDS).get(idx).copied();
-        if id.is_none() {
-            let _ = fetch_indexers(url, key);
-            id = crate::lock_or_recover(&IDS).get(idx).copied();
-        }
-        match id {
-            Some(id) => Some(id),
-            None => return Err(format!("Prowlarr has no indexer named `{idx}`")),
-        }
-    };
+    let id = resolve_indexer(url, key, idx)?;
     let body = get(url, key, &search_path(query, cat, id), timeout)?;
     parse_search(&body)
+}
+
+/// Map a Prowlarr `/api/v1/search` JSON body to RSS items (same field
+/// semantics as the Torznab feed parser).
+pub(crate) fn parse_rss(body: &str) -> Result<Vec<crate::rss::RssItem>, String> {
+    let releases: Vec<Release> = serde_json::from_str(body)
+        .map_err(|e| format!("Unexpected response from Prowlarr ({e})"))?;
+    Ok(releases
+        .into_iter()
+        .filter(|r| r.protocol.is_empty() || r.protocol == "torrent")
+        .filter(|r| !r.title.is_empty())
+        .map(|r| {
+            let Release {
+                title,
+                indexer,
+                size,
+                seeders,
+                leechers,
+                publish_date,
+                magnet_url,
+                download_url,
+                info_hash,
+                categories,
+                ..
+            } = r;
+            let magnet = magnet_url.filter(|m| m.starts_with("magnet:")).or_else(|| {
+                info_hash
+                    .as_deref()
+                    .map(|h| crate::sources::magnet(h, &title))
+            });
+            let guid = info_hash
+                .map(|h| format!("urn:btih:{}", h.to_lowercase()))
+                .or_else(|| download_url.clone());
+            let category = categories
+                .iter()
+                .filter_map(|c| (!c.name.is_empty()).then_some(c.name.as_str()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            crate::rss::RssItem {
+                title,
+                link: download_url,
+                magnet,
+                pub_date: publish_date,
+                size: size.filter(|s| *s > 0),
+                seeders,
+                leechers,
+                tracker: (!indexer.is_empty()).then_some(indexer),
+                category: (!category.is_empty()).then_some(category),
+                guid,
+            }
+        })
+        .collect())
+}
+
+/// RSS feed fetch through Prowlarr's `/api/v1/search`. The feed's indexer is a
+/// picker name (`all`/empty = every enabled indexer); its category is Torznab
+/// category numbers, passed through unchanged.
+pub(crate) fn fetch_rss(
+    url: &str,
+    key: &str,
+    cfg: &crate::rss::RssFeedConfig,
+    timeout: u64,
+) -> Result<Vec<crate::rss::RssItem>, String> {
+    let id = resolve_indexer(url, key, &cfg.indexer)?;
+    let budget = timeout.min(crate::SOURCE_DEADLINE_SECS);
+    let body = get(
+        url,
+        key,
+        &search_path(&cfg.query, &cfg.category, id),
+        budget,
+    )?;
+    parse_rss(&body)
 }
 
 #[cfg(test)]
@@ -272,6 +361,89 @@ mod tests {
         assert!(u.contains("indexerIds=7"));
         assert!(u.contains("categories=2000"));
         assert!(!search_path("x", "All", None).contains("categories="));
+        // RSS feed configs store Torznab category numbers, passed through.
+        assert!(search_path("x", "2000", None).contains("categories=2000"));
+        assert!(search_path("x", "2000,5000", None).contains("categories=2000%2C5000"));
+    }
+
+    #[test]
+    fn parse_rss_maps_releases_to_rss_items() {
+        let body = r#"[
+          {"title":"Dune 2021 1080p WEB-DL","indexer":"1337x","indexerId":7,
+           "size":2147483648,"seeders":12,"leechers":3,
+           "publishDate":"2026-12-10T08:00:00Z","infoHash":"DD8255ECDC7CA55FB0BBF81323D87062DB1F6D1C",
+           "downloadUrl":"http://127.0.0.1:9696/1/download?apikey=k&link=abc",
+           "categories":[{"id":2000,"name":"Movies"},{"id":2040,"name":"HD"}],
+           "protocol":"torrent"},
+          {"title":"Usenet thing","indexer":"NZBgeek","size":1,"protocol":"usenet"},
+          {"title":"No hash","indexer":"ProwlarrKnb","size":0,
+           "magnetUrl":"magnet:?xt=urn:btih:aaaa","protocol":"torrent"}
+        ]"#;
+        let items = parse_rss(body).unwrap();
+        assert_eq!(items.len(), 2, "usenet filtered: {items:?}");
+        let it = &items[0];
+        assert_eq!(it.title, "Dune 2021 1080p WEB-DL");
+        assert_eq!(it.tracker.as_deref(), Some("1337x"));
+        assert_eq!(it.size, Some(2147483648));
+        assert_eq!(it.seeders, Some(12));
+        assert_eq!(it.leechers, Some(3));
+        assert_eq!(it.pub_date.as_deref(), Some("2026-12-10T08:00:00Z"));
+        assert_eq!(it.category.as_deref(), Some("Movies, HD"));
+        assert_eq!(
+            it.guid.as_deref(),
+            Some("urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c")
+        );
+        assert!(
+            it.magnet
+                .as_deref()
+                .unwrap()
+                .starts_with("magnet:?xt=urn:btih:DD8255EC")
+        );
+        assert_eq!(
+            it.link.as_deref(),
+            Some("http://127.0.0.1:9696/1/download?apikey=k&link=abc")
+        );
+        // Zero size is treated as absent; a real magnetUrl is kept.
+        let last = &items[1];
+        assert_eq!(last.size, None);
+        assert_eq!(last.magnet.as_deref(), Some("magnet:?xt=urn:btih:aaaa"));
+    }
+
+    /// A named indexer that Prowlarr does not know is an error before any
+    /// search is issued — never a silent search across every indexer.
+    #[test]
+    fn rss_unknown_indexer_errors_without_searching() {
+        let seen = std::sync::Arc::new(Mutex::new(0usize));
+        let seen2 = std::sync::Arc::clone(&seen);
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for s in l.incoming().take(1) {
+                let Ok(mut s) = s else { continue };
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                *seen2.lock().unwrap() += usize::from(req.contains("/api/v1/search"));
+                let body = r#"[{"id":7,"name":"1337x","enable":true,"protocol":"torrent"}]"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let cfg = crate::rss::RssFeedConfig {
+            indexer: "__no_such_indexer__".into(),
+            ..crate::rss::RssFeedConfig::new_default()
+        };
+        let err = fetch_rss(&format!("http://{addr}"), "k", &cfg, 5).unwrap_err();
+        assert!(err.contains("no indexer named"), "{err}");
+        assert_eq!(
+            *seen.lock().unwrap(),
+            0,
+            "must not search on unknown indexer"
+        );
     }
 
     #[test]
