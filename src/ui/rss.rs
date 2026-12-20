@@ -376,21 +376,13 @@ impl App {
                 if let Some(i) = refr {
                     self.refresh_feed(i);
                 }
-                if let Some(i) = del {
-                    self.rss.rss_feeds.remove(i);
-                    if i < self.rss.rss_last_refresh.len() {
-                        self.rss.rss_last_refresh.remove(i);
-                    }
-                    // The item panel indexes into rss_feeds[rss_selected].items, so
-                    // it must be dropped too — otherwise it shows another feed's
-                    // item (or a stale item from the feed just deleted).
-                    self.rss.rss_detail = None;
+                if let Some(i) = del
+                    && self.rss.remove_feed(i).is_some()
+                {
+                    // The item panel indexes into rss_feeds[rss_selected].items,
+                    // so it must be dropped too — otherwise it shows another
+                    // feed's item (or a stale item from the deleted feed).
                     self.ui.detail_row = None;
-                    if self.rss.rss_selected >= self.rss.rss_feeds.len()
-                        && !self.rss.rss_feeds.is_empty()
-                    {
-                        self.rss.rss_selected = self.rss.rss_feeds.len() - 1;
-                    }
                     self.sync_rss_configs();
                 }
                 if let Some(i) = ed {

@@ -1002,6 +1002,31 @@ impl RssUi {
         }
     }
 
+    /// Remove one feed and keep every index-based UI timestamp aligned:
+    /// refresh timestamp, selected feed, and the edit form's feed index.
+    pub(crate) fn remove_feed(&mut self, idx: usize) -> Option<crate::rss::RssFeedState> {
+        if idx >= self.rss_feeds.len() {
+            return None;
+        }
+        let feed = self.rss_feeds.remove(idx);
+        if idx < self.rss_last_refresh.len() {
+            self.rss_last_refresh.remove(idx);
+        }
+        self.rss_detail = None;
+        self.rss_edit_idx = match self.rss_edit_idx {
+            Some(e) if e == idx => None,
+            Some(e) if e > idx => Some(e - 1),
+            other => other,
+        };
+        if self.rss_selected > idx {
+            self.rss_selected -= 1;
+        }
+        if self.rss_selected >= self.rss_feeds.len() && !self.rss_feeds.is_empty() {
+            self.rss_selected = self.rss_feeds.len() - 1;
+        }
+        Some(feed)
+    }
+
     /// Apply a completed fetch by its token. Matching by token means a
     /// deleted feed's late result is dropped, while a surviving feed that
     /// shifted index after the delete still receives its own result.
@@ -2293,6 +2318,28 @@ mod watch_ui_tests {
 mod rss_ui_tests {
     use super::RssUi;
     use crate::rss::{FeedStatus, RssFeedConfig};
+
+    #[test]
+    fn remove_feed_keeps_selection_edit_index_and_timestamps_aligned() {
+        let mut ui = RssUi::new(&[
+            RssFeedConfig::new_default(),
+            RssFeedConfig::new_default(),
+            RssFeedConfig::new_default(),
+        ]);
+        ui.rss_selected = 2;
+        ui.rss_edit_idx = Some(2);
+        ui.rss_detail = Some(2);
+        assert!(ui.remove_feed(0).is_some());
+        assert_eq!(ui.rss_feeds.len(), 2);
+        assert_eq!(ui.rss_last_refresh.len(), 2);
+        assert_eq!(ui.rss_selected, 1);
+        assert_eq!(ui.rss_edit_idx, Some(1));
+        assert!(ui.rss_detail.is_none());
+        // Removing the feed being edited clears the edit form.
+        assert!(ui.remove_feed(1).is_some());
+        assert_eq!(ui.rss_selected, 0);
+        assert!(ui.rss_edit_idx.is_none());
+    }
 
     #[test]
     fn fetch_results_survive_a_shifted_feed_index_and_drop_deleted_tokens() {
