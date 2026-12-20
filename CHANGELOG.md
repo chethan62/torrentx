@@ -14,6 +14,8 @@ versions follow [SemVer](https://semver.org/).
   values in config.json and saved-watch snapshots are ignored.
 
 ### Fixed
+- Settings: **Esc** closes the Settings window (it previously stayed open while
+  the key cleared the search query behind it).
 - RSS feeds: fetch results are matched by a per-fetch token instead of list
   index, so deleting a feed no longer drops a surviving feed's in-flight
   result or shifts its refresh timestamp onto the wrong feed; deleting also

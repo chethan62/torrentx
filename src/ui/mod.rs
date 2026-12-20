@@ -509,7 +509,11 @@ impl eframe::App for App {
             }
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            if self.ui.detail_open {
+            if self.ui.show_settings {
+                // Settings floats above the tabs/panes; Esc closes the topmost
+                // surface instead of clearing the search query behind it.
+                self.set_settings_open(false);
+            } else if self.ui.detail_open {
                 self.close_detail();
             } else if self.rss.rss_detail.is_some() {
                 // The RSS tab keeps its own detail index: Esc must close that panel
