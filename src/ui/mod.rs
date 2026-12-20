@@ -19,8 +19,8 @@ mod tokens;
 mod watches;
 mod widgets;
 
-/// Quiet period after the last filter keystroke before the config write
-/// (`filter_cell` debounces; losing focus flushes immediately).
+/// Quiet period after the last filter/watch-name keystroke before the config
+/// write (blur, close and SIGTERM flush immediately).
 pub(crate) const FILTER_SAVE_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// The debounce verdict for a pending filter edit of age `elapsed`: `Ok` = write

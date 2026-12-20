@@ -114,6 +114,14 @@ impl App {
                                     )
                                     .on_hover_text("Watch name");
                                 if name_resp.changed() {
+                                    // Reuse the filter-bar debounce: write once
+                                    // 400 ms after typing stops, flush on blur or
+                                    // close/SIGTERM instead of fsync per key.
+                                    self.ui.filter_change_at = Some(Instant::now());
+                                }
+                                if name_resp.lost_focus()
+                                    && self.ui.filter_change_at.take().is_some()
+                                {
                                     let _ = save_cfg(&self.cfg);
                                 }
                                 if unseen > 0 {

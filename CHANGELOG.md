@@ -13,6 +13,11 @@ versions follow [SemVer](https://semver.org/).
   Health column and detail panel. Legacy `filter_tracker`/`filter_health`
   values in config.json and saved-watch snapshots are ignored.
 
+### Changed
+- Saved searches: renaming a watch now debounces the config write (400 ms
+  after typing stops, flushed on blur/close/SIGTERM) instead of fsync+rename
+  on every keystroke.
+
 ### Fixed
 - Settings: **Esc** closes the Settings window (it previously stayed open while
   the key cleared the search query behind it); Esc also cancels the RSS
