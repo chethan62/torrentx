@@ -969,8 +969,9 @@ impl Default for UiState {
 pub(crate) struct RssUi {
     pub(crate) rss_feeds: Vec<crate::rss::RssFeedState>,
     pub(crate) rss_last_refresh: Vec<Instant>,
-    pub(crate) rss_tx: std::sync::mpsc::Sender<(usize, Result<Vec<RssItem>, String>)>,
-    pub(crate) rss_rx: std::sync::mpsc::Receiver<(usize, Result<Vec<RssItem>, String>)>,
+    pub(crate) rss_next_token: u64,
+    pub(crate) rss_tx: std::sync::mpsc::Sender<(u64, Result<Vec<RssItem>, String>)>,
+    pub(crate) rss_rx: std::sync::mpsc::Receiver<(u64, Result<Vec<RssItem>, String>)>,
     pub(crate) rss_selected: usize,
     pub(crate) rss_detail: Option<usize>,
     pub(crate) rss_filter: String,
@@ -989,6 +990,7 @@ impl RssUi {
                 .map(|c| crate::rss::RssFeedState::new(c.clone()))
                 .collect(),
             rss_last_refresh: vec![Instant::now(); n],
+            rss_next_token: 1,
             rss_tx,
             rss_rx,
             rss_selected: 0,
@@ -997,6 +999,15 @@ impl RssUi {
             rss_add_mode: false,
             rss_edit_idx: None,
             rss_new_cfg: crate::rss::RssFeedConfig::new_default(),
+        }
+    }
+
+    /// Apply a completed fetch by its token. Matching by token means a
+    /// deleted feed's late result is dropped, while a surviving feed that
+    /// shifted index after the delete still receives its own result.
+    pub(crate) fn apply_fetch_result(&mut self, token: u64, result: Result<Vec<RssItem>, String>) {
+        if let Some(feed) = self.rss_feeds.iter_mut().find(|f| f.fetch_token == token) {
+            feed.apply_result(result);
         }
     }
 }
@@ -1505,12 +1516,15 @@ impl App {
         if self.rss.rss_last_refresh.len() == self.rss.rss_feeds.len() {
             self.rss.rss_last_refresh[idx] = Instant::now();
         }
+        let token = self.rss.rss_next_token;
+        self.rss.rss_next_token = token.saturating_add(1).max(1);
+        self.rss.rss_feeds[idx].fetch_token = token;
         let tx = self.rss.rss_tx.clone();
         let base = self.cfg.jackett_url.clone();
         let key = self.cfg.api_key.clone();
         let cfg = self.rss.rss_feeds[idx].config.clone();
         let to = self.cfg.timeout_secs;
-        start_rss_fetch(base, key, cfg, to, idx, tx);
+        start_rss_fetch(base, key, cfg, to, token, tx);
     }
 
     pub(crate) fn refresh_all_feeds(&mut self) {
@@ -1697,13 +1711,8 @@ impl App {
 
     pub(crate) fn poll_rss(&mut self) {
         // Drain completed background fetches (non-blocking; never touch the network on the UI thread)
-        while let Ok((idx, result)) = self.rss.rss_rx.try_recv() {
-            if idx >= self.rss.rss_feeds.len() {
-                continue;
-            }
-            // Dedupe per release (guid, else the content-marker key), and let
-            // the state own the failure counter that drives the backoff.
-            self.rss.rss_feeds[idx].apply_result(result);
+        while let Ok((token, result)) = self.rss.rss_rx.try_recv() {
+            self.rss.apply_fetch_result(token, result);
         }
         // Watchdog. A worker that panicked never sends, and the feed would sit
         // in Loading forever: `refresh_feed` early-returns on Loading and
@@ -2277,5 +2286,23 @@ mod watch_ui_tests {
         assert!(!u.in_flight[0]);
         assert_eq!(u.failures[0], 4);
         assert_eq!(u.last_new[0], 7);
+    }
+}
+
+#[cfg(test)]
+mod rss_ui_tests {
+    use super::RssUi;
+    use crate::rss::{FeedStatus, RssFeedConfig};
+
+    #[test]
+    fn fetch_results_survive_a_shifted_feed_index_and_drop_deleted_tokens() {
+        let mut ui = RssUi::new(&[RssFeedConfig::new_default(), RssFeedConfig::new_default()]);
+        ui.rss_feeds[0].fetch_token = 1;
+        ui.rss_feeds[1].fetch_token = 2;
+        ui.rss_feeds.remove(0);
+        ui.apply_fetch_result(2, Ok(vec![]));
+        assert!(matches!(ui.rss_feeds[0].status, FeedStatus::Ok));
+        ui.apply_fetch_result(1, Err("late".into()));
+        assert!(matches!(ui.rss_feeds[0].status, FeedStatus::Ok));
     }
 }

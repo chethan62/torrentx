@@ -89,6 +89,9 @@ pub(crate) struct RssFeedState {
     pub(crate) error: Option<String>,
     /// Consecutive failed fetches — drives the backoff in `refresh_delay`.
     pub(crate) failures: u32,
+    /// Token of the fetch currently in flight. Results are matched by token,
+    /// not list index, so deleting a feed cannot hand its result to another.
+    pub(crate) fetch_token: u64,
 }
 
 impl RssFeedState {
@@ -117,6 +120,7 @@ impl RssFeedState {
             status: FeedStatus::Idle,
             error: None,
             failures: 0,
+            fetch_token: 0,
         }
     }
 }
@@ -408,13 +412,13 @@ pub(crate) fn start_rss_fetch(
     api_key: String,
     feed_cfg: RssFeedConfig,
     timeout: u64,
-    feed_idx: usize,
-    tx: std::sync::mpsc::Sender<(usize, Result<Vec<RssItem>, String>)>,
+    token: u64,
+    tx: std::sync::mpsc::Sender<(u64, Result<Vec<RssItem>, String>)>,
 ) {
     thread::spawn(move || {
         let url = build_rss_url(&base_url, &api_key, &feed_cfg);
         let result = fetch_rss(&url, timeout);
-        let _ = tx.send((feed_idx, result));
+        let _ = tx.send((token, result));
     });
 }
 
