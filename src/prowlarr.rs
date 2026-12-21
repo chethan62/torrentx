@@ -150,17 +150,23 @@ pub(crate) fn fetch_indexers(url: &str, key: &str) -> Option<IndexerCatalogue> {
     })
 }
 
-/// Prowlarr category parameter: UI labels map through `category_id`, while
-/// RSS feed configs already store numeric Torznab ids (`2000`, `2000,5000`).
-fn category_param(cat: &str) -> Option<String> {
+/// Prowlarr category params: UI labels map through `category_id`, while RSS
+/// feed configs already store numeric Torznab ids (`2000` or `2000,5000`).
+/// The API rejects a comma-joined value (`The value '2000,5000' is not
+/// valid.` — verified live), so numeric lists become repeated parameters.
+fn category_params(cat: &str) -> Vec<String> {
     if let Some(id) = category_id(cat) {
-        return Some(id.to_string());
+        return vec![id.to_string()];
     }
     let t = cat.trim();
     let numeric = !t.is_empty()
         && t.split(',')
             .all(|p| !p.trim().is_empty() && p.trim().chars().all(|c| c.is_ascii_digit()));
-    numeric.then(|| t.to_string())
+    if numeric {
+        t.split(',').map(|p| p.trim().to_string()).collect()
+    } else {
+        Vec::new()
+    }
 }
 
 /// Query string for `/api/v1/search`. `indexer` is Prowlarr's numeric id;
@@ -172,7 +178,7 @@ fn search_path(query: &str, cat: &str, indexer: Option<u32>) -> String {
     if let Some(id) = indexer {
         q.append_pair("indexerIds", &id.to_string());
     }
-    if let Some(id) = category_param(cat) {
+    for id in category_params(cat) {
         q.append_pair("categories", &id);
     }
     format!("/api/v1/search?{}", q.finish())
@@ -361,9 +367,12 @@ mod tests {
         assert!(u.contains("indexerIds=7"));
         assert!(u.contains("categories=2000"));
         assert!(!search_path("x", "All", None).contains("categories="));
-        // RSS feed configs store Torznab category numbers, passed through.
+        // RSS feed configs store Torznab category numbers; lists repeat the
+        // parameter (a comma-joined value is rejected by Prowlarr).
         assert!(search_path("x", "2000", None).contains("categories=2000"));
-        assert!(search_path("x", "2000,5000", None).contains("categories=2000%2C5000"));
+        assert!(search_path("x", "2000,5000", None).contains("categories=2000&categories=5000"));
+        assert_eq!(category_params("2000, 5000"), vec!["2000", "5000"]);
+        assert!(category_params("not-a-category").is_empty());
     }
 
     #[test]
@@ -610,5 +619,56 @@ mod tests {
         let base = format!("http://{addr}");
         let body = get(&base, "k", "/api/v1/indexer", 5).unwrap();
         assert!(body.contains("\"x\""), "retry got the 200 body: {body}");
+    }
+
+    /// Live round-trip against a real Prowlarr: set PROWLARR_URL +
+    /// PROWLARR_API_KEY; optionally PROWLARR_INDEXER, PROWLARR_QUERY,
+    /// PROWLARR_CATEGORY (e.g. "2000,5000").
+    #[test]
+    #[ignore = "live Prowlarr: set PROWLARR_URL and PROWLARR_API_KEY"]
+    fn live_prowlarr_rss_roundtrip() {
+        let url = std::env::var("PROWLARR_URL").expect("PROWLARR_URL");
+        let key = std::env::var("PROWLARR_API_KEY").expect("PROWLARR_API_KEY");
+        let indexer = std::env::var("PROWLARR_INDEXER").unwrap_or_else(|_| "all".into());
+        let query = std::env::var("PROWLARR_QUERY").unwrap_or_else(|_| "ubuntu".into());
+        let category = std::env::var("PROWLARR_CATEGORY").unwrap_or_default();
+        let cfg = crate::rss::RssFeedConfig {
+            indexer: indexer.clone(),
+            query: query.clone(),
+            category: category.clone(),
+            ..Default::default()
+        };
+        // Exercise the real RSS worker path (thread + token channel), not just
+        // the mapper: this is what a live feed refresh runs.
+        let (tx, rx) = std::sync::mpsc::channel();
+        crate::rss::start_rss_fetch(url, key, cfg, 30, 77, tx, true);
+        let (token, res) = rx
+            .recv_timeout(std::time::Duration::from_secs(35))
+            .expect("live Prowlarr RSS worker reply");
+        assert_eq!(token, 77);
+        let items = res.expect("live Prowlarr RSS fetch");
+        assert!(!items.is_empty(), "live Prowlarr returned no RSS items");
+        assert!(
+            items
+                .iter()
+                .any(|i| !i.title.trim().is_empty() && (i.magnet.is_some() || i.link.is_some())),
+            "live items need a title and magnet/link: {:?}",
+            items.first()
+        );
+        assert!(
+            items.iter().any(|i| i
+                .magnet
+                .as_deref()
+                .is_some_and(|m| m.starts_with("magnet:"))),
+            "live items need at least one magnet"
+        );
+        eprintln!(
+            "live prowlarr RSS: {} items (indexer={}, query={}, cat={}); first={}",
+            items.len(),
+            indexer,
+            query,
+            category,
+            items[0].title
+        );
     }
 }

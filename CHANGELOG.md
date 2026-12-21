@@ -23,6 +23,9 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- RSS through Prowlarr: comma-separated numeric categories (`2000,5000`) are
+  sent as repeated `categories` parameters; Prowlarr 3.2.1 rejects the joined
+  value with a 400. Verified live against Prowlarr + Knaben.
 - Settings: **Save** now validates Prowlarr, qBittorrent, and TorrServer URLs
   (http:// or https:// plus a host, same rules as Jackett) and reports the
   failing field inline instead of accepting a malformed URL that fails later
