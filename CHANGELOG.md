@@ -19,6 +19,10 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Settings: **Save** now validates Prowlarr, qBittorrent, and TorrServer URLs
+  (http:// or https:// plus a host, same rules as Jackett) and reports the
+  failing field inline instead of accepting a malformed URL that fails later
+  in Test; empty optional URLs are allowed and all four URLs are stored trimmed.
 - Settings: **Esc** closes the Settings window (it previously stayed open while
   the key cleared the search query behind it); Esc also cancels the RSS
   add/edit form.
