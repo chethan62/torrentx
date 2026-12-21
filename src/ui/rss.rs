@@ -78,12 +78,7 @@ impl App {
                 .size_range(240.0..=640.0)
         };
         panel
-            .frame(
-                egui::Frame::NONE
-                    .fill(self.pal.surface)
-                    .stroke(Stroke::new(1.0_f32, self.pal.border))
-                    .inner_margin(margin(PANEL_MARGIN_X as f32, SP3)),
-            )
+            .frame(glass_panel_frame(&self.pal).inner_margin(margin(PANEL_MARGIN_X as f32, SP3)))
             .show(ui, |ui| {
                 let eased = (self.tokens.easing)(anim);
                 ui.set_opacity(eased);
@@ -161,8 +156,8 @@ impl App {
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     egui::Frame::NONE
-                        .fill(pal.surface)
-                        .stroke(Stroke::new(1.0_f32, pal.border))
+                        .fill(tint(pal.surface, 188))
+                        .stroke(Stroke::new(1.0_f32, pal.glass_border))
                         .inner_margin(margin(SP1, 0.0))
                         .show(ui, |ui| {
                             self.draw_rss_sidebar(ui);
@@ -187,9 +182,7 @@ impl App {
     pub(crate) fn draw_rss_sidebar(&mut self, ui: &mut egui::Ui) {
         let pal = self.pal.clone();
         let fs = self.cfg.font_size;
-        egui::Frame::NONE
-            .fill(pal.hdr)
-            .stroke(Stroke::new(1.0_f32, pal.border))
+        glass_panel_frame(&pal)
             .inner_margin(margin(SP4, SP3))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -418,8 +411,8 @@ impl App {
         let err = self.rss.rss_feeds[sel].error.clone();
 
         egui::Frame::NONE
-            .fill(pal.surface)
-            .stroke(Stroke::new(1.0_f32, pal.border))
+            .fill(tint(pal.surface, 188))
+            .stroke(Stroke::new(1.0_f32, pal.glass_border))
             .inner_margin(margin(SP5, SP3))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -907,11 +900,20 @@ impl App {
             );
             ui.add_space(SP4);
 
+            let pal = self.pal.clone();
             ui.horizontal(|ui| {
-                ui.checkbox(&mut self.rss.rss_new_cfg.enabled, "");
+                let mut on = self.rss.rss_new_cfg.enabled;
+                if switch(ui, &mut on, &pal) {
+                    self.rss.rss_new_cfg.enabled = on;
+                }
+                ui.add_space(SP1);
                 lbl(ui, "Enabled", pal.text, fs);
-                ui.add_space(SP6);
-                ui.checkbox(&mut self.rss.rss_new_cfg.auto_refresh, "");
+                ui.add_space(SP5);
+                let mut auto = self.rss.rss_new_cfg.auto_refresh;
+                if switch(ui, &mut auto, &pal) {
+                    self.rss.rss_new_cfg.auto_refresh = auto;
+                }
+                ui.add_space(SP1);
                 lbl(ui, "Auto-refresh", pal.text, fs);
             });
             ui.add_space(SP5);

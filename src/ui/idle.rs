@@ -6,8 +6,21 @@ use crate::app::App;
 
 impl App {
     pub(crate) fn draw_idle(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical()
+            .id_salt("idle_scroll")
+            .show(ui, |ui| self.draw_idle_body(ui));
+    }
+
+    fn draw_idle_body(&mut self, ui: &mut egui::Ui) {
         let fs = self.cfg.font_size;
-        ui.add_space(SP6 + SP7);
+        // Short windows (e.g. a phone in landscape) need the recent-search card
+        // visible without scrolling; the desktop keeps the airy hero gap.
+        let top = if ui.available_height() < 560.0 {
+            SP4
+        } else {
+            SP6 + SP7
+        };
+        ui.add_space(top);
 
         // A dead Jackett is the one failure that makes every search useless, and
         // the idle screen used to say nothing about it (only the header dot went
@@ -70,7 +83,7 @@ impl App {
                 self.pal.dim,
                 fs - 1.0,
             );
-            ui.add_space(SP7);
+            ui.add_space(SP5);
 
             if !self.cfg.history.is_empty() {
                 // Heading and pills share one centred column; a wrapped row
@@ -82,28 +95,32 @@ impl App {
                     egui::vec2(block_w, 0.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
-                        lbl(ui, "Recent searches", self.pal.dim, fs - 1.0);
-                        ui.add_space(SP4);
-                        let hist: Vec<String> = self.cfg.history.iter().take(12).cloned().collect();
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-                            for h in &hist {
-                                if ui
-                                    .add(
-                                        egui::Button::new(
-                                            RichText::new(h.as_str())
-                                                .font(FontId::proportional(fs))
-                                                .color(self.pal.sub),
+                        glass_card_frame(&self.pal).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            lbl(ui, "Recent searches", self.pal.dim, fs - 1.0);
+                            ui.add_space(SP3);
+                            let hist: Vec<String> =
+                                self.cfg.history.iter().take(12).cloned().collect();
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                                for h in &hist {
+                                    if ui
+                                        .add(
+                                            egui::Button::new(
+                                                RichText::new(h.as_str())
+                                                    .font(FontId::proportional(fs))
+                                                    .color(self.pal.sub),
+                                            )
+                                            .with_class(button_theme::SURFACE)
+                                            .with_class(button_theme::RADIUS_LG)
+                                            .min_size(egui::vec2(0.0, 28.0)),
                                         )
-                                        .with_class(button_theme::SURFACE)
-                                        .with_class(button_theme::RADIUS_LG)
-                                        .min_size(egui::vec2(0.0, 28.0)),
-                                    )
-                                    .clicked()
-                                {
-                                    clicked = Some(h.clone());
+                                        .clicked()
+                                    {
+                                        clicked = Some(h.clone());
+                                    }
                                 }
-                            }
+                            });
                         });
                     },
                 );

@@ -234,9 +234,9 @@ impl App {
             return;
         }
         egui::Frame::NONE
-            .fill(self.pal.surface)
+            .fill(tint(self.pal.surface, 188))
             .corner_radius(PANEL_RADIUS)
-            .stroke(Stroke::new(1.0_f32, self.pal.border))
+            .stroke(Stroke::new(1.0_f32, self.pal.glass_border))
             .inner_margin(margin(PANEL_MARGIN_X as f32, SP3))
             .outer_margin(margin(PANEL_MARGIN_X as f32, 0.0))
             .show(ui, |ui| {

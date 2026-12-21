@@ -810,9 +810,17 @@ pub(crate) fn csv_picks<'a>(
         .collect()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum SettingsPage {
+    Connections,
+    Display,
+    Columns,
+}
+
 pub(crate) struct UiState {
     pub(crate) tab: crate::jackett::Tab,
     pub(crate) show_settings: bool,
+    pub(crate) settings_page: SettingsPage,
     /// Filters panel on a phone: `None` = auto (open on a desktop, folded away
     /// at phone width so the results table keeps the screen), `Some` = the
     /// user's own choice, kept while the window stays narrow.
@@ -924,6 +932,7 @@ impl Default for UiState {
         Self {
             tab: crate::jackett::Tab::Search,
             show_settings: false,
+            settings_page: SettingsPage::Connections,
             filters_open: None,
             key_vis: false,
             selected: None,
@@ -2063,14 +2072,14 @@ impl App {
         vis.override_text_color = Some(p.text);
         vis.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.dim);
         vis.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.sub);
-        vis.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border);
-        vis.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border);
+        vis.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.glass_border);
+        vis.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.glass_border);
         // Focus/hover states: a focused text field draws its frame with
         // `selection.stroke`, so this is the one accent focus ring everywhere;
         // hover stays a plain border so it does not compete with focus.
         vis.selection.stroke = Stroke::new(1.0_f32, p.accent);
         vis.widgets.active.bg_stroke = Stroke::new(1.0_f32, p.accent);
-        vis.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.border);
+        vis.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.glass_hi);
         let rn = egui::CornerRadius::same(crate::ui::R_MD as u8);
         vis.widgets.noninteractive.corner_radius = rn;
         vis.widgets.inactive.corner_radius = rn;

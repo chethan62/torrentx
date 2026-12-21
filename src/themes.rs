@@ -179,6 +179,14 @@ pub(crate) struct Pal {
     pub(crate) row_sel: Color32,
     pub(crate) row_hov: Color32,
     pub(crate) light: bool,
+    /// Frosted-glass surfaces: translucent fills let the faint ambient glow
+    /// behind panels read through without hurting text contrast. Borders and
+    /// top highlights are alpha-only so they work on every theme.
+    pub(crate) glass_window: Color32,
+    pub(crate) glass_panel: Color32,
+    pub(crate) glass_card: Color32,
+    pub(crate) glass_border: Color32,
+    pub(crate) glass_hi: Color32,
 }
 
 pub(crate) fn rgb(r: u8, g: u8, b: u8) -> Color32 {
@@ -257,6 +265,11 @@ impl Pal {
             row_sel: a(d.4[2]),
             row_hov: a(d.4[3]),
             light: d.2,
+            glass_window: Color32::TRANSPARENT,
+            glass_panel: Color32::TRANSPARENT,
+            glass_card: Color32::TRANSPARENT,
+            glass_border: Color32::TRANSPARENT,
+            glass_hi: Color32::TRANSPARENT,
         };
         // Apply custom accent override (if set) + derive selection colors from it
         if let Some([r, g, b]) = accent {
@@ -269,6 +282,31 @@ impl Pal {
         // every theme. Measured before this existed: dim was 1.9-3.4:1.
         p.dim = ensure_contrast(p.bg, p.dim, p.text, 4.5);
         p.sub = ensure_contrast(p.bg, p.sub, p.text, 4.5);
+        let a = |c: Color32, alpha: u8| rgba(c.r(), c.g(), c.b(), alpha);
+        // Lift the surface toward white before making it translucent: frosted
+        // glass reads as a lighter milky layer over the backdrop, not just a
+        // darker rectangle at low alpha.
+        let lift = |c: Color32, t: f32| {
+            let ch = |v: u8| (v as f32 + (255.0 - v as f32) * t).round() as u8;
+            rgb(ch(c.r()), ch(c.g()), ch(c.b()))
+        };
+        let glass = lift(p.surface2, if p.light { 0.65 } else { 0.18 });
+        // Mostly opaque with a faint hint of the workspace beneath: enough to
+        // read as glass over the ambient glow without letting rows collide with
+        // Settings text.
+        p.glass_window = a(glass, 246);
+        p.glass_panel = a(glass, if p.light { 214 } else { 190 });
+        p.glass_card = a(glass, if p.light { 198 } else { 168 });
+        p.glass_border = if p.light {
+            rgba(0, 0, 0, 40)
+        } else {
+            rgba(255, 255, 255, 55)
+        };
+        p.glass_hi = if p.light {
+            rgba(255, 255, 255, 240)
+        } else {
+            rgba(255, 255, 255, 95)
+        };
         p
     }
 }

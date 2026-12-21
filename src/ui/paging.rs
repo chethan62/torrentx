@@ -11,12 +11,7 @@ impl App {
         }
         egui::Panel::bottom("pages")
             .default_size(34.0)
-            .frame(
-                egui::Frame::NONE
-                    .fill(self.pal.bg)
-                    .stroke(Stroke::new(1.0_f32, self.pal.border))
-                    .inner_margin(margin(PANEL_MARGIN_X as f32, SP2)),
-            )
+            .frame(glass_panel_frame(&self.pal).inner_margin(margin(PANEL_MARGIN_X as f32, SP2)))
             .show(ui, |ui| {
                 // Phone width: Prev + the page pills + Next already fill the row,
                 // so the trailing count wrapped and left an orphan "4" on a second
