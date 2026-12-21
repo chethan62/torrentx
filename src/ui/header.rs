@@ -10,11 +10,7 @@ impl App {
     pub(crate) fn draw_header(&mut self, ui: &mut egui::Ui) {
         egui::Panel::top("hdr")
             .default_size(52.0)
-            .frame(
-                egui::Frame::NONE
-                    .fill(self.pal.surface)
-                    .stroke(Stroke::new(1.0_f32, self.pal.border)),
-            )
+            .frame(glass_panel_frame(&self.pal))
             .show(ui, |ui| {
                 // The wrapped logo row and the right-to-left control block
                 // cannot share one line once the window is phone-width: the
@@ -276,15 +272,70 @@ impl App {
 impl App {
     pub(crate) fn draw_settings_panel(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.add_space(MARGIN_DEFAULT);
-            ui.vertical(|ui| {
-                self.settings_connection(ui);
-                self.settings_display(ui);
-                self.settings_toggles(ui);
-                self.settings_columns(ui);
-                self.settings_save_row(ui);
+            for (label, page, tip) in [
+                (
+                    "Connections",
+                    crate::app::SettingsPage::Connections,
+                    "Servers, API keys and player",
+                ),
+                (
+                    "Display",
+                    crate::app::SettingsPage::Display,
+                    "Density, scale, theme options and behaviour toggles",
+                ),
+                (
+                    "Columns",
+                    crate::app::SettingsPage::Columns,
+                    "Visible result columns and their order",
+                ),
+            ] {
+                let on = self.ui.settings_page == page;
+                let mut b = egui::Button::new(
+                    RichText::new(label)
+                        .font(FontId::proportional(12.5))
+                        .color(if on { self.pal.bg } else { self.pal.sub }),
+                )
+                .with_class(button_theme::CHIP);
+                if on {
+                    b = b.with_class(egui::Button::CLASS_SELECTED);
+                }
+                if ui.add(b).on_hover_text(tip).clicked() {
+                    self.ui.settings_page = page;
+                }
+                ui.add_space(SP1);
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                lbl(ui, "Servers, display & columns", self.pal.sub, 11.5);
             });
         });
+        ui.add_space(SP4);
+        match self.ui.settings_page {
+            crate::app::SettingsPage::Connections => {
+                glass_card_frame(&self.pal).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.settings_connection(ui);
+                });
+            }
+            crate::app::SettingsPage::Display => {
+                glass_card_frame(&self.pal).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.settings_display(ui);
+                });
+                ui.add_space(SP4);
+                glass_card_frame(&self.pal).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    lbl(ui, "BEHAVIOUR", self.pal.sub, 12.0);
+                    ui.add_space(SP2);
+                    self.settings_toggles(ui);
+                });
+            }
+            crate::app::SettingsPage::Columns => {
+                glass_card_frame(&self.pal).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.settings_columns(ui);
+                });
+            }
+        }
     }
 
     /// One row-level "Test" button + inline result (green pass / red error).
@@ -354,7 +405,11 @@ impl App {
                 egui::TextEdit::singleline(&mut self.cfg.qbittorrent_pass)
                     .desired_width(ui.available_width().clamp(SETTINGS_KEY_MIN, SETTINGS_KEY_W))
                     .password(!self.ui.key_vis)
+                    .hint_text("optional")
                     .font(FontId::monospace(12.0)),
+            )
+            .on_hover_text(
+                "qBittorrent password (leave empty for an unsecured or local-auth instance)",
             );
             if ui
                 .small_button(if self.ui.key_vis { "hide" } else { "show" })
@@ -529,7 +584,7 @@ impl App {
             )
             .on_hover_text(
                 "Set the URL and key to search through Prowlarr instead of Jackett. \
-                 RSS feeds stay on Jackett.",
+                 RSS feeds use Prowlarr too when it is configured.",
             );
             ui.add_space(SP3);
             lbl(ui, "API Key", self.pal.sub, 12.0);
@@ -639,11 +694,17 @@ impl App {
                     .font(FontId::monospace(12.0)),
             );
             ui.add_space(SP3);
-            if ui
-                .checkbox(&mut self.cfg.torrserver_playlist, "Playlist")
-                .on_hover_text("Play every file in a multi-file torrent (TorrServer M3U).")
-                .changed()
-            {
+            let mut playlist = self.cfg.torrserver_playlist;
+            let pl = ui.horizontal(|ui| {
+                let changed = switch(ui, &mut playlist, &self.pal);
+                ui.add_space(SP1);
+                lbl(ui, "Playlist", self.pal.sub, 12.0);
+                changed
+            });
+            pl.response
+                .on_hover_text("Play every file in a multi-file torrent (TorrServer M3U).");
+            if pl.inner {
+                self.cfg.torrserver_playlist = playlist;
                 let _ = save_cfg(&self.cfg);
             }
             ui.add_space(SP3);
@@ -665,128 +726,113 @@ impl App {
         ui.add_space(SP2);
     }
 
-    /// Display: theme, row height, font size and the UI scale.
+    /// Display: density, scale and page-size segments in a settings grid.
     fn settings_display(&mut self, ui: &mut egui::Ui) {
-        // Row 2 — Display
         lbl(ui, "DISPLAY", self.pal.sub, 12.0);
-        ui.add_space(SP2);
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(SP1);
-            lbl(ui, "Rows", self.pal.sub, 12.0);
-            for (l, h) in [
-                ("Compact", ROW_HEIGHT_COMPACT),
-                ("Normal", ROW_HEIGHT_NORMAL),
-                ("Roomy", ROW_HEIGHT_ROOMY),
-            ] {
-                let on = (self.cfg.row_height - h).abs() < 1.0;
-                if ui
-                    .add(egui::Button::selectable(
-                        on,
-                        RichText::new(l).font(FontId::proportional(12.0)),
-                    ))
-                    .clicked()
-                {
-                    self.cfg.row_height = h;
-                    let _ = save_cfg(&self.cfg);
-                }
-            }
-            ui.add_space(SP3);
-            // One control for "everything is too small". A segmented picker,
-            // not a slider: it is the vocabulary Rows and Page already use,
-            // and every step is one click away (Ctrl +/- still fine-tunes).
-            // A `Slider` here was inert — 75 px of track that ignored both
-            // clicks and drags while the buttons beside it worked.
-            lbl(ui, "Scale", self.pal.sub, 12.0);
-            for (l, v) in [
-                ("80%", 0.8f32),
-                ("90%", 0.9),
-                ("100%", 1.0),
-                ("110%", 1.1),
-                ("125%", 1.25),
-                ("150%", 1.5),
-            ] {
-                let on = (self.cfg.ui_scale - v).abs() < 0.01;
-                if ui
-                    .add(egui::Button::selectable(
-                        on,
-                        RichText::new(l).font(FontId::proportional(12.0)),
-                    ))
-                    .on_hover_text("Scales text, rows and icons together (Ctrl +/-)")
-                    .clicked()
-                {
-                    self.cfg.ui_scale = v;
-                    let _ = save_cfg(&self.cfg);
-                }
-            }
-            ui.add_space(SP3);
-            lbl(ui, "Page", self.pal.sub, 12.0);
-            for (l, ps) in [("25", 25usize), ("50", 50), ("100", 100), ("All", 0)] {
-                let on = self.cfg.page_size == ps;
-                if ui
-                    .add(egui::Button::selectable(
-                        on,
-                        RichText::new(l).font(FontId::proportional(12.0)),
-                    ))
-                    .clicked()
-                {
-                    self.cfg.page_size = ps;
-                    self.search.page = 0;
-                    let _ = save_cfg(&self.cfg);
-                }
-            }
-        });
+        ui.add_space(SP3);
+        let pal = self.pal.clone();
+        egui::Grid::new("settings_display_grid")
+            .num_columns(2)
+            .spacing([SP4, SP3])
+            .show(ui, |ui| {
+                lbl(ui, "Rows", pal.sub, 12.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (l, h) in [
+                        ("Compact", ROW_HEIGHT_COMPACT),
+                        ("Normal", ROW_HEIGHT_NORMAL),
+                        ("Roomy", ROW_HEIGHT_ROOMY),
+                    ] {
+                        let on = (self.cfg.row_height - h).abs() < 1.0;
+                        if segment(ui, on, l, &pal).clicked() {
+                            self.cfg.row_height = h;
+                            let _ = save_cfg(&self.cfg);
+                        }
+                    }
+                });
+                ui.end_row();
+
+                lbl(ui, "Scale", pal.sub, 12.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (l, v) in [
+                        ("80%", 0.8f32),
+                        ("90%", 0.9),
+                        ("100%", 1.0),
+                        ("110%", 1.1),
+                        ("125%", 1.25),
+                        ("150%", 1.5),
+                    ] {
+                        let on = (self.cfg.ui_scale - v).abs() < 0.01;
+                        if segment(ui, on, l, &pal)
+                            .on_hover_text("Scales text, rows and icons together (Ctrl +/-)")
+                            .clicked()
+                        {
+                            self.cfg.ui_scale = v;
+                            let _ = save_cfg(&self.cfg);
+                        }
+                    }
+                });
+                ui.end_row();
+
+                lbl(ui, "Page", pal.sub, 12.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (l, ps) in [("25", 25usize), ("50", 50), ("100", 100), ("All", 0)] {
+                        let on = self.cfg.page_size == ps;
+                        if segment(ui, on, l, &pal).clicked() {
+                            self.cfg.page_size = ps;
+                            self.search.page = 0;
+                            let _ = save_cfg(&self.cfg);
+                        }
+                    }
+                });
+                ui.end_row();
+            });
     }
 
     /// Behaviour toggles: updates check, autostart, player, colour picker.
     fn settings_toggles(&mut self, ui: &mut egui::Ui) {
-        // The toggles get their own line: seven groups on one row read as a
-        // dense wall at any width and wrapped unpredictably.
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(SP1);
-            if ui
-                .add(egui::Button::selectable(
-                    self.cfg.check_updates,
-                    RichText::new("Updates").font(FontId::proportional(12.0)),
-                ))
-                .on_hover_text("Check GitHub for a newer release at startup")
-                .clicked()
-            {
-                self.cfg.check_updates = !self.cfg.check_updates;
-                let _ = save_cfg(&self.cfg);
-            }
-            // XDG autostart is a Linux mechanism. Elsewhere the pill
-            // would be a control that silently does nothing (macOS needs a
-            // LaunchAgent, Windows a Startup-folder link), so it is absent
-            // rather than lying — and neither platform ships a build.
-            #[cfg(target_os = "linux")]
-            {
-                ui.add_space(SP2);
-                if ui
-                    .add(egui::Button::selectable(
-                        crate::autostart_on(),
-                        RichText::new("At login").font(FontId::proportional(12.0)),
-                    ))
-                    .on_hover_text("Start TorrentX at login so RSS feeds keep polling")
-                    .clicked()
-                {
-                    crate::set_autostart(!crate::autostart_on());
-                }
-            }
-            ui.add_space(SP2);
-            if ui
-                .add(egui::Button::selectable(
-                    self.cfg.show_cat_bar,
-                    RichText::new("Category bar").font(FontId::proportional(12.0)),
-                ))
-                .on_hover_text("Show category breakdown chips")
-                .clicked()
-            {
-                self.cfg.show_cat_bar = !self.cfg.show_cat_bar;
-                let _ = save_cfg(&self.cfg);
+        // COSMIC-style rows: label on the left, switch on the right.
+        let pal = self.pal.clone();
+        if switch_row(
+            ui,
+            "Check for updates",
+            "Check GitHub for a newer release at startup",
+            &mut self.cfg.check_updates,
+            &pal,
+        ) {
+            let _ = save_cfg(&self.cfg);
+        }
+        ui.add_space(SP3);
+        // XDG autostart is a Linux mechanism. Elsewhere the control would
+        // silently do nothing (macOS needs a LaunchAgent, Windows a
+        // Startup-folder link), so it is absent rather than lying.
+        #[cfg(target_os = "linux")]
+        {
+            let mut on = crate::autostart_on();
+            if switch_row(
+                ui,
+                "Start at login",
+                "Start TorrentX at login so RSS feeds keep polling",
+                &mut on,
+                &pal,
+            ) {
+                crate::set_autostart(!on);
             }
             ui.add_space(SP3);
+        }
+        if switch_row(
+            ui,
+            "Category bar",
+            "Show category breakdown chips under the results",
+            &mut self.cfg.show_cat_bar,
+            &pal,
+        ) {
+            let _ = save_cfg(&self.cfg);
+        }
+        ui.add_space(SP4);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(SP1);
             // Custom accent color
-            lbl(ui, "Accent", self.pal.sub, 12.0);
+            lbl(ui, "Accent color", self.pal.sub, 12.0);
             let cur = self
                 .cfg
                 .accent
@@ -796,8 +842,9 @@ impl App {
                 .add(
                     egui::Button::new("")
                         .fill(cur)
-                        .min_size(egui::vec2(18.0, 18.0))
-                        .stroke(Stroke::new(1.0_f32, self.pal.border)),
+                        .min_size(egui::vec2(48.0, 24.0))
+                        .corner_radius(R_MD)
+                        .stroke(Stroke::new(1.0_f32, self.pal.glass_hi)),
                 )
                 .on_hover_text("Custom accent color (overrides theme)")
                 .clicked()
@@ -832,10 +879,12 @@ impl App {
                         self.pal.accent.b() as f32 / 255.0,
                     ]);
                 let mut close = false;
+                let frame = glass_window_frame(&self.pal);
                 egui::Window::new("Accent color")
                     .collapsible(false)
                     .resizable(false)
                     .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-30.0, 60.0))
+                    .frame(frame)
                     .show(ui.ctx(), |ui| {
                         if ui.color_edit_button_rgb(&mut col).changed()
                             || ui
@@ -896,15 +945,7 @@ impl App {
                     continue;
                 };
                 let on = self.cfg.columns[i].shown;
-                if ui
-                    .add(egui::Button::selectable(
-                        on,
-                        RichText::new(c.label())
-                            .font(FontId::proportional(12.0))
-                            .color(if on { self.pal.accent } else { self.pal.dim }),
-                    ))
-                    .clicked()
-                {
+                if segment(ui, on, c.label(), &self.pal).clicked() {
                     self.cfg.columns[i].shown = !on;
                     col_changed = true;
                 }
@@ -938,15 +979,16 @@ impl App {
     }
 
     /// Save: validates what will actually be stored, right-aligned.
-    fn settings_save_row(&mut self, ui: &mut egui::Ui) {
-        // Save button — right-aligned, no dead void on wide panels.
+    pub(crate) fn settings_save_row(&mut self, ui: &mut egui::Ui) {
+        // Save button — right-aligned, with Close beside it in the sticky footer.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(MARGIN_DEFAULT);
             if ui
                 .add(
                     egui::Button::new(RichText::new("Save").font(FontId::proportional(12.0)))
-                        .with_class(button_theme::TONE_GREEN),
+                        .with_class(button_theme::PRIMARY),
                 )
+                .on_hover_text("Validate URLs and save this configuration")
                 .clicked()
             {
                 // Validate what will actually be STORED: the validator trims,
@@ -993,6 +1035,17 @@ impl App {
                         }
                     }
                 }
+            }
+            ui.add_space(SP2);
+            if ui
+                .add(
+                    egui::Button::new(RichText::new("Close").font(FontId::proportional(12.0)))
+                        .with_class(button_theme::OUTLINE),
+                )
+                .on_hover_text("Close Settings (Esc)")
+                .clicked()
+            {
+                self.set_settings_open(false);
             }
         });
     }

@@ -22,7 +22,7 @@ use eframe::egui::widget_style::{
 use eframe::egui::{Button, Color32, CornerRadius, FontId, Frame, Margin, Stroke};
 
 use crate::themes::Pal;
-use crate::ui::{R_LG, R_MD, R_SM, SP2, SP3, margin, tint};
+use crate::ui::{R_LG, R_SM, SP2, SP4, margin, tint};
 
 /// The accent-filled call to action (Search).
 pub(crate) const PRIMARY: &str = "tx::primary";
@@ -59,17 +59,18 @@ impl StyleProvider<ButtonStyle> for ButtonTheme {
         let hovered = matches!(args.state, WidgetState::Hovered | WidgetState::Active);
 
         // The hand-written sites inherited egui's 1 px `bg_stroke`; keeping it is
-        // what makes this sweep pixel-neutral instead of "almost".
-        let edge = Stroke::new(1.0_f32, pal.border);
+        // what makes this sweep pixel-neutral instead of "almost". Glass edges
+        // use the same low-alpha hairline as the frosted frames.
+        let edge = Stroke::new(1.0_f32, pal.glass_border);
         let (fill, stroke, text, corner, pad) = if args.has_class(PRIMARY) {
-            (pal.accent, edge, Color32::WHITE, R_MD, margin(SP3, SP2))
+            (pal.accent, edge, Color32::WHITE, R_LG, margin(SP4, SP2))
         } else if args.has_class(PRIMARY_SOFT) {
             (
                 tint(pal.accent, 190),
                 edge,
                 Color32::WHITE,
-                R_MD,
-                margin(SP3, SP2),
+                R_LG,
+                margin(SP4, SP2),
             )
         } else if args.has_class(ICON_GHOST) {
             let (fill, stroke) = if hovered {
@@ -84,32 +85,32 @@ impl StyleProvider<ButtonStyle> for ButtonTheme {
             (Color32::TRANSPARENT, Stroke::NONE, pal.sub, R_SM, pad)
         } else if args.has_class(CHIP) {
             if args.classes.has_class(&Button::CLASS_SELECTED) {
-                (pal.accent, edge, pal.bg, R_MD, pad)
+                (pal.accent, edge, pal.bg, R_LG, pad)
             } else {
-                (pal.surface2, edge, pal.text, R_MD, pad)
+                (tint(pal.surface2, 190), edge, pal.text, R_LG, pad)
             }
         } else if args.has_class(SURFACE) {
             (
-                pal.surface,
-                Stroke::new(1.0_f32, pal.border),
-                pal.sub,
-                R_MD,
+                tint(pal.surface, 190),
+                Stroke::new(1.0_f32, pal.glass_border),
+                pal.text,
+                R_LG,
                 pad,
             )
         } else if args.has_class(OUTLINE) {
             (
                 Color32::TRANSPARENT,
-                Stroke::new(1.0_f32, pal.border),
+                Stroke::new(1.0_f32, pal.glass_border),
                 pal.sub,
-                R_SM,
+                R_LG,
                 pad,
             )
         } else if args.has_class(TONE_GREEN) {
             (
-                tint(pal.green, 18),
-                Stroke::new(1.0_f32, tint(pal.green, 80)),
+                tint(pal.green, 55),
+                Stroke::new(1.0_f32, tint(pal.green, 170)),
                 pal.green,
-                R_SM,
+                R_LG,
                 pad,
             )
         } else {

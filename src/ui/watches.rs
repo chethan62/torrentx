@@ -97,9 +97,9 @@ impl App {
                         .unwrap_or_default();
 
                     egui::Frame::NONE
-                        .fill(pal.surface)
+                        .fill(tint(pal.surface, 188))
                         .corner_radius(R_LG)
-                        .stroke(Stroke::new(1.0_f32, pal.border))
+                        .stroke(Stroke::new(1.0_f32, pal.glass_border))
                         .inner_margin(margin(SP5, SP4))
                         .outer_margin(margin(SP5, 0.0))
                         .show(ui, |ui| {
@@ -139,17 +139,17 @@ impl App {
                                         });
                                 }
 
-                                if v_checkbox(
-                                    ui,
-                                    self.cfg.watches[i].enabled,
-                                    "Enabled",
-                                    pal.accent,
-                                )
-                                .clicked()
-                                {
-                                    self.cfg.watches[i].enabled = !self.cfg.watches[i].enabled;
+                                let mut enabled = self.cfg.watches[i].enabled;
+                                let sw = ui.horizontal(|ui| {
+                                    let changed = switch(ui, &mut enabled, &pal);
+                                    ui.add_space(SP1);
+                                    lbl(ui, "Enabled", pal.text, fs - 1.5);
+                                    changed
+                                });
+                                if sw.inner {
+                                    self.cfg.watches[i].enabled = enabled;
                                     let _ = save_cfg(&self.cfg);
-                                    if self.cfg.watches[i].enabled {
+                                    if enabled {
                                         turned_on = Some(i);
                                     }
                                 }

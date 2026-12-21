@@ -7,6 +7,12 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- UI: frosted-glass surfaces (translucent header, status bar, filter card,
+  detail panes, RSS/Watches cards, idle recent-search card and modals) over a
+  soft accent/ambient glow; COSMIC-style pill switches, segmented controls and
+  rounded inputs/buttons across Settings and the other tabs.
+- Settings: reorganized into **Connections / Display / Columns** tabs with
+  cards, a sticky **Close / Save** footer and compact COSMIC-style controls.
 - RSS feeds: when Prowlarr is configured, feeds are fetched through Prowlarr's
   `/api/v1/search` instead of Jackett's Torznab endpoint (query, numeric
   category and indexer name are carried over); Jackett stays the path when

@@ -155,6 +155,102 @@ fn draw_cell_inner(
     }
 }
 
+/// COSMIC-style pill switch: accent track when on, sliding knob, focus ring.
+pub(crate) fn switch(ui: &mut egui::Ui, on: &mut bool, pal: &Pal) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(40.0, 22.0), egui::Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let mut changed = false;
+    if resp.clicked() {
+        *on = !*on;
+        changed = true;
+    }
+    let t = ui.ctx().animate_bool_with_time(resp.id, *on, 0.15);
+    let track = if *on {
+        pal.accent
+    } else if resp.hovered() {
+        tint(pal.sub, if pal.light { 76 } else { 86 })
+    } else {
+        tint(pal.sub, if pal.light { 56 } else { 60 })
+    };
+    let r = rect.height() * 0.5;
+    let p = ui.painter();
+    p.rect_filled(rect, r, track);
+    p.rect_stroke(
+        rect,
+        r,
+        Stroke::new(1.0_f32, if *on { pal.accent } else { pal.glass_border }),
+        egui::StrokeKind::Inside,
+    );
+    let knob_r = r - 3.0;
+    let inset = knob_r + 2.0;
+    let x = egui::lerp((rect.left() + inset)..=(rect.right() - inset), t);
+    p.circle_filled(
+        egui::pos2(x, rect.center().y),
+        knob_r,
+        if *on { Color32::WHITE } else { pal.text },
+    );
+    if resp.has_focus() {
+        p.rect_stroke(
+            rect.expand(2.0),
+            r + 2.0,
+            Stroke::new(1.0_f32, pal.accent),
+            egui::StrokeKind::Outside,
+        );
+    }
+    changed
+}
+
+/// A settings row: label on the left, COSMIC switch on the right.
+pub(crate) fn switch_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    tip: &str,
+    on: &mut bool,
+    pal: &Pal,
+) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        let label_resp = ui
+            .add(
+                egui::Label::new(
+                    RichText::new(label)
+                        .font(FontId::proportional(12.5))
+                        .color(pal.text),
+                )
+                .sense(egui::Sense::click()),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if label_resp.clicked() {
+            *on = !*on;
+            changed = true;
+        }
+        if !tip.is_empty() {
+            label_resp.on_hover_text(tip);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(SP1);
+            if switch(ui, on, pal) {
+                changed = true;
+            }
+        });
+    });
+    changed
+}
+
+/// One segment in a COSMIC-like segmented control row.
+pub(crate) fn segment(ui: &mut egui::Ui, on: bool, label: &str, pal: &Pal) -> egui::Response {
+    let mut b = egui::Button::new(
+        RichText::new(label)
+            .font(FontId::proportional(12.0))
+            .color(if on { pal.bg } else { pal.sub }),
+    )
+    .with_class(button_theme::CHIP);
+    if on {
+        b = b.with_class(egui::Button::CLASS_SELECTED);
+    }
+    ui.add(b)
+}
+
 /// Content rect inside a row band: the band minus `inset`, never smaller than
 /// 1x1. An unclamped `shrink2` on a band narrower or shorter than the insets
 /// yields a negative rect that silently draws nothing (a row that looks empty).

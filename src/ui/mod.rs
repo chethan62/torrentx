@@ -8,6 +8,7 @@ mod detail;
 mod favorites;
 mod filters;
 pub(crate) mod format;
+mod glass;
 mod header;
 mod history;
 mod idle;
@@ -49,6 +50,7 @@ pub(crate) use crate::{
 pub(crate) use eframe::egui::class::HasClasses as _;
 pub(crate) use eframe::egui::{self, Color32, FontId, RichText, Stroke, Vec2};
 pub(crate) use egui_extras::{Column, TableBuilder};
+pub(crate) use glass::{glass_card_frame, glass_panel_frame, glass_window_frame, paint_backdrop};
 pub(crate) use tokens::*;
 
 // ─── UI tuning constants ───────────────────────────────────────────────────
@@ -130,7 +132,7 @@ pub(crate) const PANEL_MARGIN_X: i8 = 12;
 
 // Re-export the shared cell renderer so `search.rs` (and any submodule) can
 // reach it via `use super::*;`.
-pub(crate) use widgets::{band_inner, draw_cell_content};
+pub(crate) use widgets::{band_inner, draw_cell_content, segment, switch, switch_row};
 
 // ─── The frame: `eframe::App::ui` ─────────────────────────────────────────
 use std::sync::atomic::Ordering;
@@ -160,6 +162,7 @@ impl eframe::App for App {
         }
         self.apply_theme(&ctx);
         self.apply_ui_scale(&ctx);
+        paint_backdrop(&ctx, &self.pal);
         // Sources that keep failing to connect get switched off here, on the
         // thread that owns the config, not in the fan-out worker.
         self.apply_auto_disables();
@@ -580,12 +583,7 @@ impl eframe::App for App {
         // ── Status bar ───────────────────────────────────────────────────
         egui::Panel::bottom("sb")
             .default_size(26.0)
-            .frame(
-                egui::Frame::NONE
-                    .fill(self.pal.hdr)
-                    .stroke(Stroke::new(1.0_f32, self.pal.border))
-                    .inner_margin(margin(SP4, SP2)),
-            )
+            .frame(glass_panel_frame(&self.pal).inner_margin(margin(SP4, SP2)))
             .show(ui, |ui| {
                 // Read the bar's width BEFORE any label is drawn: `narrow()`
                 // against the width left over after the status text hid the
@@ -761,26 +759,18 @@ impl eframe::App for App {
                 // the screen and its right half is unreachable.
                 .default_width(window_width(&ctx).min(1000.0))
                 .min_width(window_width(&ctx).min(720.0))
-                .max_height((ctx.content_rect().height() - 90.0).max(240.0))
+                .max_height((ctx.content_rect().height() - 60.0).max(240.0))
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-                .frame(
-                    egui::Frame::NONE
-                        .fill(self.pal.hdr)
-                        .corner_radius(R_LG)
-                        .stroke(Stroke::new(1.0_f32, self.pal.border))
-                        .shadow(egui::epaint::Shadow {
-                            offset: [0, 8],
-                            blur: 24,
-                            spread: 0,
-                            color: egui::Color32::from_black_alpha(90),
-                        })
-                        .inner_margin(margin(SP4, SP4)),
-                )
+                .frame(glass_window_frame(&self.pal))
                 .show(&ctx, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("settings_scroll")
-                        .max_height((ctx.content_rect().height() - 200.0).max(160.0))
+                        .max_height((ctx.content_rect().height() - 140.0).max(160.0))
                         .show(ui, |ui| self.draw_settings_panel(ui));
+                    ui.add_space(SP3);
+                    ui.separator();
+                    ui.add_space(SP2);
+                    self.settings_save_row(ui);
                 });
             if !open {
                 self.set_settings_open(false);
@@ -796,7 +786,7 @@ impl eframe::App for App {
 
         // ── Central panel ────────────────────────────────────────────────
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(self.pal.bg))
+            .frame(egui::Frame::NONE)
             .show(ui, |ui| match self.ui.tab.clone() {
                 Tab::Search => self.draw_search(ui, &ctx, &state, view.as_ref()),
                 Tab::Favorites => self.draw_favorites(ui),

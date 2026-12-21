@@ -969,10 +969,7 @@ impl App {
         // Wide: a frame-level right panel — it reserves space, so the table
         // shrinks beside it instead of being covered.
         let room = ui.available_width();
-        let frame = egui::Frame::NONE
-            .fill(self.pal.surface)
-            .stroke(Stroke::new(1.0_f32, self.pal.border))
-            .inner_margin(margin(PANEL_MARGIN_X as f32, SP3));
+        let frame = glass_panel_frame(&self.pal).inner_margin(margin(PANEL_MARGIN_X as f32, SP3));
         if narrow(room) {
             // Phone: an overlay window over the content area instead of a side
             // panel. A right panel in a 327 pt window is either a sliver (it
