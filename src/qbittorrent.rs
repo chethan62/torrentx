@@ -67,16 +67,13 @@ fn conf_candidates() -> Vec<std::path::PathBuf> {
     v
 }
 
-/// The config to use, plus any that were ignored. Split out so the ambiguity
-/// branch is checkable without touching the real filesystem.
-fn pick_config(
-    mut found: Vec<std::path::PathBuf>,
-) -> (Option<std::path::PathBuf>, Vec<std::path::PathBuf>) {
-    if found.is_empty() {
-        return (None, Vec::new());
-    }
-    let chosen = found.remove(0);
-    (Some(chosen), found)
+/// Port of a localhost WebUI URL (`http://localhost:8080`, `127.0.0.1`), used
+/// to match an explicit URL with the local client's config.
+fn local_url_port(base: &str) -> Option<u16> {
+    let rest = base
+        .strip_prefix("http://localhost:")
+        .or_else(|| base.strip_prefix("http://127.0.0.1:"))?;
+    rest.split(['/', '?']).next()?.parse().ok()
 }
 
 /// `true` only the first time it is called in this process. The ambiguity
@@ -86,37 +83,6 @@ fn first_time() -> bool {
     let mut first = false;
     WARNED.call_once(|| first = true);
     first
-}
-
-fn conf_path_warn(warn: bool) -> Option<std::path::PathBuf> {
-    let found: Vec<_> = conf_candidates()
-        .into_iter()
-        .filter(|p| p.is_file())
-        .collect();
-    let (chosen, ignored) = pick_config(found);
-    // Once per process: `conf_path` runs on every frame the detail panel draws.
-    if warn
-        && let Some(c) = &chosen
-        && !ignored.is_empty()
-        && first_time()
-    {
-        let also: Vec<String> = ignored.iter().map(|p| p.display().to_string()).collect();
-        eprintln!(
-            "torrentx: two qBittorrent configs found; using {}, ignoring {} — set qbittorrent_url to choose",
-            c.display(),
-            also.join(", ")
-        );
-    }
-    chosen
-}
-
-/// Port of a localhost WebUI URL (`http://localhost:8080`, `127.0.0.1`), used
-/// to match an explicit URL with the local client's config.
-fn local_url_port(base: &str) -> Option<u16> {
-    let rest = base
-        .strip_prefix("http://localhost:")
-        .or_else(|| base.strip_prefix("http://127.0.0.1:"))?;
-    rest.split(['/', '?']).next()?.parse().ok()
 }
 
 /// QSettings writes `WebUI/Port` as `[WebUI]` + `Port=`, so a bare `Port=` under
@@ -162,41 +128,85 @@ pub(crate) fn parse_local_conf(text: &str) -> Option<LocalQbt> {
     })
 }
 
-/// The local client's Web UI settings, or `None` when there is no local client.
+/// All valid local WebUI configs, in candidate order (Flatpak, then native).
 ///
-/// Cached on the file's mtime: [`Qbt::from_cfg`] runs every frame from the detail
-/// panel, and the user may enable the Web UI while TorrentX is open — so the
-/// cache has to notice the change rather than live for the whole process.
-fn local_with_warn(warn: bool) -> Option<LocalQbt> {
-    static CACHE: Mutex<Option<(u64, Option<LocalQbt>)>> = Mutex::new(None);
-    let path = conf_path_warn(warn)?;
-    let mtime = std::fs::metadata(&path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0);
+/// A fresh Flatpak config can exist with no `[WebUI]` section and is skipped
+/// when another config parses. Cached on the candidates' mtimes: [`Qbt::from_cfg`]
+/// runs every frame from the detail panel, and the user may enable the Web UI
+/// while TorrentX is open.
+fn local_candidates(warn: bool) -> Vec<LocalQbt> {
+    static CACHE: Mutex<Option<(u64, Vec<LocalQbt>)>> = Mutex::new(None);
+    let found: Vec<_> = conf_candidates()
+        .into_iter()
+        .filter(|p| p.is_file())
+        .collect();
+    let mut stamp = found.len() as u64;
+    for p in &found {
+        let m = std::fs::metadata(p)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        stamp = stamp.wrapping_mul(1_000_003).wrapping_add(m);
+    }
     let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((stamp, hit)) = cache.as_ref()
-        && *stamp == mtime
+    if let Some((st, hit)) = cache.as_ref()
+        && *st == stamp
     {
         return hit.clone();
     }
-    let hit = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|t| parse_local_conf(&t));
-    *cache = Some((mtime, hit.clone()));
+    let mut valid: Vec<(std::path::PathBuf, LocalQbt)> = Vec::new();
+    for p in found {
+        if let Some(l) = std::fs::read_to_string(&p)
+            .ok()
+            .and_then(|t| parse_local_conf(&t))
+        {
+            valid.push((p, l));
+        }
+    }
+    if warn
+        && let Some((c, _)) = valid.first()
+        && valid.len() > 1
+        && first_time()
+    {
+        let also: Vec<String> = valid
+            .iter()
+            .skip(1)
+            .map(|(p, _)| p.display().to_string())
+            .collect();
+        eprintln!(
+            "torrentx: two qBittorrent configs found; using {}, ignoring {} — set qbittorrent_url to choose",
+            c.display(),
+            also.join(", ")
+        );
+    }
+    let hit: Vec<LocalQbt> = valid.into_iter().map(|(_, l)| l).collect();
+    *cache = Some((stamp, hit.clone()));
     hit
+}
+
+fn local_with_warn(warn: bool) -> Option<LocalQbt> {
+    local_candidates(warn).into_iter().next()
 }
 
 pub(crate) fn local() -> Option<LocalQbt> {
     local_with_warn(true)
 }
 
-/// Used when an explicit URL already picks the instance: read its key without
-/// re-printing the duplicate-config warning.
-fn local_quiet() -> Option<LocalQbt> {
-    local_with_warn(false)
+/// For an explicit localhost URL, prefer the local config for that port that
+/// carries an API key (the native config) over a bare localhost bypass.
+fn local_for_url(base: &str) -> Option<LocalQbt> {
+    let port = local_url_port(base)?;
+    let matching: Vec<LocalQbt> = local_candidates(false)
+        .into_iter()
+        .filter(|l| l.enabled && l.port == port)
+        .collect();
+    matching
+        .iter()
+        .find(|l| l.api_key.is_some())
+        .cloned()
+        .or_else(|| matching.into_iter().next())
 }
 
 /// Why there is no client to send to. Shown when the row action is clicked with
@@ -231,6 +241,22 @@ pub(crate) struct Qbt {
     local_auth: bool,
 }
 
+/// One row from qBittorrent's `/api/v2/torrents/info`.
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(default)]
+pub(crate) struct QbtTorrent {
+    pub hash: String,
+    pub name: String,
+    pub size: u64,
+    /// 0.0..=1.0
+    pub progress: f64,
+    pub state: String,
+    pub dlspeed: u64,
+    pub upspeed: u64,
+    /// Seconds, or qBittorrent's 8640000 sentinel for "infinity".
+    pub eta: i64,
+}
+
 impl Qbt {
     /// `None` when there is nothing to send to, i.e. the feature is off.
     pub(crate) fn from_cfg(cfg: &Config) -> Option<Qbt> {
@@ -238,7 +264,7 @@ impl Qbt {
         // key / localhost bypass (e.g. native qBittorrent selected via URL),
         // but quietly: the URL already picked the instance.
         if !cfg.qbittorrent_url.trim().is_empty() {
-            return Self::from_cfg_with(cfg, local_quiet());
+            return Self::from_cfg_with(cfg, local_for_url(cfg.qbittorrent_url.trim()));
         }
         Self::from_cfg_with(cfg, local())
     }
@@ -315,6 +341,37 @@ impl Qbt {
             });
         }
         session.ok_or_else(|| "qBittorrent did not return a session cookie".to_string())
+    }
+
+    /// Read the live torrent list from qBittorrent.
+    pub(crate) fn torrents(&self) -> Result<Vec<QbtTorrent>, String> {
+        let client = crate::client_builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("qBittorrent client: {e}"))?;
+        let get = client
+            .get(format!("{}/api/v2/torrents/info", self.base))
+            .header("Referer", &self.base);
+        let get = match (&self.api_key, self.local_auth) {
+            (Some(key), _) => get.header("Authorization", format!("Bearer {key}")),
+            (None, false) => get,
+            (None, true) => get.header("Cookie", self.login(&client)?),
+        };
+        let resp = get
+            .send()
+            .map_err(|e| format!("qBittorrent unreachable at {}: {e}", self.base))?;
+        let st = resp.status();
+        let body = resp.text().unwrap_or_default();
+        if !st.is_success() {
+            let msg: String = body.trim().chars().take(160).collect();
+            return Err(format!(
+                "qBittorrent torrent list answered {} {}",
+                st.as_u16(),
+                msg
+            ));
+        }
+        serde_json::from_str::<Vec<QbtTorrent>>(&body)
+            .map_err(|e| format!("qBittorrent returned an unreadable torrent list: {e}"))
     }
 
     /// Connectivity + auth check for Settings: `GET /api/v2/app/version`.
@@ -464,6 +521,75 @@ mod tests {
             api_key: None,
             local_auth: true,
         }
+    }
+
+    /// One-shot HTTP mock answering `/api/v2/torrents/info` with `body`.
+    fn mock_torrents(
+        body: &'static str,
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while !String::from_utf8_lossy(&buf).contains("\r\n\r\n") {
+                let n = s.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+            }
+            log.lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(&buf).to_string());
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\ncontent-type: application/json\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = s.write_all(resp.as_bytes());
+        });
+        (format!("http://127.0.0.1:{port}"), seen)
+    }
+
+    #[test]
+    fn torrents_reads_the_list_with_bearer_auth() {
+        let body = r#"[{"hash":"abc","name":"Example","size":1024,"progress":0.5,
+            "state":"downloading","dlspeed":2048,"upspeed":512,"eta":90}]"#;
+        let (base, seen) = mock_torrents(body);
+        let mut q = qbt(base);
+        q.api_key = Some("qbt_0123456789abcdefghijklmnopqr".into());
+        q.local_auth = true;
+        let list = q.torrents().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].name, "Example");
+        assert_eq!(list[0].size, 1024);
+        assert_eq!(list[0].state, "downloading");
+        assert!((list[0].progress - 0.5).abs() < 1e-9);
+        let reqs = seen.lock().unwrap().clone();
+        assert!(
+            reqs[0].starts_with("GET /api/v2/torrents/info"),
+            "{}",
+            reqs[0]
+        );
+        assert!(
+            reqs[0]
+                .to_ascii_lowercase()
+                .contains("authorization: bearer "),
+            "{}",
+            reqs[0]
+        );
+    }
+
+    #[test]
+    fn torrents_reports_unreadable_json() {
+        let (base, _) = mock_torrents("not json");
+        let mut q = qbt(base);
+        q.api_key = Some("qbt_0123456789abcdefghijklmnopqr".into());
+        let err = q.torrents().unwrap_err();
+        assert!(err.contains("unreadable torrent list"), "{err}");
     }
 
     #[test]
@@ -641,26 +767,6 @@ mod tests {
         );
     }
 
-    /// Two configs on disk is ambiguous: the first candidate wins, the rest are
-    /// named so the warning can say what it ignored.
-    #[test]
-    fn two_configs_are_reported_as_ambiguous() {
-        use super::pick_config;
-        let a = std::path::PathBuf::from("/a/qBittorrent.conf");
-        let b = std::path::PathBuf::from("/b/qBittorrent.conf");
-
-        let (chosen, ignored) = pick_config(vec![a.clone()]);
-        assert_eq!(chosen, Some(a.clone()));
-        assert!(ignored.is_empty(), "one config ignores nothing");
-
-        let (chosen, ignored) = pick_config(vec![a.clone(), b.clone()]);
-        assert_eq!(chosen, Some(a), "the first candidate wins");
-        assert_eq!(ignored, vec![b], "the other one is named");
-
-        let (chosen, ignored) = pick_config(Vec::new());
-        assert!(chosen.is_none() && ignored.is_empty(), "no config at all");
-    }
-
     /// Live check that the detection plumbing finds a real config file — the
     /// parser above is unit-tested, but a wrong path would silently do nothing.
     ///
@@ -672,7 +778,7 @@ mod tests {
     #[ignore = "needs a real qBittorrent config; point XDG_CONFIG_HOME at one"]
     fn local_detection_reads_the_real_config() {
         let l = local().expect("no qBittorrent.conf under XDG_CONFIG_HOME");
-        println!("detected {:?} from {:?}", l, super::conf_path_warn(true));
+        println!("detected {:?}", l);
         assert!(l.port > 0, "{l:?}");
         assert!(l.enabled, "the probe config enables the Web UI: {l:?}");
     }

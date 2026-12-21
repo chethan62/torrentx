@@ -162,6 +162,7 @@ pub(crate) struct App {
     pub(crate) rss: RssUi,
     pub(crate) watch: WatchUi,
     pub(crate) conn: ConnUi,
+    pub(crate) downloads: DownloadsUi,
 }
 
 impl Drop for App {
@@ -1046,6 +1047,34 @@ impl RssUi {
     }
 }
 
+/// Downloads tab: qBittorrent's live torrent list and its refresh worker.
+pub(crate) struct DownloadsUi {
+    pub(crate) rows: Vec<crate::qbittorrent::QbtTorrent>,
+    pub(crate) loading: bool,
+    pub(crate) error: Option<String>,
+    /// Last fetch start (success or failure): throttles auto-refresh.
+    pub(crate) last_fetch: Option<Instant>,
+    /// Worker start time; a dead worker is reaped after `fetch_expired`.
+    pub(crate) started: Option<Instant>,
+    pub(crate) tx: std::sync::mpsc::Sender<Result<Vec<crate::qbittorrent::QbtTorrent>, String>>,
+    pub(crate) rx: std::sync::mpsc::Receiver<Result<Vec<crate::qbittorrent::QbtTorrent>, String>>,
+}
+
+impl Default for DownloadsUi {
+    fn default() -> Self {
+        let (tx, rx) = std::sync::mpsc::channel();
+        Self {
+            rows: Vec::new(),
+            loading: false,
+            error: None,
+            last_fetch: None,
+            started: None,
+            tx,
+            rx,
+        }
+    }
+}
+
 /// Background state for saved searches. Deliberately smaller than `RssUi`:
 /// polls only, no lists or detail state until the Watches tab lands; the
 /// watch models live in `Config::watches`.
@@ -1191,6 +1220,7 @@ impl Default for App {
             rss,
             watch,
             conn,
+            downloads: DownloadsUi::default(),
         };
         // Report an unreadable config in the UI: stderr is invisible in a GUI
         // launch and the user needs to know their settings were reset (and that a

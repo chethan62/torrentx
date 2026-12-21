@@ -25,6 +25,7 @@ done.
 | search fan-out, GUI + CLI (`jackett.rs`, `lib.rs`) | joins every handle; all-panic → `set_err("No indexer answered")` | ok |
 | update check (`ui/mod.rs`) | `update_checked` already true, no state to unstick | benign |
 | qBittorrent send ×2 (`ui/detail.rs`, `ui/results.rs`) | toast has a 2.5 s TTL, no flag | benign |
+| qBittorrent Downloads list (`ui/downloads.rs`) | `loading` cleared by `fetch_expired` watchdog; worker catches panics and sends `Err` | ok |
 | tray setup (`lib.rs`) | `recv_timeout(2 s)`, so a dead thread cannot stall startup | ok |
 | tray menu loop (`lib.rs`) | no flag; a dead loop only stops menu events | benign |
 | "show me" socket server (`lib.rs`) | no flag; a dead loop only stops later launches raising the window | benign |
