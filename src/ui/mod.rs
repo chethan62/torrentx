@@ -50,7 +50,9 @@ pub(crate) use crate::{
 pub(crate) use eframe::egui::class::HasClasses as _;
 pub(crate) use eframe::egui::{self, Color32, FontId, RichText, Stroke, Vec2};
 pub(crate) use egui_extras::{Column, TableBuilder};
-pub(crate) use glass::{glass_card_frame, glass_panel_frame, glass_window_frame, paint_backdrop};
+pub(crate) use glass::{
+    glass_card_frame, glass_panel_frame, glass_window_frame, liquid_edges, paint_backdrop,
+};
 pub(crate) use tokens::*;
 
 // ─── UI tuning constants ───────────────────────────────────────────────────
@@ -749,7 +751,7 @@ impl eframe::App for App {
         // opened). Fixed width keeps its three rows on one line each.
         if self.ui.show_settings {
             let mut open = true;
-            egui::Window::new("Settings")
+            let win = egui::Window::new("Settings")
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(true)
@@ -772,6 +774,20 @@ impl eframe::App for App {
                     ui.add_space(SP2);
                     self.settings_save_row(ui);
                 });
+            if let Some(ir) = win {
+                let painter = ctx.layer_painter(egui::LayerId::new(
+                    egui::Order::Foreground,
+                    egui::Id::unique("liquid_settings"),
+                ));
+                liquid_edges(
+                    &painter,
+                    ir.response.rect,
+                    R_LG,
+                    &self.pal,
+                    ctx.pointer_hover_pos(),
+                    1.0,
+                );
+            }
             if !open {
                 self.set_settings_open(false);
             }

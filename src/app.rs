@@ -2080,7 +2080,7 @@ impl App {
         vis.selection.stroke = Stroke::new(1.0_f32, p.accent);
         vis.widgets.active.bg_stroke = Stroke::new(1.0_f32, p.accent);
         vis.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.glass_hi);
-        let rn = egui::CornerRadius::same(crate::ui::R_MD as u8);
+        let rn = egui::CornerRadius::same(crate::ui::R_LG as u8);
         vis.widgets.noninteractive.corner_radius = rn;
         vis.widgets.inactive.corner_radius = rn;
         vis.widgets.hovered.corner_radius = rn;

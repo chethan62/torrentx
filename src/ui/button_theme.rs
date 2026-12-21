@@ -50,20 +50,32 @@ pub(crate) struct ButtonTheme {
     pub(crate) fs: f32,
 }
 
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let ch = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(ch(a.r(), b.r()), ch(a.g(), b.g()), ch(a.b(), b.b()))
+}
+
 impl StyleProvider<ButtonStyle> for ButtonTheme {
     fn style(&mut self, args: &StyleArgs<'_>) -> ButtonStyle {
         let pal = &self.pal;
         // Mirror egui's own default padding, so a converted site keeps its size;
         // the primary button is the one that sets a wider, deliberate padding.
         let pad: Margin = args.style.spacing.button_padding.into();
-        let hovered = matches!(args.state, WidgetState::Hovered | WidgetState::Active);
-
-        // The hand-written sites inherited egui's 1 px `bg_stroke`; keeping it is
-        // what makes this sweep pixel-neutral instead of "almost". Glass edges
-        // use the same low-alpha hairline as the frosted frames.
+        // Liquid response: hover lifts the light, press settles it darker.
+        let hovered = matches!(args.state, WidgetState::Hovered);
+        let pressed = matches!(args.state, WidgetState::Active);
+        let lift = |c: Color32| mix(c, Color32::WHITE, 0.12);
+        let settle = |c: Color32| mix(c, Color32::BLACK, 0.10);
         let edge = Stroke::new(1.0_f32, pal.glass_border);
         let (fill, stroke, text, corner, pad) = if args.has_class(PRIMARY) {
-            (pal.accent, edge, Color32::WHITE, R_LG, margin(SP4, SP2))
+            let fill = if pressed {
+                settle(pal.accent)
+            } else if hovered {
+                lift(pal.accent)
+            } else {
+                pal.accent
+            };
+            (fill, edge, Color32::WHITE, R_LG, margin(SP4, SP2))
         } else if args.has_class(PRIMARY_SOFT) {
             (
                 tint(pal.accent, 190),
@@ -85,29 +97,46 @@ impl StyleProvider<ButtonStyle> for ButtonTheme {
             (Color32::TRANSPARENT, Stroke::NONE, pal.sub, R_SM, pad)
         } else if args.has_class(CHIP) {
             if args.classes.has_class(&Button::CLASS_SELECTED) {
-                (pal.accent, edge, pal.bg, R_LG, pad)
+                let fill = if pressed {
+                    settle(pal.accent)
+                } else if hovered {
+                    lift(pal.accent)
+                } else {
+                    pal.accent
+                };
+                (fill, edge, pal.bg, R_LG, pad)
             } else {
-                (tint(pal.surface2, 190), edge, pal.text, R_LG, pad)
+                let fill = if hovered {
+                    tint(mix(pal.surface2, Color32::WHITE, 0.10), 215)
+                } else {
+                    tint(pal.surface2, 190)
+                };
+                (fill, edge, pal.text, R_LG, pad)
             }
         } else if args.has_class(SURFACE) {
+            let fill = if hovered {
+                tint(mix(pal.surface, Color32::WHITE, 0.08), 210)
+            } else {
+                tint(pal.surface, 190)
+            };
             (
-                tint(pal.surface, 190),
+                fill,
                 Stroke::new(1.0_f32, pal.glass_border),
                 pal.text,
                 R_LG,
                 pad,
             )
         } else if args.has_class(OUTLINE) {
-            (
-                Color32::TRANSPARENT,
-                Stroke::new(1.0_f32, pal.glass_border),
-                pal.sub,
-                R_LG,
-                pad,
-            )
+            let fill = if hovered {
+                tint(pal.surface2, 160)
+            } else {
+                Color32::TRANSPARENT
+            };
+            (fill, Stroke::new(1.0_f32, pal.glass_hi), pal.sub, R_LG, pad)
         } else if args.has_class(TONE_GREEN) {
+            let fill = tint(pal.green, if hovered { 70 } else { 55 });
             (
-                tint(pal.green, 55),
+                fill,
                 Stroke::new(1.0_f32, tint(pal.green, 170)),
                 pal.green,
                 R_LG,
