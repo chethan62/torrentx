@@ -6,6 +6,11 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Downloads** tab: live qBittorrent torrent list (Name, Size, Progress,
+  State, ↓/↑ speeds, ETA) with 5 s auto-refresh, Refresh button, empty/loading/
+  error states and a tab count badge; new `qbittorrent::torrents()` API.
+
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
   top sheen, feather-ended specular glint that follows the pointer on hover,
@@ -35,7 +40,10 @@ versions follow [SemVer](https://semver.org/).
 - qBittorrent: an explicit localhost `qbittorrent_url` (e.g. `http://localhost:8080`)
   now reuses the matching native config's WebUI API key / localhost bypass
   quietly, so selecting the native config connects without raw-password login
-  or a duplicate-config warning.
+  or a duplicate-config warning. A Flatpak config with no `[WebUI]` section is
+  ignored, and when several configs match the URL the one with an API key wins
+  (so a running Flatpak default `LocalHostAuth=false` config cannot shadow the
+  native keyed one).
 - RSS through Prowlarr: comma-separated numeric categories (`2000,5000`) are
   sent as repeated `categories` parameters; Prowlarr 3.2.1 rejects the joined
   value with a 400. Verified live against Prowlarr + Knaben.

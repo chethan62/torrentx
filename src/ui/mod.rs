@@ -5,6 +5,7 @@
 mod about;
 pub(crate) mod button_theme;
 mod detail;
+mod downloads;
 mod favorites;
 mod filters;
 pub(crate) mod format;
@@ -806,6 +807,7 @@ impl eframe::App for App {
             .show(ui, |ui| match self.ui.tab.clone() {
                 Tab::Search => self.draw_search(ui, &ctx, &state, view.as_ref()),
                 Tab::Favorites => self.draw_favorites(ui),
+                Tab::Downloads => self.draw_downloads(ui, &ctx),
                 Tab::Rss => self.draw_rss(ui, &ctx),
                 Tab::Watches => self.draw_watches(ui),
                 Tab::About => self.draw_about(ui),

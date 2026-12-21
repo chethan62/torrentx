@@ -107,6 +107,12 @@ impl App {
         for (icon, label, tip, tab) in [
             (SvgIcon::Search, "Search", "Search torrents", Tab::Search),
             (SvgIcon::Star, "Favorites", "Saved torrents", Tab::Favorites),
+            (
+                SvgIcon::Download,
+                "Downloads",
+                "qBittorrent torrent list",
+                Tab::Downloads,
+            ),
             (SvgIcon::Rss, "RSS", "RSS feed reader", Tab::Rss),
             (SvgIcon::Bell, "Watches", "Saved searches", Tab::Watches),
             (SvgIcon::Info, "About", "About TorrentX", Tab::About),
@@ -118,6 +124,8 @@ impl App {
             let unseen: usize = self.watch.last_new.iter().sum();
             let badge = if tab == Tab::Favorites && !self.cfg.favorites.is_empty() {
                 format!(" {}", self.cfg.favorites.len())
+            } else if tab == Tab::Downloads && !self.downloads.rows.is_empty() {
+                format!(" {}", self.downloads.rows.len())
             } else if tab == Tab::Watches && unseen > 0 {
                 format!(" {unseen}")
             } else {

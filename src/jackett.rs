@@ -75,6 +75,7 @@ pub(crate) enum SortDir {
 pub(crate) enum Tab {
     Search,
     Favorites,
+    Downloads,
     Rss,
     Watches,
     About,
@@ -86,6 +87,7 @@ impl Tab {
         match self {
             Tab::Search => "Search",
             Tab::Favorites => "Favorites",
+            Tab::Downloads => "Downloads",
             Tab::Rss => "Rss",
             Tab::Watches => "Watches",
             Tab::About => "About",
@@ -96,6 +98,7 @@ impl Tab {
         Some(match s {
             "Search" => Tab::Search,
             "Favorites" => Tab::Favorites,
+            "Downloads" => Tab::Downloads,
             "Rss" => Tab::Rss,
             "Watches" => Tab::Watches,
             "About" => Tab::About,
@@ -1973,6 +1976,7 @@ mod tests {
         for t in [
             Tab::Search,
             Tab::Favorites,
+            Tab::Downloads,
             Tab::Rss,
             Tab::Watches,
             Tab::About,
