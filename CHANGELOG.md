@@ -7,6 +7,10 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- RSS feeds: when Prowlarr is configured, feeds are fetched through Prowlarr's
+  `/api/v1/search` instead of Jackett's Torznab endpoint (query, numeric
+  category and indexer name are carried over); Jackett stays the path when
+  Prowlarr is not set.
 - Result filters: removed the Tracker text field and the Health chips from the
   filter bar. Tracker matching overlaps the Indexer menu (and the Text filter
   already searches tracker names); seeder health is still visible in the

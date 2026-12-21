@@ -1545,11 +1545,14 @@ impl App {
         self.rss.rss_next_token = token.saturating_add(1).max(1);
         self.rss.rss_feeds[idx].fetch_token = token;
         let tx = self.rss.rss_tx.clone();
-        let base = self.cfg.jackett_url.clone();
-        let key = self.cfg.api_key.clone();
+        let prowlarr = self.cfg.prowlarr_active();
+        let (base, key) = {
+            let (url, key) = self.cfg.server_creds();
+            (url.to_string(), key.to_string())
+        };
         let cfg = self.rss.rss_feeds[idx].config.clone();
         let to = self.cfg.timeout_secs;
-        start_rss_fetch(base, key, cfg, to, token, tx);
+        start_rss_fetch(base, key, cfg, to, token, tx, prowlarr);
     }
 
     pub(crate) fn refresh_all_feeds(&mut self) {
