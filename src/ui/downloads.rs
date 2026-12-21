@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::app::App;
+use crate::app::{App, DownloadMsg};
 use crate::qbittorrent::Qbt;
 use std::time::{Duration, Instant};
 
@@ -58,17 +58,42 @@ fn state_color(state: &str, pal: &Pal) -> Color32 {
     }
 }
 
+/// Paused/stopped states show a Resume button; everything else shows Pause.
+pub(crate) fn is_paused(state: &str) -> bool {
+    matches!(state, "pausedDL" | "pausedUP" | "stoppedDL" | "stoppedUP")
+}
+
 impl App {
     fn poll_downloads(&mut self) {
-        while let Ok(res) = self.downloads.rx.try_recv() {
-            self.downloads.loading = false;
-            self.downloads.started = None;
-            match res {
-                Ok(rows) => {
-                    self.downloads.rows = rows;
-                    self.downloads.error = None;
+        while let Ok(msg) = self.downloads.rx.try_recv() {
+            match msg {
+                DownloadMsg::List(res) => {
+                    self.downloads.loading = false;
+                    self.downloads.started = None;
+                    match res {
+                        Ok(rows) => {
+                            self.downloads.rows = rows;
+                            self.downloads.error = None;
+                        }
+                        Err(e) => self.downloads.error = Some(e),
+                    }
                 }
-                Err(e) => self.downloads.error = Some(e),
+                DownloadMsg::Action { hash, pause, res } => {
+                    self.downloads.acting.remove(&hash);
+                    match res {
+                        Ok(()) => {
+                            let msg = if pause {
+                                "Paused in qBittorrent"
+                            } else {
+                                "Resumed in qBittorrent"
+                            };
+                            self.toast(msg, self.pal.green);
+                        }
+                        Err(e) => self.toast(&e, self.pal.red),
+                    }
+                    // Re-read immediately so the row flips to the new state.
+                    self.downloads.last_fetch = None;
+                }
             }
         }
         if self.downloads.loading && crate::fetch_expired(self.downloads.started) {
@@ -83,6 +108,30 @@ impl App {
         if !self.downloads.loading && due {
             self.start_downloads_fetch();
         }
+    }
+
+    fn spawn_download_action(&mut self, hash: String, pause: bool) {
+        if !self.downloads.acting.insert(hash.clone()) {
+            return;
+        }
+        let Some(q) = Qbt::from_cfg(&self.cfg) else {
+            self.downloads.acting.remove(&hash);
+            self.toast(&crate::qbittorrent::not_configured_hint(), self.pal.sub);
+            return;
+        };
+        let tx = self.downloads.tx.clone();
+        std::thread::spawn(move || {
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if pause {
+                    q.pause(&hash)
+                } else {
+                    q.resume(&hash)
+                }
+            }))
+            .unwrap_or_else(|_| Err("qBittorrent action failed unexpectedly".into()));
+            let _ = tx.send(DownloadMsg::Action { hash, pause, res });
+            crate::wake_ui();
+        });
     }
 
     fn start_downloads_fetch(&mut self) {
@@ -103,7 +152,7 @@ impl App {
             // A panic is reported through the channel so `loading` cannot stick.
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| q.torrents()))
                 .unwrap_or_else(|_| Err("qBittorrent torrent list failed unexpectedly".into()));
-            let _ = tx.send(res);
+            let _ = tx.send(DownloadMsg::List(res));
             crate::wake_ui();
         });
     }
@@ -202,6 +251,8 @@ impl App {
         ui.add_space(SP3);
         let pal = self.pal.clone();
         let rows = self.downloads.rows.clone();
+        let acting = self.downloads.acting.clone();
+        let mut act: Option<(String, bool)> = None;
         egui::ScrollArea::both()
             .id_salt("downloads_scroll")
             .auto_shrink([false, false])
@@ -217,8 +268,11 @@ impl App {
                     .column(Column::exact(90.0))
                     .column(Column::exact(90.0))
                     .column(Column::exact(80.0))
+                    .column(Column::exact(86.0))
                     .header(30.0, |mut header| {
-                        for h in ["Name", "Size", "Progress", "State", "↓", "↑", "ETA"] {
+                        for h in [
+                            "Name", "Size", "Progress", "State", "↓", "↑", "ETA", "Actions",
+                        ] {
                             header.col(|ui| {
                                 lbl(ui, h, pal.sub, fs - 2.0);
                             });
@@ -275,10 +329,39 @@ impl App {
                                 row.col(|ui| {
                                     lbl(ui, &eta_label(t.eta), pal.sub, fs - 1.5);
                                 });
+                                row.col(|ui| {
+                                    let paused = is_paused(&t.state);
+                                    let busy = acting.contains(&t.hash);
+                                    let label = if paused { "Resume" } else { "Pause" };
+                                    let color = if paused { pal.green } else { pal.sub };
+                                    if ui
+                                        .add_enabled(
+                                            !busy,
+                                            egui::Button::new(
+                                                RichText::new(label)
+                                                    .font(FontId::proportional(fs - 2.0))
+                                                    .color(color),
+                                            )
+                                            .with_class(button_theme::OUTLINE)
+                                            .min_size(egui::vec2(64.0, 24.0)),
+                                        )
+                                        .on_hover_text(if paused {
+                                            "Resume torrent in qBittorrent"
+                                        } else {
+                                            "Pause torrent in qBittorrent"
+                                        })
+                                        .clicked()
+                                    {
+                                        act = Some((t.hash.clone(), !paused));
+                                    }
+                                });
                             });
                         }
                     });
             });
+        if let Some((hash, pause)) = act {
+            self.spawn_download_action(hash, pause);
+        }
     }
 }
 
@@ -295,6 +378,16 @@ mod tests {
         assert_eq!(eta_label(45), "45s");
         assert_eq!(eta_label(90), "1m 30s");
         assert_eq!(eta_label(3661), "1h 01m");
+    }
+
+    #[test]
+    fn paused_states_are_recognised() {
+        for s in ["pausedDL", "pausedUP", "stoppedDL", "stoppedUP"] {
+            assert!(is_paused(s), "{s}");
+        }
+        for s in ["downloading", "stalledDL", "uploading", "queuedDL", ""] {
+            assert!(!is_paused(s), "{s}");
+        }
     }
 
     #[test]

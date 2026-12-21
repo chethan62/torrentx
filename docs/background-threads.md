@@ -26,6 +26,7 @@ done.
 | update check (`ui/mod.rs`) | `update_checked` already true, no state to unstick | benign |
 | qBittorrent send ×2 (`ui/detail.rs`, `ui/results.rs`) | toast has a 2.5 s TTL, no flag | benign |
 | qBittorrent Downloads list (`ui/downloads.rs`) | `loading` cleared by `fetch_expired` watchdog; worker catches panics and sends `Err` | ok |
+| qBittorrent Downloads pause/resume (`ui/downloads.rs`) | `acting` hash cleared when the worker reports; worker catches panics and sends `Err` | ok |
 | tray setup (`lib.rs`) | `recv_timeout(2 s)`, so a dead thread cannot stall startup | ok |
 | tray menu loop (`lib.rs`) | no flag; a dead loop only stops menu events | benign |
 | "show me" socket server (`lib.rs`) | no flag; a dead loop only stops later launches raising the window | benign |
