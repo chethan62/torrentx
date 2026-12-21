@@ -95,7 +95,7 @@ impl App {
                     egui::vec2(block_w, 0.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
-                        glass_card_frame(&self.pal).show(ui, |ui| {
+                        let card = glass_card_frame(&self.pal).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             lbl(ui, "Recent searches", self.pal.dim, fs - 1.0);
                             ui.add_space(SP3);
@@ -122,6 +122,14 @@ impl App {
                                 }
                             });
                         });
+                        liquid_edges(
+                            ui.painter(),
+                            card.response.rect,
+                            R_MD,
+                            &self.pal,
+                            ui.ctx().pointer_hover_pos(),
+                            0.9,
+                        );
                     },
                 );
                 if let Some(h) = clicked {

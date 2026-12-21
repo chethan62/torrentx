@@ -7,6 +7,11 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
+  top sheen, feather-ended specular glint that follows the pointer on hover,
+  chromatic accent inner edge and bottom refraction shadow on Settings and
+  the idle recent-search card; hover/press light-shift on buttons; glow +
+  specular sheen on switches; rounder widget corners.
 - UI: frosted-glass surfaces (translucent header, status bar, filter card,
   detail panes, RSS/Watches cards, idle recent-search card and modals) over a
   soft accent/ambient glow; COSMIC-style pill switches, segmented controls and

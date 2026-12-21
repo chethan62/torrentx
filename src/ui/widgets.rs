@@ -174,6 +174,9 @@ pub(crate) fn switch(ui: &mut egui::Ui, on: &mut bool, pal: &Pal) -> bool {
     };
     let r = rect.height() * 0.5;
     let p = ui.painter();
+    if *on {
+        p.rect_filled(rect.expand(2.5), r + 2.5, tint(pal.accent, 26));
+    }
     p.rect_filled(rect, r, track);
     p.rect_stroke(
         rect,
@@ -181,9 +184,19 @@ pub(crate) fn switch(ui: &mut egui::Ui, on: &mut bool, pal: &Pal) -> bool {
         Stroke::new(1.0_f32, if *on { pal.accent } else { pal.glass_border }),
         egui::StrokeKind::Inside,
     );
+    let sheen = egui::Rect::from_min_max(
+        egui::pos2(rect.left() + r, rect.top() + 2.5),
+        egui::pos2(rect.right() - r, rect.top() + 4.5),
+    );
+    p.rect_filled(sheen, 1.0, tint(Color32::WHITE, 30));
     let knob_r = r - 3.0;
     let inset = knob_r + 2.0;
     let x = egui::lerp((rect.left() + inset)..=(rect.right() - inset), t);
+    p.circle_filled(
+        egui::pos2(x + 0.5, rect.center().y + 1.0),
+        knob_r,
+        rgba(0, 0, 0, 46),
+    );
     p.circle_filled(
         egui::pos2(x, rect.center().y),
         knob_r,
