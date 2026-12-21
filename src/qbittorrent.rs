@@ -343,6 +343,66 @@ impl Qbt {
         session.ok_or_else(|| "qBittorrent did not return a session cookie".to_string())
     }
 
+    /// Pause (stop) one torrent; older qBittorrent uses `/pause`.
+    pub(crate) fn pause(&self, hash: &str) -> Result<(), String> {
+        self.torrent_action("stop", "pause", hash)
+    }
+
+    /// Resume (start) one torrent; older qBittorrent uses `/resume`.
+    pub(crate) fn resume(&self, hash: &str) -> Result<(), String> {
+        self.torrent_action("start", "resume", hash)
+    }
+
+    fn torrent_action(&self, primary: &str, legacy: &str, hash: &str) -> Result<(), String> {
+        let client = crate::client_builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("qBittorrent client: {e}"))?;
+        let cookie = if self.api_key.is_none() && self.local_auth {
+            Some(self.login(&client)?)
+        } else {
+            None
+        };
+        for (i, ep) in [primary, legacy].into_iter().enumerate() {
+            let req = client
+                .post(format!("{}/api/v2/torrents/{ep}", self.base))
+                .header("Referer", &self.base)
+                .header("Content-Type", "application/x-www-form-urlencoded");
+            let req = if let Some(key) = &self.api_key {
+                req.header("Authorization", format!("Bearer {key}"))
+            } else if let Some(c) = &cookie {
+                req.header("Cookie", c)
+            } else {
+                req
+            };
+            let resp = req
+                .body(form_body(&[("hashes", hash)]))
+                .send()
+                .map_err(|e| format!("qBittorrent unreachable at {}: {e}", self.base))?;
+            let st = resp.status();
+            if st.is_success() {
+                return Ok(());
+            }
+            let body: String = resp
+                .text()
+                .unwrap_or_default()
+                .trim()
+                .chars()
+                .take(120)
+                .collect();
+            if i == 0 && st == reqwest::StatusCode::NOT_FOUND {
+                continue;
+            }
+            return Err(format!(
+                "qBittorrent {primary} failed ({} {body})",
+                st.as_u16()
+            ));
+        }
+        Err(format!(
+            "qBittorrent {primary} is not supported by this server"
+        ))
+    }
+
     /// Read the live torrent list from qBittorrent.
     pub(crate) fn torrents(&self) -> Result<Vec<QbtTorrent>, String> {
         let client = crate::client_builder()
@@ -581,6 +641,29 @@ mod tests {
             "{}",
             reqs[0]
         );
+    }
+
+    #[test]
+    fn pause_and_resume_post_stop_and_start_with_hash() {
+        let (base, seen) = mock("Ok.");
+        let mut q = qbt(base);
+        q.api_key = Some("qbt_0123456789abcdefghijklmnopqr".into());
+        q.pause("abc123").unwrap();
+        q.resume("abc123").unwrap();
+        let reqs = seen.lock().unwrap().clone();
+        assert_eq!(reqs.len(), 2, "{reqs:?}");
+        assert!(
+            reqs[0].starts_with("POST /api/v2/torrents/stop"),
+            "{}",
+            reqs[0]
+        );
+        assert!(reqs[0].contains("hashes=abc123"), "{}", reqs[0]);
+        assert!(
+            reqs[1].starts_with("POST /api/v2/torrents/start"),
+            "{}",
+            reqs[1]
+        );
+        assert!(reqs[1].contains("hashes=abc123"), "{}", reqs[1]);
     }
 
     #[test]

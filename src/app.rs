@@ -1047,6 +1047,16 @@ impl RssUi {
     }
 }
 
+/// Messages back from the Downloads tab workers.
+pub(crate) enum DownloadMsg {
+    List(Result<Vec<crate::qbittorrent::QbtTorrent>, String>),
+    Action {
+        hash: String,
+        pause: bool,
+        res: Result<(), String>,
+    },
+}
+
 /// Downloads tab: qBittorrent's live torrent list and its refresh worker.
 pub(crate) struct DownloadsUi {
     pub(crate) rows: Vec<crate::qbittorrent::QbtTorrent>,
@@ -1056,8 +1066,10 @@ pub(crate) struct DownloadsUi {
     pub(crate) last_fetch: Option<Instant>,
     /// Worker start time; a dead worker is reaped after `fetch_expired`.
     pub(crate) started: Option<Instant>,
-    pub(crate) tx: std::sync::mpsc::Sender<Result<Vec<crate::qbittorrent::QbtTorrent>, String>>,
-    pub(crate) rx: std::sync::mpsc::Receiver<Result<Vec<crate::qbittorrent::QbtTorrent>, String>>,
+    /// Hashes with a pause/resume request in flight (button disabled).
+    pub(crate) acting: std::collections::HashSet<String>,
+    pub(crate) tx: std::sync::mpsc::Sender<DownloadMsg>,
+    pub(crate) rx: std::sync::mpsc::Receiver<DownloadMsg>,
 }
 
 impl Default for DownloadsUi {
@@ -1069,6 +1081,7 @@ impl Default for DownloadsUi {
             error: None,
             last_fetch: None,
             started: None,
+            acting: std::collections::HashSet::new(),
             tx,
             rx,
         }
