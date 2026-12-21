@@ -88,14 +88,15 @@ fn first_time() -> bool {
     first
 }
 
-fn conf_path() -> Option<std::path::PathBuf> {
+fn conf_path_warn(warn: bool) -> Option<std::path::PathBuf> {
     let found: Vec<_> = conf_candidates()
         .into_iter()
         .filter(|p| p.is_file())
         .collect();
     let (chosen, ignored) = pick_config(found);
     // Once per process: `conf_path` runs on every frame the detail panel draws.
-    if let Some(c) = &chosen
+    if warn
+        && let Some(c) = &chosen
         && !ignored.is_empty()
         && first_time()
     {
@@ -107,6 +108,15 @@ fn conf_path() -> Option<std::path::PathBuf> {
         );
     }
     chosen
+}
+
+/// Port of a localhost WebUI URL (`http://localhost:8080`, `127.0.0.1`), used
+/// to match an explicit URL with the local client's config.
+fn local_url_port(base: &str) -> Option<u16> {
+    let rest = base
+        .strip_prefix("http://localhost:")
+        .or_else(|| base.strip_prefix("http://127.0.0.1:"))?;
+    rest.split(['/', '?']).next()?.parse().ok()
 }
 
 /// QSettings writes `WebUI/Port` as `[WebUI]` + `Port=`, so a bare `Port=` under
@@ -157,9 +167,9 @@ pub(crate) fn parse_local_conf(text: &str) -> Option<LocalQbt> {
 /// Cached on the file's mtime: [`Qbt::from_cfg`] runs every frame from the detail
 /// panel, and the user may enable the Web UI while TorrentX is open — so the
 /// cache has to notice the change rather than live for the whole process.
-pub(crate) fn local() -> Option<LocalQbt> {
+fn local_with_warn(warn: bool) -> Option<LocalQbt> {
     static CACHE: Mutex<Option<(u64, Option<LocalQbt>)>> = Mutex::new(None);
-    let path = conf_path()?;
+    let path = conf_path_warn(warn)?;
     let mtime = std::fs::metadata(&path)
         .and_then(|m| m.modified())
         .ok()
@@ -177,6 +187,16 @@ pub(crate) fn local() -> Option<LocalQbt> {
         .and_then(|t| parse_local_conf(&t));
     *cache = Some((mtime, hit.clone()));
     hit
+}
+
+pub(crate) fn local() -> Option<LocalQbt> {
+    local_with_warn(true)
+}
+
+/// Used when an explicit URL already picks the instance: read its key without
+/// re-printing the duplicate-config warning.
+fn local_quiet() -> Option<LocalQbt> {
+    local_with_warn(false)
 }
 
 /// Why there is no client to send to. Shown when the row action is clicked with
@@ -214,11 +234,11 @@ pub(crate) struct Qbt {
 impl Qbt {
     /// `None` when there is nothing to send to, i.e. the feature is off.
     pub(crate) fn from_cfg(cfg: &Config) -> Option<Qbt> {
-        // An explicit URL means detection never runs, so it must not probe the
-        // local config — and must not warn about an ambiguity it will not
-        // resolve. `from_cfg_with` returns on the URL before touching `local`.
+        // An explicit URL still reads a matching local config for its WebUI API
+        // key / localhost bypass (e.g. native qBittorrent selected via URL),
+        // but quietly: the URL already picked the instance.
         if !cfg.qbittorrent_url.trim().is_empty() {
-            return Self::from_cfg_with(cfg, None);
+            return Self::from_cfg_with(cfg, local_quiet());
         }
         Self::from_cfg_with(cfg, local())
     }
@@ -228,12 +248,15 @@ impl Qbt {
     fn from_cfg_with(cfg: &Config, local: Option<LocalQbt>) -> Option<Qbt> {
         let base = cfg.qbittorrent_url.trim().trim_end_matches('/').to_string();
         if !base.is_empty() {
+            // Only borrow the local key/bypass when the URL points at that same
+            // localhost port — never send a local key to a remote host.
+            let own = local.filter(|l| l.enabled && local_url_port(&base) == Some(l.port));
             return Some(Qbt {
                 base,
                 user: cfg.qbittorrent_user.clone(),
                 pass: cfg.qbittorrent_pass.clone(),
-                api_key: None,
-                local_auth: true,
+                api_key: own.as_ref().and_then(|l| l.api_key.clone()),
+                local_auth: own.map(|l| l.local_auth).unwrap_or(true),
             });
         }
         // A detected client whose Web UI is off cannot be used; `not_configured_hint`
@@ -649,7 +672,7 @@ mod tests {
     #[ignore = "needs a real qBittorrent config; point XDG_CONFIG_HOME at one"]
     fn local_detection_reads_the_real_config() {
         let l = local().expect("no qBittorrent.conf under XDG_CONFIG_HOME");
-        println!("detected {:?} from {:?}", l, super::conf_path());
+        println!("detected {:?} from {:?}", l, super::conf_path_warn(true));
         assert!(l.port > 0, "{l:?}");
         assert!(l.enabled, "the probe config enables the Web UI: {l:?}");
     }
@@ -772,6 +795,25 @@ mod tests {
             "the detected key belongs to another instance"
         );
         assert!(q.local_auth, "an explicit URL always logs in");
+    }
+
+    #[test]
+    fn an_explicit_localhost_url_reuses_the_matching_config_key() {
+        let cfg = Config {
+            qbittorrent_url: "http://localhost:8080".into(),
+            ..Config::default()
+        };
+        let detected = LocalQbt {
+            port: 8080,
+            api_key: Some("qbt_0123456789abcdefghijklmnopqr".into()),
+            local_auth: true,
+            enabled: true,
+        };
+        let q = Qbt::from_cfg_with(&cfg, Some(detected)).expect("configured");
+        assert_eq!(
+            q.api_key.as_deref(),
+            Some("qbt_0123456789abcdefghijklmnopqr")
+        );
     }
 }
 

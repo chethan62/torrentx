@@ -27,13 +27,15 @@ versions follow [SemVer](https://semver.org/).
   already searches tracker names); seeder health is still visible in the
   Health column and detail panel. Legacy `filter_tracker`/`filter_health`
   values in config.json and saved-watch snapshots are ignored.
-
-### Changed
 - Saved searches: renaming a watch now debounces the config write (400 ms
   after typing stops, flushed on blur/close/SIGTERM) instead of fsync+rename
   on every keystroke.
 
 ### Fixed
+- qBittorrent: an explicit localhost `qbittorrent_url` (e.g. `http://localhost:8080`)
+  now reuses the matching native config's WebUI API key / localhost bypass
+  quietly, so selecting the native config connects without raw-password login
+  or a duplicate-config warning.
 - RSS through Prowlarr: comma-separated numeric categories (`2000,5000`) are
   sent as repeated `categories` parameters; Prowlarr 3.2.1 rejects the joined
   value with a 400. Verified live against Prowlarr + Knaben.
