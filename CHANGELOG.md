@@ -31,6 +31,9 @@ versions follow [SemVer](https://semver.org/).
   "Also delete the downloaded files from disk" checkbox (hidden when the
   torrent has no downloaded data); Cancel/Esc/scrim dismiss without changing
   anything, and the dialog actions are right-aligned.
+- Downloads: click any column header (Name, Size, Progress, State, ↓, ↑, ETA)
+  to sort the list; click again to reverse. A sort arrow marks the active
+  column, and the order stays client-side across 5 s refreshes.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
