@@ -206,6 +206,25 @@ fn el_text(el: &scraper::ElementRef) -> String {
         .join(" ")
 }
 
+/// Element text with every descendant matching `skip` dropped (`field.remove`).
+fn text_excluding(el: &scraper::ElementRef, skip: Option<&scraper::Selector>) -> String {
+    fn walk(el: &scraper::ElementRef, skip: Option<&scraper::Selector>, out: &mut String) {
+        for c in el.children() {
+            if let Some(e) = scraper::ElementRef::wrap(c) {
+                if skip.is_some_and(|s| s.matches(&e)) {
+                    continue;
+                }
+                walk(&e, skip, out);
+            } else if let scraper::Node::Text(t) = c.value() {
+                out.push_str(&t.text);
+            }
+        }
+    }
+    let mut raw = String::new();
+    walk(el, skip, &mut raw);
+    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn extract_html(
     search: &Yaml,
     body: &str,
@@ -240,7 +259,19 @@ fn extract_html(
                         .and_then(|fsel| row.select(&fsel).find(|e| passes(e, &fneed)))
                         .map(|el| match get(f, "attribute").and_then(Yaml::as_str) {
                             Some(a) => el.value().attr(a).unwrap_or("").to_string(),
-                            None => el_text(&el),
+                            None => match get(f, "remove") {
+                                // `remove: <selector>`: take the text without the
+                                // matching descendants (0magnet's title `<a>` has a
+                                // `<p>` sibling inside).
+                                Some(r) => {
+                                    let raw =
+                                        tpl::render(&s(Some(r)), &ctx(cfg, keywords, cats, &out));
+                                    let skip =
+                                        scraper::Selector::parse(&split_contains(&raw).0).ok();
+                                    text_excluding(&el, skip.as_ref())
+                                }
+                                None => el_text(&el),
+                            },
                         })
                         .unwrap_or_default()
                 };
@@ -286,6 +317,20 @@ fn jwalk<'a>(root: &'a Yaml, path: &str) -> Option<&'a Yaml> {
     Some(cur)
 }
 
+/// Field lookup with `..` = the parent object a flattened row came from.
+fn jget<'a>(row: &'a Yaml, parent: Option<&'a Yaml>, sel: &str) -> Option<&'a Yaml> {
+    if let Some(rest) = sel.strip_prefix("..") {
+        let rest = rest.strip_prefix('.').unwrap_or(rest);
+        let base = parent?;
+        return if rest.is_empty() {
+            Some(base)
+        } else {
+            jwalk(base, rest)
+        };
+    }
+    jwalk(row, sel)
+}
+
 fn json_text(v: &Yaml) -> String {
     match v {
         Yaml::String(t) => t.clone(),
@@ -307,23 +352,51 @@ fn extract_json(
     let Ok(root) = serde_json::from_str::<Yaml>(body) else {
         return vec![];
     };
-    let rows: Vec<&Yaml> = match jwalk(&root, rows_sel) {
+    let rows_node = get(search, "rows");
+    let rows_attr = rows_node
+        .and_then(|r| get(r, "attribute"))
+        .and_then(Yaml::as_str);
+    let multiple = rows_node
+        .and_then(|r| get(r, "multiple"))
+        .and_then(Yaml::as_bool)
+        .unwrap_or(false);
+    let base_rows: Vec<&Yaml> = match jwalk(&root, rows_sel) {
         Some(Yaml::Array(a)) => a.iter().collect(),
         Some(other) if !other.is_null() => vec![other],
         _ => return vec![],
     };
+    // `rows.attribute` picks a nested field per element; `multiple: true`
+    // flattens its array into one row per item (yts: data.movies ->
+    // movies[].torrents[]), each row keeping the outer object as its `..`
+    // parent for fields like `..title_long`.
+    let mut rows: Vec<(&Yaml, Option<&Yaml>)> = Vec::new();
+    match rows_attr {
+        Some(attr) => {
+            for el in base_rows {
+                let Some(sub) = el.get(attr) else { continue };
+                if multiple {
+                    for it in sub.as_array().into_iter().flatten() {
+                        rows.push((it, Some(el)));
+                    }
+                } else if !sub.is_null() {
+                    rows.push((sub, Some(el)));
+                }
+            }
+        }
+        None => rows = base_rows.into_iter().map(|r| (r, None)).collect(),
+    }
     let Some(spec) = get(search, "fields").and_then(Yaml::as_object) else {
         return vec![];
     };
     rows.into_iter()
-        .map(|row| {
+        .map(|(row, parent)| {
             let mut out = Fields::new();
             for (name, f) in spec {
                 let mut val = if get(f, "text").is_some() {
                     tpl::render(&s(get(f, "text")), &ctx(cfg, keywords, cats, &out))
                 } else {
                     let sel = tpl::render(&s(get(f, "selector")), &ctx(cfg, keywords, cats, &out));
-                    jwalk(row, &sel).map(json_text).unwrap_or_default()
+                    jget(row, parent, &sel).map(json_text).unwrap_or_default()
                 };
                 val = apply_filters(val, get(f, "filters"), cfg, keywords, cats, &out);
                 if val.is_empty()
@@ -541,7 +614,8 @@ fn apply_case(val: String, case: Option<&Yaml>) -> String {
                 .trim_matches('\'');
             val.contains(x)
         } else {
-            false
+            // Bare key = substring (yts: `"720p": 45`).
+            !pat.is_empty() && val.to_lowercase().contains(&pat.to_lowercase())
         };
         if hit {
             return yz(out);
@@ -1122,6 +1196,73 @@ search:
             serde_saphyr::from_str("\":contains(\\\"720p\\\")\": 2\n\"*\": 1").unwrap();
         assert_eq!(apply_case("Show 720p WEB".into(), Some(&case)), "2");
         assert_eq!(apply_case("Show 480p".into(), Some(&case)), "1");
+        // Bare keys are substrings (yts).
+        let bare: Yaml = serde_saphyr::from_str("\"720p\": 45\n\"1080p\": 44\n\"*\": 45").unwrap();
+        assert_eq!(apply_case("1080p".into(), Some(&bare)), "44");
+        assert_eq!(apply_case("720p".into(), Some(&bare)), "45");
+        assert_eq!(apply_case("unknown".into(), Some(&bare)), "45");
+    }
+
+    #[test]
+    fn fixture_yts_flattens_movie_torrents_with_parent_fields() {
+        let def = load("yts.yml");
+        let cfg = crate::cardigann::config_defaults(&def);
+        assert_eq!(
+            cfg.get("sitelink").map(String::as_str),
+            Some("https://yts.pw/")
+        );
+        assert_eq!(
+            cfg.get("apiurl").map(String::as_str),
+            Some("movies-api.accel.li")
+        );
+        let body = fixture("yts-matrix.json");
+        let rows = extract(&def, &body, &cfg, "matrix", &[]);
+        assert_eq!(rows.len(), 9, "3 movies x torrents");
+        assert_eq!(
+            rows[0]["title"],
+            "Matrix Generation (2024) 720p WEBRip x264 -YTS"
+        );
+        assert_eq!(rows[0]["category"], "45");
+        assert_eq!(
+            rows[0]["infohash"],
+            "937C8886C8FD31240898B0DE40DE9E104A926F7E"
+        );
+        assert_eq!(rows[1]["category"], "44");
+        assert_eq!(
+            rows[1]["infohash"],
+            "47C3A66A7D04065607F97AAB5CBFA651C136D90A"
+        );
+        let res = to_result(&def, &rows[0], "YTS", "https://yts.mx/").unwrap();
+        assert_eq!(res.size, Some(511_568_773));
+        assert_eq!(res.seeders, Some(4));
+        assert_eq!(res.category_desc.as_deref(), Some("Movies/HD"));
+        assert!(
+            res.details.unwrap().starts_with("https://yts.pw/"),
+            "sitelink rewrite must keep the slash"
+        );
+    }
+
+    #[test]
+    fn field_remove_drops_descendants_from_html_text() {
+        let def: Yaml = serde_saphyr::from_str(
+            r#"
+id: t
+type: public
+search:
+  paths:
+    - path: x
+  rows:
+    selector: tr
+  fields:
+    title:
+      selector: td
+      remove: p
+"#,
+        )
+        .unwrap();
+        let body = "<table><tr><td>Real Title <p>junk</p></td></tr></table>";
+        let rows = extract(&def, body, &BTreeMap::new(), "", &[]);
+        assert_eq!(rows[0]["title"], "Real Title");
     }
 
     #[test]

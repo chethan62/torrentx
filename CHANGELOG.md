@@ -8,6 +8,17 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann `field:remove` and `rows:flatten`.** HTML fields drop the
+  descendants a `remove: <selector>` names before taking text (0magnet's title
+  `<a>` contains a `<p>`), and the JSON engine flattens `rows.attribute` +
+  `multiple: true` into one row per nested item (YTS: `data.movies` →
+  `movies[].torrents[]`) with `..field` resolving the parent object
+  (`..title_long`, `..url`). Bare `case:` keys are substrings (`"720p": 45`)
+  and `.Config.sitelink` defaults to the definition's first link (trailing
+  slash kept). Audit blocks gone for both features → **41 of 84 public
+  definitions runnable**. Live: YTS `matrix` → 9 rows (720p/1080p categories,
+  parent movie title, `yts.pw` details); 0magnet `ubuntu` titles clean.
+
 - **Cardigann XML rows engine (torznab/RSS feeds).** `response.type: xml` is
   now parsed with a small `quick-xml` tree: rows are elements named by the
   last component of the rows selector, fields match child tags (namespace
