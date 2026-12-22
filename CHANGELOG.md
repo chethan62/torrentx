@@ -28,8 +28,9 @@ versions follow [SemVer](https://semver.org/).
 - Favorites: each row now has a Send to qBittorrent action (shared with the
   Search detail panel and results context menu).
 - Downloads: Remove now opens a confirmation dialog with an opt-in
-  "Also delete the downloaded files from disk" checkbox; Cancel/Esc/scrim
-  dismiss without changing anything.
+  "Also delete the downloaded files from disk" checkbox (hidden when the
+  torrent has no downloaded data); Cancel/Esc/scrim dismiss without changing
+  anything.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
