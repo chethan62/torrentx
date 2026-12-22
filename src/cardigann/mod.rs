@@ -382,15 +382,7 @@ fn audit_one(dir: &Path, file: &str, a: &mut Audit) {
         s.insert("certificates".to_string());
     }
     scan_yaml(&v, &mut s);
-    // The engine does not implement XML bodies: torznab/RSS feeds need their
-    // own rows engine (quick-xml), not the HTML scraper.
     if let Some(search) = get(&v, "search") {
-        let paths = get(search, "paths").and_then(Yaml::as_array);
-        if paths.into_iter().flatten().any(|p| {
-            get(p, "response").is_some_and(|r| get(r, "type").and_then(Yaml::as_str) == Some("xml"))
-        }) {
-            s.insert("xml".into());
-        }
         // Rows options the extractor does not implement: `multiple`/`attribute`
         // flatten a nested array into one row per element (yts), and a field's
         // `remove: <selector>` strips descendant elements before taking text.

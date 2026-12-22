@@ -47,14 +47,19 @@ fn ctx<'a>(
 }
 
 /// Does the definition's first search path expect JSON?
-pub fn is_json(def: &Yaml) -> bool {
-    get(def, "search")
+/// `search.paths[0].response.type`: `json`, `xml` or (default) `html`.
+pub fn response_type(def: &Yaml) -> &'static str {
+    match get(def, "search")
         .and_then(|s| get(s, "paths"))
         .and_then(Yaml::as_array)
         .and_then(|p| p.first())
         .and_then(|p| get(p, "response"))
-        .map(|r| s(get(r, "type")) == "json")
-        .unwrap_or(false)
+        .map(|r| s(get(r, "type")))
+    {
+        Some(t) if t == "json" => "json",
+        Some(t) if t == "xml" => "xml",
+        _ => "html",
+    }
 }
 
 /// Render search path `idx` (query string included, URL-decoded keywords the
@@ -96,11 +101,29 @@ pub fn extract(
         cats,
         &Fields::new(),
     );
-    if is_json(def) {
-        extract_json(search, body, &rows_raw, cfg, keywords, cats)
-    } else {
-        extract_html(search, body, &rows_raw, cfg, keywords, cats)
-    }
+    let rows = match response_type(def) {
+        "json" => extract_json(search, body, &rows_raw, cfg, keywords, cats),
+        "xml" => extract_xml(search, body, &rows_raw, cfg, keywords, cats),
+        _ => extract_html(search, body, &rows_raw, cfg, keywords, cats),
+    };
+    // `search.rows.filters` (showrss: `andmatch`) run on each row's title and
+    // drop the row when the filter empties it — the whole point of the filter.
+    let Some(rfilters) = get(search, "rows").and_then(|r| get(r, "filters")) else {
+        return rows;
+    };
+    rows.into_iter()
+        .filter_map(|mut r| {
+            let base = r.get("title").cloned().unwrap_or_default();
+            let filtered = apply_filters(base.clone(), Some(rfilters), cfg, keywords, cats, &r);
+            if filtered.is_empty() && !base.is_empty() {
+                return None;
+            }
+            if !filtered.is_empty() {
+                r.insert("title".into(), filtered);
+            }
+            Some(r)
+        })
+        .collect()
 }
 
 fn render_node(
@@ -227,6 +250,7 @@ fn extract_html(
                 {
                     val = tpl::render(&s(Some(d)), &ctx(cfg, keywords, cats, &out));
                 }
+                val = apply_case(val, get(f, "case"));
                 out.insert(name.clone(), val);
             }
             out
@@ -307,11 +331,223 @@ fn extract_json(
                 {
                     val = tpl::render(&s(Some(d)), &ctx(cfg, keywords, cats, &out));
                 }
+                val = apply_case(val, get(f, "case"));
                 out.insert(name.clone(), val);
             }
             out
         })
         .collect()
+}
+
+// ─── XML (torznab/RSS feeds) ────────────────────────────────────────────────
+
+#[derive(Debug, Default)]
+struct XNode {
+    tag: String,
+    attrs: Vec<(String, String)>,
+    text: String,
+    kids: Vec<XNode>,
+}
+
+/// Local name without a namespace prefix, case-folded: `<torznab:attr>` is
+/// `attr`, `<pubDate>` is `pubdate`.
+fn local(tag: &str) -> String {
+    tag.rsplit(':').next().unwrap_or(tag).to_ascii_lowercase()
+}
+
+impl XNode {
+    fn text_collapsed(&self) -> String {
+        self.text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+    fn attr(&self, key: &str) -> Option<&str> {
+        let want = local(key);
+        self.attrs
+            .iter()
+            .find(|(k, _)| local(k) == want)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Feed-shaped XML into a small tree. Text is trimmed and whitespace collapsed.
+fn parse_xml(body: &str) -> XNode {
+    use quick_xml::events::{BytesStart, Event};
+    fn node_from(e: &BytesStart) -> XNode {
+        let mut n = XNode {
+            tag: e.name().as_ref().to_owned(),
+            ..Default::default()
+        };
+        for a in e.attributes().flatten() {
+            n.attrs.push((
+                a.key.as_ref().to_owned(),
+                a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                    .map(|c| c.into_owned())
+                    .unwrap_or_default(),
+            ));
+        }
+        n
+    }
+    let mut reader = quick_xml::Reader::from_str(body);
+    // No trim_text: whitespace between text runs and entity refs is significant
+    // (`Ubuntu &amp; Friends`); collapse it when reading the node instead.
+    reader.config_mut().trim_text(false);
+    let mut root = XNode {
+        tag: "#root".into(),
+        ..Default::default()
+    };
+    let mut stack: Vec<XNode> = Vec::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => stack.push(node_from(&e)),
+            Ok(Event::Empty(e)) => {
+                let n = node_from(&e);
+                match stack.last_mut() {
+                    Some(p) => p.kids.push(n),
+                    None => root.kids.push(n),
+                }
+            }
+            Ok(Event::Text(e)) => {
+                if let Some(cur) = stack.last_mut() {
+                    cur.text
+                        .push_str(&e.xml_content(quick_xml::XmlVersion::Implicit1_0));
+                }
+            }
+            Ok(Event::End(_)) => {
+                if let Some(n) = stack.pop() {
+                    match stack.last_mut() {
+                        Some(p) => p.kids.push(n),
+                        None => root.kids.push(n),
+                    }
+                }
+            }
+            // quick-xml 0.42 emits `&amp;`-style references as their own event.
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(cur) = stack.last_mut() {
+                    let ch = e.resolve_char_ref().ok().flatten().or_else(|| {
+                        let name = e.xml_content(quick_xml::XmlVersion::Implicit1_0);
+                        match name.trim() {
+                            "amp" => Some('&'),
+                            "lt" => Some('<'),
+                            "gt" => Some('>'),
+                            "quot" => Some('"'),
+                            "apos" => Some('\''),
+                            _ => None,
+                        }
+                    });
+                    if let Some(c) = ch {
+                        cur.text.push(c);
+                    }
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    root
+}
+
+/// Rows are the elements whose local name is the last component of the row
+/// selector (`rss > channel > item` and `channel > item` both mean `<item>`
+/// anywhere in the feed) — `ponytail:` path steps are not enforced.
+fn find_tag<'a>(node: &'a XNode, want: &str, out: &mut Vec<&'a XNode>) {
+    for k in &node.kids {
+        if local(&k.tag) == want {
+            out.push(k);
+        }
+        find_tag(k, want, out);
+    }
+}
+
+fn xselect<'a>(node: &'a XNode, sel: &str) -> Option<&'a XNode> {
+    let sel = sel.trim();
+    if let Some(inner) = sel.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
+        let (key, val) = inner.split_once('=')?;
+        let val = val.trim().trim_matches('"').trim_matches('\'');
+        return node
+            .kids
+            .iter()
+            .find(|k| k.attr(key).is_some_and(|a| a.eq_ignore_ascii_case(val)));
+    }
+    let want = local(sel);
+    if let Some(k) = node.kids.iter().find(|k| local(&k.tag) == want) {
+        return Some(k);
+    }
+    node.kids.iter().find_map(|k| xselect(k, sel))
+}
+
+fn extract_xml(
+    search: &Yaml,
+    body: &str,
+    rows_sel: &str,
+    cfg: &BTreeMap<String, String>,
+    keywords: &str,
+    cats: &[String],
+) -> Vec<Fields> {
+    let root = parse_xml(body);
+    let tag = local(
+        rows_sel
+            .rsplit('>')
+            .map(str::trim)
+            .find(|t| !t.is_empty())
+            .unwrap_or("item"),
+    );
+    let mut rows = Vec::new();
+    find_tag(&root, &tag, &mut rows);
+    let Some(spec) = get(search, "fields").and_then(Yaml::as_object) else {
+        return vec![];
+    };
+    rows.iter()
+        .map(|row| {
+            let mut out = Fields::new();
+            for (name, f) in spec {
+                let mut val = if get(f, "text").is_some() {
+                    tpl::render(&s(get(f, "text")), &ctx(cfg, keywords, cats, &out))
+                } else {
+                    let sel = tpl::render(&s(get(f, "selector")), &ctx(cfg, keywords, cats, &out));
+                    xselect(row, &sel)
+                        .map(|n| match get(f, "attribute").and_then(Yaml::as_str) {
+                            Some(a) => n.attr(a).unwrap_or("").trim().to_string(),
+                            None => n.text_collapsed(),
+                        })
+                        .unwrap_or_default()
+                };
+                val = apply_filters(val, get(f, "filters"), cfg, keywords, cats, &out);
+                if val.is_empty()
+                    && let Some(d) = get(f, "default")
+                {
+                    val = tpl::render(&s(Some(d)), &ctx(cfg, keywords, cats, &out));
+                }
+                val = apply_case(val, get(f, "case"));
+                out.insert(name.clone(), val);
+            }
+            out
+        })
+        .collect()
+}
+
+/// Field-level `case:` map (showrss): `:contains("720p")` keys and a `*`
+/// default, evaluated in definition order against the extracted value.
+fn apply_case(val: String, case: Option<&Yaml>) -> String {
+    let Some(map) = case.and_then(Yaml::as_object) else {
+        return val;
+    };
+    for (pat, out) in map {
+        let hit = if pat == "*" {
+            true
+        } else if let Some(rest) = pat.strip_prefix(":contains(") {
+            let x = rest
+                .trim_end_matches(')')
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'');
+            val.contains(x)
+        } else {
+            false
+        };
+        if hit {
+            return yz(out);
+        }
+    }
+    val
 }
 
 // ─── filters ─────────────────────────────────────────────────────────────────
@@ -437,6 +673,9 @@ fn querystring(url: &str, key: &str) -> String {
 fn chrono_layout(layout: &str) -> String {
     const TOKENS: &[(&str, &str)] = &[
         ("2006", "%Y"),
+        ("dddd", "%A"),
+        ("ddd", "%a"),
+        ("zzz", "%:z"),
         ("Z07:00", "%:z"),
         ("-0700", "%z"),
         ("January", "%B"),
@@ -661,7 +900,13 @@ pub fn to_result(def: &Yaml, f: &Fields, tracker: &str, base: &str) -> Option<To
         return None;
     }
     let details = f.get("details").map(|d| abs(base, d));
-    let dl = f.get("download").cloned().unwrap_or_default();
+    // XML feeds name the magnet field `magnet:` (enclosure url), HTML/JSON ones
+    // `download:`.
+    let dl = f
+        .get("download")
+        .or_else(|| f.get("magnet"))
+        .cloned()
+        .unwrap_or_default();
     let hash = f.get("infohash").cloned().unwrap_or_default();
     let magnet = if dl.starts_with("magnet:") {
         Some(dl.clone())
@@ -768,6 +1013,115 @@ mod tests {
                 .starts_with("magnet:?xt=urn:btih:2C6B68")
         );
         assert!(res.publish_date.as_deref().unwrap().contains("2022"));
+    }
+
+    #[test]
+    fn xml_torznab_feed_rows_and_fields() {
+        let def: Yaml = serde_saphyr::from_str(
+            r#"
+id: t
+type: public
+search:
+  paths:
+    - path: api/torznab
+      response:
+        type: xml
+  inputs:
+    t: "{{ .Query.Type }}"
+    q: "{{ .Keywords }}"
+  rows:
+    selector: rss > channel > item
+  fields:
+    title:
+      selector: title
+    details:
+      selector: guid
+    magnet:
+      selector: enclosure
+      attribute: url
+    category:
+      selector: "[name=category]"
+      attribute: value
+    size:
+      selector: "[name=size]"
+      attribute: value
+    date:
+      selector: pubDate
+      filters:
+        - name: dateparse
+          args: "ddd, dd MMM yyyy HH:mm:ss zzz"
+"#,
+        )
+        .unwrap();
+        let body = r#"<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+<channel>
+<item>
+  <title>Ubuntu &amp; Friends</title>
+  <guid>https://example.test/1</guid>
+  <pubDate>Wed, 15 Apr 2026 02:01:34 +0000</pubDate>
+  <enclosure url="magnet:?xt=urn:btih:abc" type="application/x-bittorrent"/>
+  <torznab:attr name="category" value="3000"/>
+  <torznab:attr name="size" value="2048"/>
+</item>
+</channel>
+</rss>"#;
+        assert_eq!(response_type(&def), "xml");
+        let rows = extract(&def, body, &BTreeMap::new(), "ubuntu", &[]);
+        assert_eq!(rows.len(), 1);
+        let r = &rows[0];
+        assert_eq!(r["title"], "Ubuntu & Friends");
+        assert_eq!(r["details"], "https://example.test/1");
+        assert_eq!(r["magnet"], "magnet:?xt=urn:btih:abc");
+        assert_eq!(r["category"], "3000");
+        assert_eq!(r["size"], "2048");
+        let res = to_result(&def, r, "T", "https://example.test/").unwrap();
+        assert!(
+            res.magnet_uri
+                .unwrap()
+                .starts_with("magnet:?xt=urn:btih:abc")
+        );
+        assert!(res.publish_date.unwrap().contains("2026"));
+    }
+
+    #[test]
+    fn rows_level_andmatch_drops_non_matching_titles() {
+        let def: Yaml = serde_saphyr::from_str(
+            r#"
+id: t
+type: public
+search:
+  paths:
+    - path: feed
+      response:
+        type: xml
+  rows:
+    selector: rss > channel > item
+    filters:
+      - name: andmatch
+  fields:
+    title:
+      selector: title
+    details:
+      selector: link
+"#,
+        )
+        .unwrap();
+        let body = r#"<rss><channel>
+<item><title>Ubuntu 24.04 released</title><link>https://x/1</link></item>
+<item><title>Drag Race S07E05</title><link>https://x/2</link></item>
+</channel></rss>"#;
+        let rows = extract(&def, body, &BTreeMap::new(), "ubuntu", &[]);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["title"], "Ubuntu 24.04 released");
+    }
+
+    #[test]
+    fn case_map_contains_and_default() {
+        let case: Yaml =
+            serde_saphyr::from_str("\":contains(\\\"720p\\\")\": 2\n\"*\": 1").unwrap();
+        assert_eq!(apply_case("Show 720p WEB".into(), Some(&case)), "2");
+        assert_eq!(apply_case("Show 480p".into(), Some(&case)), "1");
     }
 
     #[test]
