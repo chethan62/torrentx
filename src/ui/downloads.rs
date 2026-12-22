@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::app::{App, DownloadAct, DownloadMsg};
+use crate::app::{App, DownloadAct, DownloadMsg, PendingRemove};
 use crate::qbittorrent::Qbt;
 use std::time::{Duration, Instant};
 
@@ -86,7 +86,13 @@ impl App {
                                 match act {
                                     DownloadAct::Pause => "Paused in qBittorrent",
                                     DownloadAct::Resume => "Resumed in qBittorrent",
-                                    DownloadAct::Remove => "Removed from qBittorrent",
+                                    DownloadAct::Remove { delete_files } => {
+                                        if delete_files {
+                                            "Removed from qBittorrent (files deleted)"
+                                        } else {
+                                            "Removed from qBittorrent"
+                                        }
+                                    }
                                 },
                                 self.pal.green,
                             );
@@ -126,8 +132,7 @@ impl App {
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match act {
                 DownloadAct::Pause => q.pause(&hash),
                 DownloadAct::Resume => q.resume(&hash),
-                // "Remove" takes the torrent out of qBittorrent; downloaded files stay.
-                DownloadAct::Remove => q.remove_torrent(&hash, false),
+                DownloadAct::Remove { delete_files } => q.remove_torrent(&hash, delete_files),
             }))
             .unwrap_or_else(|_| Err("qBittorrent action failed unexpectedly".into()));
             let _ = tx.send(DownloadMsg::Action { hash, act, res });
@@ -254,6 +259,7 @@ impl App {
         let rows = self.downloads.rows.clone();
         let acting = self.downloads.acting.clone();
         let mut act: Option<(String, DownloadAct)> = None;
+        let mut want_remove: Option<(String, String)> = None;
         // <900 px drops upload/ETA; <700 px drops Size/State/speed too, so
         // Name + Progress + Pause/Remove still fit on a phone-width window
         // instead of hiding the actions past a horizontal scroll.
@@ -293,9 +299,7 @@ impl App {
                             .column(Column::exact(if compact { 78.0 } else { 90.0 }));
                     }
                     if !phone && !compact {
-                        tb = tb
-                            .column(Column::exact(90.0))
-                            .column(Column::exact(80.0));
+                        tb = tb.column(Column::exact(90.0)).column(Column::exact(80.0));
                     }
                     let actions_w = if phone || compact { 172.0 } else { 196.0 };
                     let tb = tb.column(Column::exact(actions_w));
@@ -406,9 +410,7 @@ impl App {
                                                 "Pause torrent in qBittorrent",
                                             )
                                         };
-                                        if action_icon_btn(
-                                            ui, icon, label, color, !busy, tip,
-                                        ) {
+                                        if action_icon_btn(ui, icon, label, color, !busy, tip) {
                                             act = Some((t.hash.clone(), act_on_click));
                                         }
                                         if action_icon_btn(
@@ -417,10 +419,9 @@ impl App {
                                             "Remove",
                                             pal.red,
                                             !busy,
-                                            "Remove torrent from qBittorrent (downloaded files stay on disk)",
+                                            "Remove torrent from qBittorrent…",
                                         ) {
-                                            act =
-                                                Some((t.hash.clone(), DownloadAct::Remove));
+                                            want_remove = Some((t.hash.clone(), t.name.clone()));
                                         }
                                     });
                                 });
@@ -431,6 +432,108 @@ impl App {
         });
         if let Some((hash, act)) = act {
             self.spawn_download_action(hash, act);
+        }
+        if let Some((hash, name)) = want_remove {
+            self.downloads.pending_remove = Some(PendingRemove {
+                hash,
+                name,
+                delete_files: false,
+            });
+        }
+        self.draw_remove_confirm(ctx);
+    }
+
+    /// Yes/no confirmation before removing a torrent, with an opt-in
+    /// "delete downloaded files" checkbox.
+    fn draw_remove_confirm(&mut self, ctx: &egui::Context) {
+        let Some(p) = self.downloads.pending_remove.as_ref() else {
+            return;
+        };
+        let hash = p.hash.clone();
+        let name = p.name.clone();
+        let mut delete_files = p.delete_files;
+        let pal = self.pal.clone();
+        let fs = self.cfg.font_size;
+        let mut cancel = false;
+        let mut confirm = false;
+        let screen = ctx.content_rect();
+        egui::Area::new(egui::Id::unique("remove_scrim"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(screen.min)
+            .show(ctx, |ui| {
+                let resp = ui.allocate_rect(screen, egui::Sense::click());
+                ui.painter()
+                    .rect_filled(screen, 0.0, Color32::from_black_alpha(110));
+                if resp.clicked() {
+                    cancel = true;
+                }
+            });
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            cancel = true;
+        }
+        egui::Window::new("Remove torrent?")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .order(egui::Order::Foreground)
+            .frame(glass_window_frame(&pal))
+            .show(ctx, |ui| {
+                ui.set_max_width(460.0);
+                lbl(
+                    ui,
+                    &format!("Remove \"{name}\" from qBittorrent?"),
+                    pal.text,
+                    fs,
+                );
+                ui.add_space(SP3);
+                if v_checkbox(
+                    ui,
+                    delete_files,
+                    "Also delete the downloaded files from disk",
+                    pal.red,
+                )
+                .clicked()
+                {
+                    delete_files = !delete_files;
+                }
+                ui.add_space(SP4);
+                ui.horizontal(|ui| {
+                    if outline_btn(ui, "Cancel", pal.sub) {
+                        cancel = true;
+                    }
+                    ui.add_space(SP2);
+                    let col = if delete_files { pal.red } else { pal.accent };
+                    let label = if delete_files {
+                        "Remove + delete files"
+                    } else {
+                        "Remove torrent"
+                    };
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(label)
+                                    .font(FontId::proportional(fs))
+                                    .color(col),
+                            )
+                            .fill(tint(col, 30))
+                            .stroke(Stroke::new(1.0, tint(col, 160)))
+                            .corner_radius(R_LG)
+                            .min_size(Vec2::new(140.0, 30.0)),
+                        )
+                        .clicked()
+                    {
+                        confirm = true;
+                    }
+                });
+            });
+        if let Some(p) = self.downloads.pending_remove.as_mut() {
+            p.delete_files = delete_files;
+        }
+        if cancel {
+            self.downloads.pending_remove = None;
+        } else if confirm {
+            self.downloads.pending_remove = None;
+            self.spawn_download_action(hash, DownloadAct::Remove { delete_files });
         }
     }
 }
