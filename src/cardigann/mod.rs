@@ -346,6 +346,18 @@ pub fn config_defaults(def: &Yaml) -> std::collections::BTreeMap<String, String>
             out.insert(name.to_string(), val);
         }
     }
+    // `.Config.sitelink` is Jackett's built-in name for the indexer's first
+    // link (yts/nekobt rewrite absolute URLs with it).
+    if !out.contains_key("sitelink")
+        && let Some(link) = get(def, "links")
+            .and_then(Yaml::as_array)
+            .and_then(|l| l.first())
+            .and_then(Yaml::as_str)
+    {
+        // With its trailing slash, as the definitions concatenate it with
+        // relative paths (`{{ .Config.sitelink }}description.php`).
+        out.insert("sitelink".into(), link.to_string());
+    }
     out
 }
 
@@ -382,22 +394,6 @@ fn audit_one(dir: &Path, file: &str, a: &mut Audit) {
         s.insert("certificates".to_string());
     }
     scan_yaml(&v, &mut s);
-    if let Some(search) = get(&v, "search") {
-        // Rows options the extractor does not implement: `multiple`/`attribute`
-        // flatten a nested array into one row per element (yts), and a field's
-        // `remove: <selector>` strips descendant elements before taking text.
-        if get(search, "rows")
-            .is_some_and(|r| get(r, "multiple").is_some() || get(r, "attribute").is_some())
-        {
-            s.insert("rows:flatten".into());
-        }
-        if get(search, "fields")
-            .and_then(Yaml::as_object)
-            .is_some_and(|f| f.values().any(|spec| get(spec, "remove").is_some()))
-        {
-            s.insert("field:remove".into());
-        }
-    }
     if s.is_empty() {
         a.runnable += 1;
     }
@@ -806,7 +802,10 @@ mod tests {
     #[test]
     fn runnable_ids_skips_a_blocked_definition() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
-        assert_eq!(runnable_ids(&dir), vec!["thepiratebay".to_string()]);
+        assert_eq!(
+            runnable_ids(&dir),
+            vec!["thepiratebay".to_string(), "yts".to_string()]
+        );
     }
 
     #[test]
@@ -826,7 +825,7 @@ mod tests {
     fn fixture_1337x_audit_is_pinned() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
         let a = audit_dir(&dir);
-        assert_eq!(a.public, 2, "{:?}", a.errors);
+        assert_eq!(a.public, 3, "{:?}", a.errors);
         let by_id = |id: &str| -> Vec<String> {
             a.defs
                 .iter()

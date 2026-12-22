@@ -6,3 +6,4 @@
   Cloudflare-gated on this host (403 challenge / IPv4 resets), so the snapshot is the fixture source.
 
 - `thepiratebay.yml` + `thepiratebay-apibay-ubuntu.json` — TPB definition and a live `apibay.org/q.php?q=ubuntu&cat=` response (100 rows), fetched 2026-12-22. `apibay.org` is the definition's default `apiurl`; `thepiratebay.org` itself resets on this network.
+- `yts.yml` + `yts-matrix.json` — YTS definition and a live `movies-api.accel.li/api/v2/list_movies.json?query_term=matrix` response (3 movies, 2 torrents in the first), fetched 2026-12-22. Rows use `attribute: torrents` + `multiple: true` and fields reach the parent movie with `..`.
