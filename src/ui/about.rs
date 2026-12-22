@@ -91,31 +91,45 @@ impl App {
                     fs + 1.0,
                 );
                 ui.add_space(SP4);
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-                    ui.add_space(SP7);
-                    for t in Theme::all() {
-                        let col = t.accent_color();
-                        let active = &self.cfg.theme == t;
-                        // One Button widget, not a Frame: a Frame's child UI does
-                        // not report its width to `horizontal_wrapped`, so the row
-                        // ran off-screen instead of wrapping.
-                        ui.add(
-                            egui::Button::new(
-                                RichText::new(t.name())
-                                    .font(FontId::proportional(fs - 1.5))
-                                    .color(col),
-                            )
-                            .fill(tint(col, if active { 45 } else { 20 }))
-                            .stroke(Stroke::new(
-                                if active { 2.0_f32 } else { 1.0_f32 },
-                                tint(col, if active { 220 } else { 90 }),
-                            ))
-                            .corner_radius(R_MD)
-                            .wrap_mode(egui::TextWrapMode::Extend),
-                        );
-                    }
-                });
+                let mut pick: Option<Theme> = None;
+                // Side padding inside the frame so wrapped rows keep the same
+                // left margin (the old leading add_space indented only row 1).
+                egui::Frame::NONE
+                    .inner_margin(margin(SP4, 0.0))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+                            for t in Theme::all() {
+                                let col = t.accent_color();
+                                let active = &self.cfg.theme == t;
+                                // One Button widget, not a Frame: a Frame's child UI does
+                                // not report its width to `horizontal_wrapped`, so the row
+                                // ran off-screen instead of wrapping.
+                                let resp = ui
+                                    .add(
+                                        egui::Button::new(
+                                            RichText::new(t.name())
+                                                .font(FontId::proportional(fs - 1.5))
+                                                .color(col),
+                                        )
+                                        .fill(tint(col, if active { 45 } else { 20 }))
+                                        .stroke(Stroke::new(
+                                            if active { 2.0_f32 } else { 1.0_f32 },
+                                            tint(col, if active { 220 } else { 90 }),
+                                        ))
+                                        .corner_radius(R_MD)
+                                        .wrap_mode(egui::TextWrapMode::Extend),
+                                    )
+                                    .on_hover_text(format!("Switch to {} theme", t.name()));
+                                if resp.clicked() && !active {
+                                    pick = Some(t.clone());
+                                }
+                            }
+                        });
+                    });
+                if let Some(t) = pick {
+                    self.set_theme(t);
+                }
 
                 // Features
                 ui.add_space(SP6);

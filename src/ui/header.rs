@@ -16,7 +16,10 @@ impl App {
                 // cannot share one line once the window is phone-width: the
                 // right-hand layout was left ~0 px and the tab labels clipped
                 // to "arch". Below NARROW_W they get a row each.
-                if narrow(ui.available_width()) {
+                // Below ~980 px the single-row header (logo + six tabs + theme
+                // picker + Settings + status dot) clips RSS/About under the
+                // right-hand controls; use the three-row narrow header instead.
+                if narrow(ui.available_width()) || ui.available_width() < 980.0 {
                     self.header_narrow(ui);
                 } else {
                     self.header_wide(ui);
