@@ -269,6 +269,7 @@ window is egui on Wayland: no accessibility tree, no injected clicks).
 torrentx --search "slow horses" --json --limit 20   # rows as JSON on stdout
 torrentx --search "dune" --indexer knaben           # one source
 torrentx --sources                                  # what a search will hit
+torrentx --audit                                    # Cardigann definition coverage
 ```
 
 | Flag | Does |
@@ -280,6 +281,7 @@ torrentx --sources                                  # what a search will hit
 | `--timeout <secs>` | per-request timeout |
 | `--limit <n>` | keep the first n rows, applied after dedupe |
 | `--json` | one array on stdout; without it, a one-line summary |
+| `--audit` | sync Jackett's Cardigann YAML definitions (cached daily, `--refresh` to force) and report which public ones the clean-room engine covers, by unsupported feature (`--dir <path>` audits a local copy, `--json` for machine output) |
 
 Per-source rows, timings and the **full** failure reason go to stderr, ending
 with `fan-out: 1.28s` — the wall time to compare against, since a fan-out ends

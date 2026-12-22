@@ -28,7 +28,14 @@ fn help_lists_every_flag() {
     let out = Command::new(BIN).arg("--help").output().expect("spawn");
     assert!(out.status.success(), "--help exited {}", out.status);
     let text = String::from_utf8_lossy(&out.stdout);
-    for flag in ["--config", "--minimized", "--search", "--help", "--version"] {
+    for flag in [
+        "--config",
+        "--minimized",
+        "--search",
+        "--help",
+        "--version",
+        "--audit",
+    ] {
         assert!(
             text.contains(flag),
             "--help does not mention {flag}: {text}"

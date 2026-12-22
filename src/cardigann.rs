@@ -1,0 +1,501 @@
+//! Cardigann (Jackett YAML) definitions — the clean-room public-indexer
+//! engine's data source.
+//!
+//! This module syncs the definitions into the user's data dir and audits them
+//! against the subset of the format the engine intends to implement; field
+//! extraction lives here once the audit says what to build.
+//!
+//! The definitions are GPL-2.0 content from Jackett and are fetched at runtime,
+//! never bundled, so the crate stays MIT OR Apache-2.0.
+// serde-saphyr is a safe-Rust YAML parser; serde_yaml_ng pulls unsafe-libyaml
+// (RUSTSEC unmaintained), which cargo deny rejects.
+use serde_json::Value as Yaml;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const LIST_URL: &str =
+    "https://api.github.com/repos/Jackett/Jackett/contents/src/Jackett.Common/Definitions";
+const MAX_AGE_SECS: u64 = 24 * 3600;
+const WORKERS: usize = 8;
+
+/// Filters the MVP engine intends to implement. Anything else makes a
+/// definition un-runnable until it is added — the audit is how demand is
+/// counted instead of guessed.
+const SUPPORTED_FILTERS: &[&str] = &[
+    "re_replace",
+    "replace",
+    "regexp",
+    "dateparse",
+    "append",
+    "prepend",
+    "split",
+    "trim",
+    "tolower",
+    "urldecode",
+    "andmatch",
+    "timeago",
+    "fuzzytime",
+    "validfilename",
+    "querystring",
+    "base64decode",
+    "diacritics",
+];
+/// Template builtins/keywords the MVP renderer handles (paths, selectors and
+/// `text:` are Go templates too, so this is not optional).
+const SUPPORTED_TPL: &[&str] = &["if", "else", "end", "and", "or", "not", "eq", "ne", "join"];
+
+pub fn defs_dir() -> PathBuf {
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+    base.join("torrentx").join("cardigann").join("definitions")
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn count_yml(dir: &Path) -> usize {
+    fs::read_dir(dir)
+        .map(|it| {
+            it.filter_map(|e| e.ok())
+                .filter(|e| e.file_name().to_string_lossy().ends_with(".yml"))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+fn stamp_path(dir: &Path) -> PathBuf {
+    dir.with_file_name("fetched_at")
+}
+
+/// Fetch Jackett's definitions into `defs_dir()` unless the cache is under a
+/// day old. Offline and the dir already has files: keep using the cache.
+pub fn sync_defs(force: bool) -> Result<usize, String> {
+    let dir = defs_dir();
+    let have = count_yml(&dir);
+    let fresh = !force
+        && have > 0
+        && fs::read_to_string(stamp_path(&dir))
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .is_some_and(|t| now_secs().saturating_sub(t) < MAX_AGE_SECS);
+    if fresh {
+        return Ok(have);
+    }
+    match fetch_all(&dir) {
+        Ok(n) => Ok(n),
+        Err(e) if have > 0 => {
+            eprintln!("cardigann: sync failed ({e}); using {have} cached definitions");
+            Ok(have)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn fetch_all(dir: &Path) -> Result<usize, String> {
+    let client = crate::jackett::shared_client();
+    let resp = client
+        .get(LIST_URL)
+        .header("User-Agent", "torrentx")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .map_err(|e| format!("definitions listing: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("definitions listing: HTTP {}", resp.status()));
+    }
+    let listing: Vec<serde_json::Value> = resp
+        .json()
+        .map_err(|e| format!("definitions listing: {e}"))?;
+    let files: Vec<(String, String)> = listing
+        .iter()
+        .filter_map(|e| {
+            let name = e["name"].as_str()?;
+            if !name.ends_with(".yml") {
+                return None;
+            }
+            Some((name.to_string(), e["download_url"].as_str()?.to_string()))
+        })
+        .collect();
+    if files.is_empty() {
+        return Err("definitions listing: no .yml entries".into());
+    }
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+
+    // Scoped threads: every handle is joined by the scope ending, so a dead
+    // worker costs its chunk, not a hang (no watchdog needed).
+    let per = files.len().div_ceil(WORKERS);
+    let results: Vec<Result<usize, String>> = std::thread::scope(|s| {
+        let handles: Vec<_> = files
+            .chunks(per)
+            .map(|chunk| {
+                s.spawn(move || -> Result<usize, String> {
+                    let mut n = 0;
+                    for (name, url) in chunk {
+                        let body = client
+                            .get(url)
+                            .header("User-Agent", "torrentx")
+                            .send()
+                            .and_then(|r| r.error_for_status())
+                            .and_then(|r| r.text())
+                            .map_err(|e| format!("{name}: {e}"))?;
+                        let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+                        fs::write(&tmp, body).map_err(|e| format!("{name}: {e}"))?;
+                        fs::rename(&tmp, dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
+                        n += 1;
+                    }
+                    Ok(n)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err("definition worker panicked".into()))
+            })
+            .collect()
+    });
+    let mut total = 0;
+    for r in results {
+        total += r?;
+    }
+    let _ = fs::write(stamp_path(dir), now_secs().to_string());
+    Ok(total)
+}
+
+pub struct DefAudit {
+    pub id: String,
+    pub unsupported: Vec<String>,
+}
+
+pub struct Audit {
+    pub total: usize,
+    pub public: usize,
+    pub private: usize,
+    pub runnable: usize,
+    pub defs: Vec<DefAudit>,
+    pub errors: Vec<String>,
+}
+
+fn get<'a>(v: &'a Yaml, key: &str) -> Option<&'a Yaml> {
+    v.get(key)
+}
+
+fn classify_filter(name: &str, out: &mut BTreeSet<String>) {
+    if SUPPORTED_FILTERS.contains(&name) {
+        return;
+    }
+    if name == "info_flaresolverr" {
+        out.insert("flaresolverr".into());
+        return;
+    }
+    match name.strip_prefix("info_") {
+        Some(rest) => out.insert(format!("info:{rest}")),
+        None => out.insert(format!("filter:{name}")),
+    };
+}
+
+fn classify_input(ty: &str, out: &mut BTreeSet<String>) {
+    match ty {
+        "text" | "select" | "checkbox" | "password" | "info" | "info_category_8000" => {}
+        "info_flaresolverr" => {
+            out.insert("flaresolverr".into());
+        }
+        other => {
+            out.insert(format!("input:{other}"));
+        }
+    }
+}
+
+fn scan_yaml(v: &Yaml, out: &mut BTreeSet<String>) {
+    match v {
+        Yaml::String(s) => scan_template(s, out),
+        Yaml::Array(seq) => seq.iter().for_each(|x| scan_yaml(x, out)),
+        Yaml::Object(m) => {
+            for (k, val) in m {
+                let key = k.as_str();
+                if key == "settings" {
+                    // `settings:` entries are inputs; their `type:` names the
+                    // widget or a marker (info_flaresolverr = FlareSolverr).
+                    let lists: Vec<&Yaml> = match val {
+                        Yaml::Array(_) => vec![val],
+                        Yaml::Object(groups) => groups.values().collect(),
+                        _ => Vec::new(),
+                    };
+                    for list in lists {
+                        for it in list.as_array().into_iter().flatten() {
+                            if let Some(t) = get(it, "type").and_then(Yaml::as_str) {
+                                classify_input(t, out);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if matches!(key, "filters" | "keywordsfilters") {
+                    if let Some(seq) = val.as_array() {
+                        for it in seq {
+                            if let Some(name) = get(it, "name").and_then(Yaml::as_str) {
+                                classify_filter(name, out);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                scan_yaml(val, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Flag template tokens the MVP renderer does not have: the first token of
+/// every term (start of `{{ }}`, after `(`, after `|`) — those are the
+/// functions. `.Fields`, `$locals`, strings and numbers are skipped.
+fn scan_template(s: &str, out: &mut BTreeSet<String>) {
+    let mut rest = s;
+    while let Some(i) = rest.find("{{") {
+        rest = &rest[i + 2..];
+        let Some(j) = rest.find("}}") else { break };
+        scan_expr(&rest[..j], out);
+        rest = &rest[j + 2..];
+    }
+}
+
+fn scan_expr(expr: &str, out: &mut BTreeSet<String>) {
+    let b: Vec<char> = expr
+        .trim_matches(|c: char| c == '-' || c.is_whitespace())
+        .chars()
+        .collect();
+    let mut expect_fn = true;
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == '"' || c == '`' {
+            let q = c;
+            i += 1;
+            while i < b.len() && b[i] != q {
+                if q == '"' && b[i] == '\\' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            i += 1;
+            expect_fn = false;
+        } else if c == '.' || c == '$' {
+            i += 1;
+            while i < b.len() && (b[i].is_alphanumeric() || b[i] == '_' || b[i] == '.') {
+                i += 1;
+            }
+            expect_fn = false;
+        } else if c.is_ascii_digit() {
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == '.' || b[i] == '_') {
+                i += 1;
+            }
+            expect_fn = false;
+        } else if c == '(' || c == '|' {
+            expect_fn = true;
+            i += 1;
+        } else if c == ')' || c == ',' || c == ':' || c == '=' {
+            i += 1;
+        } else if c.is_alphabetic() || c == '_' {
+            let start = i;
+            while i < b.len() && (b[i].is_alphanumeric() || b[i] == '_') {
+                i += 1;
+            }
+            let w: String = b[start..i].iter().collect();
+            if expect_fn
+                && !SUPPORTED_TPL.contains(&w.as_str())
+                && !matches!(w.as_str(), "true" | "false")
+            {
+                out.insert(format!("tpl:{w}"));
+            }
+            expect_fn = false;
+        } else {
+            i += 1;
+        }
+    }
+}
+
+fn audit_one(dir: &Path, file: &str, a: &mut Audit) {
+    let text = match fs::read_to_string(dir.join(file)) {
+        // torrent-pirat.yml (and a few others) start with a UTF-8 BOM.
+        Ok(t) => t.trim_start_matches('\u{feff}').to_string(),
+        Err(e) => {
+            a.errors.push(format!("{file}: {e}"));
+            return;
+        }
+    };
+    let v: Yaml = match serde_saphyr::from_str(&text) {
+        Ok(v) => v,
+        Err(e) => {
+            a.errors.push(format!("{file}: {e}"));
+            return;
+        }
+    };
+    if get(&v, "type").and_then(Yaml::as_str) != Some("public") {
+        a.private += 1;
+        return;
+    }
+    a.public += 1;
+    let id = get(&v, "id")
+        .and_then(Yaml::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| file.trim_end_matches(".yml").to_string());
+    let mut s = BTreeSet::new();
+    if get(&v, "login").is_some() {
+        s.insert("login".to_string());
+    }
+    if get(&v, "certificates").is_some() {
+        s.insert("certificates".to_string());
+    }
+    scan_yaml(&v, &mut s);
+    if s.is_empty() {
+        a.runnable += 1;
+    }
+    a.defs.push(DefAudit {
+        id,
+        unsupported: s.into_iter().collect(),
+    });
+}
+
+pub fn audit_dir(dir: &Path) -> Audit {
+    let mut a = Audit {
+        total: 0,
+        public: 0,
+        private: 0,
+        runnable: 0,
+        defs: Vec::new(),
+        errors: Vec::new(),
+    };
+    let mut files: Vec<String> = match fs::read_dir(dir) {
+        Ok(it) => it
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".yml"))
+            .collect(),
+        Err(e) => {
+            a.errors.push(format!("{}: {e}", dir.display()));
+            return a;
+        }
+    };
+    files.sort();
+    a.total = files.len();
+    for f in &files {
+        audit_one(dir, f, &mut a);
+    }
+    a.defs.sort_by(|x, y| x.id.cmp(&y.id));
+    a
+}
+
+pub fn run_audit(refresh: bool, json: bool, dir: Option<PathBuf>) -> Result<(), String> {
+    let dir = match dir {
+        Some(d) => d,
+        None => {
+            sync_defs(refresh)?;
+            defs_dir()
+        }
+    };
+    let a = audit_dir(&dir);
+    if json {
+        let rows: Vec<serde_json::Value> = a
+            .defs
+            .iter()
+            .map(|d| {
+                serde_json::json!({
+                    "id": d.id,
+                    "runnable": d.unsupported.is_empty(),
+                    "unsupported": d.unsupported,
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rows).unwrap_or_default()
+        );
+        return Ok(());
+    }
+    println!(
+        "definitions: {} total, {} public, {} runnable ({} private skipped)",
+        a.total, a.public, a.runnable, a.private
+    );
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for d in &a.defs {
+        for u in &d.unsupported {
+            *counts.entry(u.as_str()).or_default() += 1;
+        }
+    }
+    println!("blocked public definitions:");
+    for d in a.defs.iter().filter(|d| !d.unsupported.is_empty()) {
+        println!("  {:<24} {}", d.id, d.unsupported.join(", "));
+    }
+    let mut c: Vec<(&str, usize)> = counts.into_iter().collect();
+    c.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(y.0)));
+    println!("unsupported features (public defs):");
+    for (f, n) in c {
+        println!("  {n:>3}  {f}");
+    }
+    for e in &a.errors {
+        eprintln!("cardigann: {e}");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn audit_text(y: &str) -> Vec<String> {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("tx-cg-{}-{n}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("x.yml"), y).unwrap();
+        let a = audit_dir(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        a.defs
+            .into_iter()
+            .next()
+            .map(|d| d.unsupported)
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn flags_unknown_templates_and_filters_but_not_variables() {
+        let u = audit_text(
+            "id: x\ntype: public\nsearch:\n  paths:\n    - path: '{{ if and (.Keywords) (eq .Config.sort .False) }}a{{ else }}b{{ end }}'\n  rows:\n    selector: '{{ join .Categories \",\" }}'\n  fields:\n    title:\n      selector: a\n      filters:\n        - name: re_replace\n          args: ['a', 'b']\n        - name: frobnicate\n        - name: info_flaresolverr\n",
+        );
+        assert_eq!(
+            u,
+            vec!["filter:frobnicate".to_string(), "flaresolverr".to_string()]
+        );
+    }
+
+    #[test]
+    fn flags_range_and_template_filters() {
+        let u = audit_text(
+            "id: x\ntype: public\nsearch:\n  paths:\n    - path: '{{ range $i, $x := .Result }}{{ $x }}{{ end }}{{ re_replace .K \"a\" \"b\" }}'\n",
+        );
+        assert_eq!(
+            u,
+            vec!["tpl:range".to_string(), "tpl:re_replace".to_string()]
+        );
+    }
+
+    #[test]
+    fn fixture_1337x_audit_is_pinned() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
+        let a = audit_dir(&dir);
+        assert_eq!(a.public, 1, "{:?}", a.errors);
+        // Parsing subset covers every filter 1337x uses; only the Cloudflare
+        // marker (FlareSolverr) blocks a live request.
+        assert_eq!(
+            a.defs[0].unsupported,
+            vec!["flaresolverr".to_string()],
+            "1337x audit changed"
+        );
+    }
+}

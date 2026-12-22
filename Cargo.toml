@@ -43,6 +43,8 @@ open = "5.1"
 dirs = "7"
 url = "2.5"
 quick-xml = { version = "0.42", features = ["escape-html"] }
+# Cardigann YAML definitions (src/cardigann.rs): safe-Rust parser, no unsafe-libyaml.
+serde-saphyr = "3.1"
 # Unix only: `sigaction`/`write` for the SIGTERM watcher (src/term.rs).
 # libc is already in the tree via reqwest; direct dependency so the code does
 # not hand-roll platform-specific sigaction layouts. Android is unix too but
