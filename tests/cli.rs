@@ -83,6 +83,10 @@ fn sources_lists_origins_even_with_jackett_down() {
         text.contains("apibay") && text.contains("built-in"),
         "{text}"
     );
+    assert!(
+        text.contains("cardigann"),
+        "the Cardigann meta-source is not listed: {text}"
+    );
     assert!(text.contains("local def"), "JSON defs not labelled: {text}");
     assert!(err.contains("jackett unreachable"), "no warning: {err}");
     let _ = std::fs::remove_dir_all(&dir);

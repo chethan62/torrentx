@@ -13,7 +13,7 @@ use crate::jackett::{TorrentResult, shared_client, urlenc};
 use std::time::Duration;
 
 /// Native ids, in picker order (first is the fan-out's fallback).
-pub(crate) const NATIVE: [&str; 2] = ["apibay", "knaben"];
+pub(crate) const NATIVE: [&str; 3] = ["apibay", "knaben", "cardigann"];
 
 pub(crate) fn is_native(id: &str) -> bool {
     NATIVE.iter().any(|n| n.eq_ignore_ascii_case(id)) || crate::indexers::find(id).is_some()
@@ -165,6 +165,8 @@ pub(crate) fn fetch(
                 .filter(|r| matches_cat(cat, r.category_desc.as_deref()))
                 .collect())
         }
+        // Every runnable Cardigann definition under one id (src/cardigann/).
+        "cardigann" => crate::cardigann::search_all(query, cat, timeout),
         other => Err(format!("unknown source {other}")),
     }
 }
