@@ -8,6 +8,18 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann XML rows engine (torznab/RSS feeds).** `response.type: xml` is
+  now parsed with a small `quick-xml` tree: rows are elements named by the
+  last component of the rows selector, fields match child tags (namespace
+  prefix ignored, case-insensitive) or `[attr=value]` attribute selectors,
+  and entity refs resolve (`&amp;`, numeric). Supporting pieces: `magnet:`
+  field alias (enclosure url), field `case:` maps (`:contains("720p")` / `*`),
+  row-level `filters` (`andmatch` drops non-matching titles), and the .NET
+  date tokens `ddd`/`zzz` → 35 of 84 public definitions runnable (no `xml`
+  audit block anymore). Live: showrss latest feed + `andmatch`, pornotorrent
+  `brasil` (magnet rows), pandacd answers `total=0` for ubuntu; animetosho
+  403s on the feed host.
+
 - **Cardigann `search.inputs` + audit honesty for the failed definitions.**
   Inputs are now appended as URL query parameters (rendered raw, URL-encoded,
   empty dropped) — 28 of the 41 runnable definitions carry the query only
