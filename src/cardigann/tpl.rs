@@ -57,6 +57,17 @@ impl Ctx<'_> {
         match field {
             "Keywords" | "Query" => Val::Str(self.keywords.to_string()),
             "Categories" => Val::List(self.categories.to_vec()),
+            // Search query fields: `search.inputs` templates read `.Query.Type`
+            // (always `search` here) and the mode-specific slots, all empty.
+            q if q.starts_with("Query.") => Val::Str(if q == "Query.Type" {
+                "search".to_string()
+            } else {
+                String::new()
+            }),
+            // 0magnet's input defaults an empty query to `{{ .Today.Year }}`.
+            "Today.Year" => Val::Str(chrono::Utc::now().format("%Y").to_string()),
+            "Today.Month" => Val::Str(chrono::Utc::now().format("%m").to_string()),
+            "Today.Day" => Val::Str(chrono::Utc::now().format("%d").to_string()),
             "True" => Val::Bool(true),
             "False" => Val::Bool(false),
             _ => Val::Str(String::new()),
@@ -122,7 +133,9 @@ fn tokenize(expr: &str) -> Vec<Tok> {
         } else if c == '.' {
             let start = i + 1;
             i = start;
-            while i < b.len() && (b[i].is_alphanumeric() || b[i] == '_' || b[i] == '.') {
+            while i < b.len()
+                && (b[i].is_alphanumeric() || b[i] == '_' || b[i] == '.' || b[i] == '-')
+            {
                 i += 1;
             }
             out.push(Tok::Field(b[start..i].iter().collect()));
@@ -376,6 +389,28 @@ mod tests {
         let sel = render(rows, &ctx(&with_uploader, &r));
         assert!(sel.contains(":contains(GalaxyRG)"), "{sel}");
         assert_eq!(render(rows, &ctx(&c, &r)), "tr:has(a[href^=\"/torrent/\"])");
+    }
+
+    #[test]
+    fn dashed_config_keys_and_query_fields_resolve() {
+        let c = cfg(&[("api-url", "feed.animetosho.net"), ("disablesort", "false")]);
+        let r = BTreeMap::new();
+        let cx = Ctx {
+            config: &c,
+            keywords: "dune",
+            categories: &[],
+            result: &r,
+        };
+        assert_eq!(
+            render("https://{{ .Config.api-url }}/api/torznab", &cx),
+            "https://feed.animetosho.net/api/torznab"
+        );
+        assert_eq!(render("{{ .Query.Type }}", &cx), "search");
+        assert_eq!(render("{{ .Query.Season }}", &cx), "");
+        assert_eq!(
+            render("{{ if .Keywords }}{{ .Keywords }}{{ else }}x{{ end }}", &cx),
+            "dune"
+        );
     }
 
     #[test]
