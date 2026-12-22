@@ -724,6 +724,23 @@ mod tests {
     }
 
     #[test]
+    fn remove_with_delete_files_sets_delete_files_true() {
+        let (base, seen) = mock("Ok.");
+        let mut q = qbt(base);
+        q.api_key = Some("qbt_0123456789abcdefghijklmnopqr".into());
+        q.remove_torrent("abc123", true).unwrap();
+        let reqs = seen.lock().unwrap().clone();
+        assert_eq!(reqs.len(), 1, "{reqs:?}");
+        assert!(
+            reqs[0].starts_with("POST /api/v2/torrents/delete"),
+            "{}",
+            reqs[0]
+        );
+        assert!(reqs[0].contains("hashes=abc123"), "{}", reqs[0]);
+        assert!(reqs[0].contains("deleteFiles=true"), "{}", reqs[0]);
+    }
+
+    #[test]
     fn torrents_reports_unreadable_json() {
         let (base, _) = mock_torrents("not json");
         let mut q = qbt(base);
