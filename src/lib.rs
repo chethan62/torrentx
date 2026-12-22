@@ -360,45 +360,61 @@ pub(crate) fn act_btn(ui: &mut egui::Ui, label: &str, tip: &str, color: Color32)
 pub(crate) fn svg_btn(ui: &mut egui::Ui, icon: SvgIcon, tip: &str, color: Color32) -> bool {
     let size = egui::vec2(32.0, 28.0);
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-    let rounding = egui::CornerRadius::same(R_SM as u8);
-    let painter = ui.painter_at(rect);
-
-    // Press feedback: shrink the hit surface slightly while held (tactile
-    // confirmation the click registered — interface-design motion rule).
-    let press_scale = if resp.is_pointer_button_down_on() {
-        0.94
-    } else {
-        1.0
-    };
-    let rect = if press_scale < 1.0 {
-        egui::Rect::from_center_size(rect.center(), rect.size() * press_scale)
+    let rounding = egui::CornerRadius::same(R_LG as u8);
+    let press = resp.is_pointer_button_down_on();
+    let rect = if press {
+        egui::Rect::from_center_size(rect.center(), rect.size() * 0.94)
     } else {
         rect
     };
-
-    if resp.hovered() || resp.clicked() {
-        painter.rect_filled(rect, rounding, tint(color, 26));
-    } else {
-        painter.rect_filled(rect, rounding, tint(color, 14));
+    let painter = ui.painter_at(rect);
+    if !ui.is_rect_visible(rect) {
+        return resp.clicked();
     }
+    let hovered = resp.hovered();
+    if !resp.enabled() {
+        return false;
+    }
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let (fill_a, stroke_a) = if press {
+        (46, 155)
+    } else if hovered {
+        (30, 125)
+    } else {
+        (14, 70)
+    };
+    painter.rect_filled(rect, rounding, tint(color, fill_a));
     painter.rect_stroke(
         rect.shrink(0.5),
         rounding,
-        Stroke::new(1.0, tint(color, 70)),
-        egui::StrokeKind::Outside,
+        Stroke::new(1.0, tint(color, stroke_a)),
+        egui::StrokeKind::Inside,
     );
+    if hovered && !press {
+        let sheen = egui::Rect::from_min_size(
+            egui::pos2(rect.left() + 6.0, rect.top() + 1.0),
+            egui::vec2((rect.width() - 12.0).max(0.0), 1.0),
+        );
+        painter.rect_filled(sheen, rounding, tint(Color32::WHITE, 42));
+    }
 
-    // Draw the SVG tinted to the theme color (icon area centered in button).
-    // Lucide uses stroke="currentColor"; resvg renders that black, and egui's
-    // tint multiplies (black × color = black → invisible on dark themes). So
-    // rewrite currentColor→white so tint() yields the actual theme color.
-    let svg_white = icon.svg().replace("currentColor", "#fff");
+    // Draw the SVG tinted to the theme color (icon centered in button).
+    // Child UI, not `ui.put`: `put` would move the parent cursor back into the
+    // button and overlap the next item in the row.
     let icon_size = ICON_LG;
     let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(icon_size, icon_size));
-    let img = egui::Image::from_bytes(icon.uri(), svg_white.into_bytes())
-        .tint(color)
-        .fit_to_exact_size(egui::vec2(icon_size, icon_size));
-    ui.put(icon_rect, img);
+    let tint_col = if press {
+        color.gamma_multiply(0.9)
+    } else {
+        color
+    };
+    // Child UI placed directly at the icon rect. `ui.put`/`scope_builder` both
+    // advance the parent cursor to the child rect (mid-button), so the next row
+    // item would start inside this button and overlap it.
+    let mut icon_ui = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect));
+    icon_ui.add(svg_image(icon, icon_size, tint_col));
 
     resp.on_hover_text(tip).clicked()
 }
@@ -582,8 +598,97 @@ pub(crate) fn v_checkbox(
     response
 }
 
-/// Compact icon + text pill. The complete surface is one native button,
-/// so icon and label share the same hover/focus/click target.
+/// Custom-painted pill button shared by every icon+label action in the app.
+/// Whole surface is one click target with hover fill/stroke boost, top sheen,
+/// press shrink and a pointing-hand cursor.
+fn pill_button(
+    ui: &mut egui::Ui,
+    icon: Option<SvgIcon>,
+    label: &str,
+    color: Color32,
+    enabled: bool,
+    tip: &str,
+) -> bool {
+    let fs = 12.0_f32;
+    let text_col = if enabled {
+        color
+    } else {
+        color.gamma_multiply(0.42)
+    };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), FontId::proportional(fs), text_col);
+    let pad_x = 10.0;
+    let gap = if icon.is_some() { 5.0 } else { 0.0 };
+    let icon_w = if icon.is_some() { ICON_SM } else { 0.0 };
+    let desired = Vec2::new(
+        (pad_x * 2.0 + icon_w + gap + galley.size().x).max(46.0),
+        28.0,
+    );
+    let sense = if enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let (hit, resp) = ui.allocate_exact_size(desired, sense);
+    let press = enabled && resp.is_pointer_button_down_on();
+    let rect = if press {
+        egui::Rect::from_center_size(hit.center(), hit.size() - Vec2::new(1.0, 1.0))
+    } else {
+        hit
+    };
+    if ui.is_rect_visible(rect) {
+        let hovered = enabled && resp.hovered();
+        if hovered {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let (fill_a, stroke_a) = if press {
+            (46, 160)
+        } else if hovered {
+            (30, 125)
+        } else {
+            (16, 85)
+        };
+        let rounding = egui::CornerRadius::same(R_LG as u8);
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, rounding, tint(color, fill_a));
+        painter.rect_stroke(
+            rect.shrink(0.5),
+            rounding,
+            Stroke::new(1.0, tint(color, stroke_a)),
+            egui::StrokeKind::Inside,
+        );
+        if hovered && !press {
+            let sheen = egui::Rect::from_min_size(
+                egui::pos2(rect.left() + 6.0, rect.top() + 1.0),
+                egui::vec2((rect.width() - 12.0).max(0.0), 1.0),
+            );
+            painter.rect_filled(sheen, rounding, tint(Color32::WHITE, 42));
+        }
+        let content_w = icon_w + gap + galley.size().x;
+        let x0 = rect.center().x - content_w / 2.0;
+        if let Some(ic) = icon {
+            let icon_rect = egui::Rect::from_center_size(
+                egui::pos2(x0 + ICON_SM / 2.0, rect.center().y),
+                Vec2::splat(ICON_SM),
+            );
+            // Direct child UI (no `put`/`scope_builder`, which advance the
+            // parent cursor to the icon rect and make the next item overlap).
+            let mut icon_ui = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect));
+            icon_ui.add(svg_image(ic, ICON_SM, text_col));
+        }
+        let text_pos = egui::pos2(x0 + icon_w + gap, rect.center().y - galley.size().y / 2.0);
+        painter.galley(text_pos, galley, text_col);
+    }
+    let resp = if tip.is_empty() {
+        resp
+    } else {
+        resp.on_hover_text(tip)
+    };
+    enabled && resp.clicked()
+}
+
+/// Compact icon + text pill. The complete surface is one click target.
 pub(crate) fn icon_text_btn(
     ui: &mut egui::Ui,
     icon: SvgIcon,
@@ -591,20 +696,7 @@ pub(crate) fn icon_text_btn(
     color: Color32,
     enabled: bool,
 ) -> bool {
-    ui.add_enabled(
-        enabled,
-        egui::Button::image_and_text(
-            svg_image(icon, ICON_SM, color),
-            RichText::new(label)
-                .font(FontId::proportional(12.0))
-                .color(color),
-        )
-        .fill(tint(color, 14))
-        .stroke(Stroke::new(1.0, tint(color, 70)))
-        .corner_radius(R_LG)
-        .min_size(Vec2::new(0.0, 28.0)),
-    )
-    .clicked()
+    pill_button(ui, Some(icon), label, color, enabled, "")
 }
 
 /// Compact icon + label action button with tooltip (row actions, toolbars).
@@ -616,21 +708,7 @@ pub(crate) fn action_icon_btn(
     enabled: bool,
     tip: &str,
 ) -> bool {
-    ui.add_enabled(
-        enabled,
-        egui::Button::image_and_text(
-            svg_image(icon, ICON_SM, color),
-            RichText::new(label)
-                .font(FontId::proportional(12.0))
-                .color(color),
-        )
-        .fill(tint(color, 16))
-        .stroke(Stroke::new(1.0_f32, tint(color, 90)))
-        .corner_radius(R_LG)
-        .min_size(Vec2::new(0.0, 26.0)),
-    )
-    .on_hover_text(tip)
-    .clicked()
+    pill_button(ui, Some(icon), label, color, enabled, tip)
 }
 
 /// Icon + label as ONE clickable pill — the whole tab, not just its text.

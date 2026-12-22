@@ -15,6 +15,9 @@ versions follow [SemVer](https://semver.org/).
   downloaded files); new `qbittorrent::torrents()/pause()/resume()/remove_torrent()` API.
   Icon-labelled row actions, a glass table card, rounded progress bars, and a
   tab-aware status bar (qBittorrent connection, favorites, feeds, watches).
+- UI: shared custom-painted pill and icon buttons across all tabs — hover/press
+  states, top sheen, press shrink, pointing-hand cursor, consistent rounding;
+  fixed icon-button cursor advance that overlapped pagination labels.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
