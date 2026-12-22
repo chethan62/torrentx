@@ -19,7 +19,9 @@ versions follow [SemVer](https://semver.org/).
   states, top sheen, press shrink, pointing-hand cursor, consistent rounding;
   fixed icon-button cursor advance that overlapped pagination labels.
 - UI: About theme swatches wrap cleanly across rows at narrow window widths
-  instead of clipping into a single vertical-letter column.
+  instead of clipping into a single vertical-letter column; swatches are now
+  clickable and switch+save the theme. Header switches to its compact 3-row
+  layout below 980 px so tabs/controls no longer overlap.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
