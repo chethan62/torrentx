@@ -7,6 +7,15 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+
+- **`--audit`: Cardigann definition coverage.** Syncs Jackett's public YAML
+  definitions into `~/.local/share/torrentx/cardigann/` (daily cache,
+  `--refresh` to force) and reports which public ones the clean-room engine's
+  subset can run, naming the blocking feature (`flaresolverr`, `tpl:range`,
+  `tpl:re_replace`, `login`, `certificates`, unknown filters). Measured on the
+  current 591 definitions: 84 public, 42 runnable. `--json` and `--dir <path>`
+  for tests/fixtures. Adds `serde-saphyr` (safe-Rust YAML; `serde_yaml_ng`
+  pulls `unsafe-libyaml`, refused by cargo-deny).
 - **Downloads** tab: live qBittorrent torrent list (Name, Size, Progress,
   State, ↓/↑ speeds, ETA) with 5 s auto-refresh, Refresh button, empty/loading/
   error states, a tab count badge, and per-row **Pause / Resume / Remove**

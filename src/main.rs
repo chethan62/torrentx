@@ -11,11 +11,12 @@ fn main() -> eframe::Result<()> {
     // in, since the egui window can't be driven on Wayland.
     // Only the search flags: --help/--version keep their existing single
     // implementation in `run()`, which the CLI test pins.
-    if argv
-        .iter()
-        .skip(1)
-        .any(|a| matches!(a.as_str(), "--search" | "-s" | "--sources" | "--json"))
-    {
+    if argv.iter().skip(1).any(|a| {
+        matches!(
+            a.as_str(),
+            "--search" | "-s" | "--sources" | "--json" | "--audit"
+        )
+    }) {
         match torrentx::run_cli(argv) {
             Ok(()) => return Ok(()),
             Err(e) => {

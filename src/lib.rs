@@ -5,6 +5,7 @@
 #[cfg(target_os = "android")]
 mod android_backup;
 mod app;
+mod cardigann;
 mod config;
 mod conncheck;
 mod filters;
@@ -1251,6 +1252,9 @@ torrentx — search every configured source without opening the window
   torrentx --search <query> [--indexer <id>] [--cat <name>] [--timeout <secs>]
                             [--limit <n>] [--json]
   torrentx --sources        List what a search will hit, and where each comes from
+  torrentx --audit [--refresh] [--dir <path>] [--json]
+                            Sync Jackett's Cardigann definitions and report which
+                            ones the built-in public-indexer subset covers
 
 --json prints one array of rows on stdout, otherwise a one-line summary.
 Per-source rows, timings and full failure reasons go to stderr.
@@ -1271,6 +1275,10 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
         None::<u64>,
     );
     let mut want_sources = false;
+    let mut want_audit = false;
+    let mut refresh = false;
+    let mut audit_dir: Option<std::path::PathBuf> = None;
+    let mut json = false;
     let mut limit: Option<usize> = None;
     let mut it = argv.iter().skip(1);
     while let Some(a) = it.next() {
@@ -1287,14 +1295,20 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
                     config::set_config_override(std::path::PathBuf::from(p));
                 }
             }
-            "--json" => {}
+            "--json" => json = true,
             "--sources" => want_sources = true,
+            "--audit" => want_audit = true,
+            "--refresh" => refresh = true,
+            "--dir" => audit_dir = it.next().map(std::path::PathBuf::from),
             "--help" | "-h" => {
                 println!("{CLI_USAGE}");
                 return Ok(());
             }
             other => return Err(format!("unknown argument `{other}`\n\n{CLI_USAGE}")),
         }
+    }
+    if want_audit {
+        return cardigann::run_audit(refresh, json, audit_dir);
     }
     if want_sources {
         return print_sources();
@@ -1583,6 +1597,7 @@ fn run() -> eframe::Result<()> {
              --json            Rows as one array on stdout (else a one-line summary)\n  \
              --indexer <id>    Restrict --search to one source (repeatable)\n  \
              --limit <n>       Keep the first n rows after dedupe\n  \
+             --audit           Sync Jackett's definitions and report coverage (--refresh, --dir)\n  \
              -h, --help        Print this help and exit\n  \
              -V, --version     Print the version and exit\n",
             env!("CARGO_PKG_VERSION")
