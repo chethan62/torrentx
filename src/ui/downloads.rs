@@ -504,34 +504,38 @@ impl App {
                     delete_files = !delete_files;
                 }
                 ui.add_space(if has_files { SP4 } else { SP2 });
-                ui.horizontal(|ui| {
-                    if outline_btn(ui, "Cancel", pal.sub) {
-                        cancel = true;
-                    }
-                    ui.add_space(SP2);
-                    let col = if delete_files { pal.red } else { pal.accent };
-                    let label = if delete_files {
-                        "Remove + delete files"
-                    } else {
-                        "Remove torrent"
-                    };
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new(label)
-                                    .font(FontId::proportional(fs))
-                                    .color(col),
+                ui.allocate_ui_with_layout(
+                    Vec2::new(ui.available_width(), 30.0),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        let col = if delete_files { pal.red } else { pal.accent };
+                        let label = if delete_files {
+                            "Remove + delete files"
+                        } else {
+                            "Remove torrent"
+                        };
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(label)
+                                        .font(FontId::proportional(fs))
+                                        .color(col),
+                                )
+                                .fill(tint(col, 30))
+                                .stroke(Stroke::new(1.0, tint(col, 160)))
+                                .corner_radius(R_LG)
+                                .min_size(Vec2::new(140.0, 30.0)),
                             )
-                            .fill(tint(col, 30))
-                            .stroke(Stroke::new(1.0, tint(col, 160)))
-                            .corner_radius(R_LG)
-                            .min_size(Vec2::new(140.0, 30.0)),
-                        )
-                        .clicked()
-                    {
-                        confirm = true;
-                    }
-                });
+                            .clicked()
+                        {
+                            confirm = true;
+                        }
+                        ui.add_space(SP3);
+                        if outline_btn(ui, "Cancel", pal.sub) {
+                            cancel = true;
+                        }
+                    },
+                );
             });
         if let Some(p) = self.downloads.pending_remove.as_mut() {
             p.delete_files = delete_files;
