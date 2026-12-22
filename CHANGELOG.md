@@ -9,9 +9,15 @@ versions follow [SemVer](https://semver.org/).
 ### Added
 - **Downloads** tab: live qBittorrent torrent list (Name, Size, Progress,
   State, ↓/↑ speeds, ETA) with 5 s auto-refresh, Refresh button, empty/loading/
-  error states, a tab count badge, and per-row **Pause / Resume** buttons
-  (qBittorrent `stop`/`start`, falling back to `pause`/`resume` on older
-  servers); new `qbittorrent::torrents()/pause()/resume()` API.
+  error states, a tab count badge, and per-row **Pause / Resume / Remove**
+  buttons (qBittorrent `stop`/`start`, falling back to `pause`/`resume` on
+  older servers; Remove deletes the torrent from qBittorrent and keeps
+  downloaded files); new `qbittorrent::torrents()/pause()/resume()/remove_torrent()` API.
+  Icon-labelled row actions, a glass table card, rounded progress bars, and a
+  tab-aware status bar (qBittorrent connection, favorites, feeds, watches).
+- UI: shared custom-painted pill and icon buttons across all tabs — hover/press
+  states, top sheen, press shrink, pointing-hand cursor, consistent rounding;
+  fixed icon-button cursor advance that overlapped pagination labels.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
