@@ -70,6 +70,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Downloads: the table is now sized to the scroll area's inner width minus
+  the column gaps and scrollbar reserve, so at ~1084 px the horizontal
+  scrollbar is gone and the Remove button is fully visible; the fixed columns
+  were also tightened (Size/Progress/State/speed/ETA/Actions) so Name stays
+  readable at the default window instead of collapsing to an ellipsis.
 - qBittorrent: an explicit localhost `qbittorrent_url` (e.g. `http://localhost:8080`)
   now reuses the matching native config's WebUI API key / localhost bypass
   quietly, so selecting the native config connects without raw-password login

@@ -46,7 +46,7 @@ fn table_viewport_h(available: f32) -> f32 {
 /// MUST share this number: fitting to `viewport - bar` alone made the columns
 /// 20 pt wider than the scroll area, which clipped the `Actions` header to
 /// `Action:` at 412 pt while every unit test still passed.
-fn table_width_budget(viewport_w: f32, scroll_bar_w: f32) -> f32 {
+pub(crate) fn table_width_budget(viewport_w: f32, scroll_bar_w: f32) -> f32 {
     (viewport_w - scroll_bar_w - HSCROLL_ROOM).max(1.0)
 }
 
