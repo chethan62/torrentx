@@ -1069,6 +1069,8 @@ pub(crate) enum DownloadMsg {
 pub(crate) struct PendingRemove {
     pub(crate) hash: String,
     pub(crate) name: String,
+    /// True when the torrent has any downloaded data (checkbox is hidden otherwise).
+    pub(crate) has_files: bool,
     /// User opted to delete the downloaded data along with the torrent.
     pub(crate) delete_files: bool,
 }

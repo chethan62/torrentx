@@ -259,7 +259,7 @@ impl App {
         let rows = self.downloads.rows.clone();
         let acting = self.downloads.acting.clone();
         let mut act: Option<(String, DownloadAct)> = None;
-        let mut want_remove: Option<(String, String)> = None;
+        let mut want_remove: Option<(String, String, bool)> = None;
         // <900 px drops upload/ETA; <700 px drops Size/State/speed too, so
         // Name + Progress + Pause/Remove still fit on a phone-width window
         // instead of hiding the actions past a horizontal scroll.
@@ -421,7 +421,11 @@ impl App {
                                             !busy,
                                             "Remove torrent from qBittorrent…",
                                         ) {
-                                            want_remove = Some((t.hash.clone(), t.name.clone()));
+                                            want_remove = Some((
+                                                t.hash.clone(),
+                                                t.name.clone(),
+                                                t.progress > 0.0,
+                                            ));
                                         }
                                     });
                                 });
@@ -433,10 +437,11 @@ impl App {
         if let Some((hash, act)) = act {
             self.spawn_download_action(hash, act);
         }
-        if let Some((hash, name)) = want_remove {
+        if let Some((hash, name, has_files)) = want_remove {
             self.downloads.pending_remove = Some(PendingRemove {
                 hash,
                 name,
+                has_files,
                 delete_files: false,
             });
         }
@@ -451,7 +456,8 @@ impl App {
         };
         let hash = p.hash.clone();
         let name = p.name.clone();
-        let mut delete_files = p.delete_files;
+        let has_files = p.has_files;
+        let mut delete_files = has_files && p.delete_files;
         let pal = self.pal.clone();
         let fs = self.cfg.font_size;
         let mut cancel = false;
@@ -486,17 +492,18 @@ impl App {
                     fs,
                 );
                 ui.add_space(SP3);
-                if v_checkbox(
-                    ui,
-                    delete_files,
-                    "Also delete the downloaded files from disk",
-                    pal.red,
-                )
-                .clicked()
+                if has_files
+                    && v_checkbox(
+                        ui,
+                        delete_files,
+                        "Also delete the downloaded files from disk",
+                        pal.red,
+                    )
+                    .clicked()
                 {
                     delete_files = !delete_files;
                 }
-                ui.add_space(SP4);
+                ui.add_space(if has_files { SP4 } else { SP2 });
                 ui.horizontal(|ui| {
                     if outline_btn(ui, "Cancel", pal.sub) {
                         cancel = true;
