@@ -906,21 +906,8 @@ impl App {
                         }
                     }
                     "qb" => {
-                        if let (Some(m), Some(q)) = (
-                            r.magnet_uri.clone(),
-                            crate::qbittorrent::Qbt::from_cfg(&self.cfg),
-                        ) {
-                            self.toast("Sending to qBittorrent…", self.pal.accent);
-                            let tx = self.net.qbt_tx.clone();
-                            std::thread::spawn(move || {
-                                let res = q.add_magnet(&m);
-                                let _ = tx.send(res);
-                                // The UI loop parks between events; without this the
-                                // toast waits for the user to move the mouse.
-                                crate::wake_ui();
-                            });
-                        } else if r.magnet_uri.is_some() {
-                            self.toast(&crate::qbittorrent::not_configured_hint(), self.pal.sub);
+                        if let Some(m) = r.magnet_uri.clone() {
+                            self.send_magnet_to_qbt(&m);
                         }
                     }
                     "copy" => {

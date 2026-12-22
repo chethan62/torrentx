@@ -68,6 +68,7 @@ impl App {
         let mut remove: Option<usize> = None;
         let mut open_mag: Option<String> = None;
         let mut open_link: Option<String> = None;
+        let mut send_qbt: Option<String> = None;
         let fq = self.ui.fav_search.to_lowercase();
 
         egui::ScrollArea::vertical().show(ui, |ui| {
@@ -138,9 +139,9 @@ impl App {
                     let ui = &mut content;
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            // Never negative — actions row takes ~130px;
+                            // Never negative — actions row takes ~146px;
                             // at very narrow widths let the title wrap.
-                            ui.set_min_width((ui.available_width() - 130.0).max(60.0));
+                            ui.set_min_width((ui.available_width() - 146.0).max(60.0));
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(&fav.title)
@@ -176,6 +177,16 @@ impl App {
                             {
                                 open_mag = fav.magnet.clone();
                             }
+                            if fav.magnet.as_deref().map(is_magnet).unwrap_or(false)
+                                && svg_btn(
+                                    ui,
+                                    SvgIcon::Send,
+                                    "Send to qBittorrent",
+                                    self.pal.accent,
+                                )
+                            {
+                                send_qbt = fav.magnet.clone();
+                            }
                             if fav.link.is_some()
                                 && svg_btn(
                                     ui,
@@ -205,6 +216,9 @@ impl App {
                 self.toast(crate::OPEN_FAILED, self.pal.red);
             }
             self.toast("Opening magnet…", self.pal.accent);
+        }
+        if let Some(m) = send_qbt {
+            self.send_magnet_to_qbt(&m);
         }
         if let Some(l) = open_link {
             if !safe_open(l) {

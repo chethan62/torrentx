@@ -24,6 +24,8 @@ versions follow [SemVer](https://semver.org/).
   layout below 980 px so tabs/controls no longer overlap.
 - UI: Downloads table switches to compact columns below 900 px (drops upload
   and ETA so Pause/Remove actions stay on-screen without horizontal scroll).
+- Favorites: each row now has a Send to qBittorrent action (shared with the
+  Search detail panel and results context menu).
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,

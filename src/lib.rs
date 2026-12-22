@@ -444,6 +444,7 @@ pub(crate) enum SvgIcon {
     Check,
     Pause,
     Trash,
+    Send,
 }
 
 impl SvgIcon {
@@ -472,6 +473,7 @@ impl SvgIcon {
             SvgIcon::Check => "bytes://tx/check.svg",
             SvgIcon::Pause => "bytes://tx/pause.svg",
             SvgIcon::Trash => "bytes://tx/trash-2.svg",
+            SvgIcon::Send => "bytes://tx/send.svg",
         }
     }
     fn svg(&self) -> &'static str {
@@ -499,6 +501,7 @@ impl SvgIcon {
             SvgIcon::Check => include_str!("../assets/icons/check.svg"),
             SvgIcon::Pause => include_str!("../assets/icons/pause.svg"),
             SvgIcon::Trash => include_str!("../assets/icons/trash-2.svg"),
+            SvgIcon::Send => include_str!("../assets/icons/send.svg"),
         }
     }
 }

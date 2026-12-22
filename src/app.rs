@@ -1577,6 +1577,23 @@ impl App {
         let _ = save_cfg(&self.cfg);
     }
 
+    /// Send a magnet link to the configured qBittorrent instance on a worker
+    /// thread; the result arrives on `net.qbt_rx` as a toast.
+    pub(crate) fn send_magnet_to_qbt(&mut self, magnet: &str) {
+        let Some(q) = crate::qbittorrent::Qbt::from_cfg(&self.cfg) else {
+            self.toast(&crate::qbittorrent::not_configured_hint(), self.pal.sub);
+            return;
+        };
+        let m = magnet.to_string();
+        self.toast("Sending to qBittorrent…", self.pal.accent);
+        let tx = self.net.qbt_tx.clone();
+        std::thread::spawn(move || {
+            let res = q.add_magnet(&m);
+            let _ = tx.send(res);
+            crate::wake_ui();
+        });
+    }
+
     // ── RSS helpers ───────────────────────────────────────────────────────
 
     pub(crate) fn sync_rss_configs(&mut self) {
