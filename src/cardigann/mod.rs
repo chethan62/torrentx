@@ -9,6 +9,9 @@
 //! never bundled, so the crate stays MIT OR Apache-2.0.
 // serde-saphyr is a safe-Rust YAML parser; serde_yaml_ng pulls unsafe-libyaml
 // (RUSTSEC unmaintained), which cargo deny rejects.
+pub mod extract;
+pub mod tpl;
+
 use serde_json::Value as Yaml;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -39,8 +42,6 @@ const SUPPORTED_FILTERS: &[&str] = &[
     "fuzzytime",
     "validfilename",
     "querystring",
-    "base64decode",
-    "diacritics",
 ];
 /// Template builtins/keywords the MVP renderer handles (paths, selectors and
 /// `text:` are Go templates too, so this is not optional).
@@ -167,6 +168,7 @@ fn fetch_all(dir: &Path) -> Result<usize, String> {
     Ok(total)
 }
 
+#[derive(Clone)]
 pub struct DefAudit {
     pub id: String,
     pub unsupported: Vec<String>,
@@ -320,6 +322,33 @@ fn scan_expr(expr: &str, out: &mut BTreeSet<String>) {
     }
 }
 
+/// Option defaults a definition declares in `settings:`, as template text.
+/// `{{ .Config.x }}` renders these; a missing key renders empty (and an empty
+/// `.Config.x` is what an `if` treats as false).
+pub fn config_defaults(def: &Yaml) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    let lists: Vec<&Yaml> = match get(def, "settings") {
+        Some(Yaml::Array(_)) => vec![get(def, "settings").unwrap()],
+        Some(Yaml::Object(groups)) => groups.values().collect(),
+        _ => Vec::new(),
+    };
+    for list in lists {
+        for it in list.as_array().into_iter().flatten() {
+            let Some(name) = get(it, "name").and_then(Yaml::as_str) else {
+                continue;
+            };
+            let val = match get(it, "default") {
+                Some(Yaml::String(s)) => s.clone(),
+                Some(Yaml::Bool(b)) => b.to_string(),
+                Some(Yaml::Number(n)) => n.to_string(),
+                _ => continue,
+            };
+            out.insert(name.to_string(), val);
+        }
+    }
+    out
+}
+
 fn audit_one(dir: &Path, file: &str, a: &mut Audit) {
     let text = match fs::read_to_string(dir.join(file)) {
         // torrent-pirat.yml (and a few others) start with a UTF-8 BOM.
@@ -444,6 +473,108 @@ pub fn run_audit(refresh: bool, json: bool, dir: Option<PathBuf>) -> Result<(), 
     Ok(())
 }
 
+/// Picker label → the ids the definition's `caps.categories` lists for it.
+/// `All` (or an unknown label) asks for no category, never zero rows.
+fn cat_ids(def: &Yaml, cat: &str) -> Vec<String> {
+    if cat.is_empty() || cat.eq_ignore_ascii_case("all") {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let Some(list) = get(def, "caps")
+        .and_then(|c| get(c, "categories"))
+        .and_then(Yaml::as_array)
+    else {
+        return out;
+    };
+    for c in list {
+        let name = get(c, "name").and_then(Yaml::as_str).unwrap_or_default();
+        if name.eq_ignore_ascii_case(cat) {
+            if let Some(id) = get(c, "id").and_then(Yaml::as_str) {
+                out.push(id.to_string());
+            }
+            for sub in get(c, "subcategories")
+                .and_then(Yaml::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let Some(id) = get(sub, "id").and_then(Yaml::as_str) {
+                    out.push(id.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Search one public definition end to end: render path 0, fetch, extract.
+/// This is the spike's live hook — the fan-out meta-source will call the same
+/// three steps per definition.
+pub fn search_one(
+    id: &str,
+    keywords: &str,
+    cat: &str,
+) -> Result<Vec<crate::jackett::TorrentResult>, String> {
+    let path = defs_dir().join(format!("{id}.yml"));
+    if !path.exists() {
+        sync_defs(false)?;
+    }
+    let text = fs::read_to_string(&path).map_err(|e| format!("{id}: {e}"))?;
+    let def: Yaml = serde_saphyr::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|e| format!("{id}: {e}"))?;
+    if get(&def, "type").and_then(Yaml::as_str) != Some("public") {
+        return Err(format!(
+            "{id}: only `type: public` definitions are supported"
+        ));
+    }
+    let cfg = config_defaults(&def);
+    let cats = cat_ids(&def, cat);
+    let kw = crate::jackett::urlenc(keywords);
+    let p = extract::render_path(&def, 0, &cfg, &kw, &cats)
+        .ok_or_else(|| format!("{id}: no search path"))?;
+    let base = get(&def, "links")
+        .and_then(Yaml::as_array)
+        .and_then(|l| l.first())
+        .and_then(Yaml::as_str)
+        .unwrap_or("")
+        .trim_end_matches('/')
+        .to_string();
+    let url = if p.starts_with("http") {
+        p
+    } else {
+        format!("{base}/{}", p.trim_start_matches('/'))
+    };
+    let client = crate::jackett::shared_client();
+    let mut req = client
+        .get(&url)
+        .timeout(std::time::Duration::from_secs(20))
+        .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) torrentx");
+    if let Some(headers) = get(&def, "search")
+        .and_then(|s| get(s, "headers"))
+        .and_then(Yaml::as_object)
+    {
+        for (k, v) in headers {
+            let ctxv = tpl::Ctx {
+                config: &cfg,
+                keywords: &kw,
+                categories: &cats,
+                result: &std::collections::BTreeMap::new(),
+            };
+            req = req.header(k, tpl::render(&extract::yz(v), &ctxv));
+        }
+    }
+    let body = req
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.text())
+        .map_err(|e| format!("{id}: {e}"))?;
+    let name = get(&def, "name").and_then(Yaml::as_str).unwrap_or(id);
+    let rows = extract::extract(&def, &body, &cfg, keywords, &cats);
+    Ok(rows
+        .iter()
+        .filter_map(|f| extract::to_result(&def, f, name, &base))
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -489,13 +620,24 @@ mod tests {
     fn fixture_1337x_audit_is_pinned() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
         let a = audit_dir(&dir);
-        assert_eq!(a.public, 1, "{:?}", a.errors);
+        assert_eq!(a.public, 2, "{:?}", a.errors);
+        let by_id = |id: &str| -> Vec<String> {
+            a.defs
+                .iter()
+                .find(|d| d.id == id)
+                .map(|d| d.unsupported.clone())
+                .unwrap_or_default()
+        };
         // Parsing subset covers every filter 1337x uses; only the Cloudflare
         // marker (FlareSolverr) blocks a live request.
         assert_eq!(
-            a.defs[0].unsupported,
+            by_id("1337x"),
             vec!["flaresolverr".to_string()],
             "1337x audit changed"
+        );
+        assert!(
+            by_id("thepiratebay").is_empty(),
+            "thepiratebay is the runnable smoke target"
         );
     }
 }
