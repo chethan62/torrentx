@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::app::{App, DownloadAct, DownloadMsg, PendingRemove};
+use crate::app::{App, DlSort, DownloadAct, DownloadMsg, PendingRemove};
 use crate::qbittorrent::Qbt;
 use std::time::{Duration, Instant};
 
@@ -61,6 +61,30 @@ fn state_color(state: &str, pal: &Pal) -> Color32 {
 /// Paused/stopped states show a Resume button; everything else shows Pause.
 pub(crate) fn is_paused(state: &str) -> bool {
     matches!(state, "pausedDL" | "pausedUP" | "stoppedDL" | "stoppedUP")
+}
+
+/// First-click direction: text sorts A→Z, numbers/ETA sort most-useful first.
+fn default_desc(col: DlSort) -> bool {
+    !matches!(col, DlSort::Name | DlSort::State | DlSort::Eta)
+}
+
+/// Stable sort of the torrent list by one column.
+pub(crate) fn sort_downloads(rows: &mut [crate::qbittorrent::QbtTorrent], col: DlSort, desc: bool) {
+    rows.sort_by(|a, b| {
+        let ord = match col {
+            DlSort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+            DlSort::Size => a.size.cmp(&b.size),
+            DlSort::Progress => a
+                .progress
+                .partial_cmp(&b.progress)
+                .unwrap_or(std::cmp::Ordering::Equal),
+            DlSort::State => a.state.cmp(&b.state),
+            DlSort::Dl => a.dlspeed.cmp(&b.dlspeed),
+            DlSort::Up => a.upspeed.cmp(&b.upspeed),
+            DlSort::Eta => a.eta.cmp(&b.eta),
+        };
+        if desc { ord.reverse() } else { ord }
+    });
 }
 
 impl App {
@@ -256,7 +280,12 @@ impl App {
 
         ui.add_space(SP3);
         let pal = self.pal.clone();
-        let rows = self.downloads.rows.clone();
+        let mut rows = self.downloads.rows.clone();
+        if let Some(col) = self.downloads.sort_col {
+            sort_downloads(&mut rows, col, self.downloads.sort_desc);
+        }
+        let (s_col, s_dir) = (self.downloads.sort_col, self.downloads.sort_desc);
+        let mut new_sort: Option<DlSort> = None;
         let acting = self.downloads.acting.clone();
         let mut act: Option<(String, DownloadAct)> = None;
         let mut want_remove: Option<(String, String, bool)> = None;
@@ -303,23 +332,50 @@ impl App {
                     }
                     let actions_w = if phone || compact { 172.0 } else { 196.0 };
                     let tb = tb.column(Column::exact(actions_w));
-                    let mut heads = vec!["Name"];
+                    let mut heads: Vec<(Option<DlSort>, &str)> = vec![(Some(DlSort::Name), "Name")];
                     if !phone {
-                        heads.push("Size");
+                        heads.push((Some(DlSort::Size), "Size"));
                     }
-                    heads.push("Progress");
+                    heads.push((Some(DlSort::Progress), "Progress"));
                     if !phone {
-                        heads.push("State");
-                        heads.push("↓");
+                        heads.push((Some(DlSort::State), "State"));
+                        heads.push((Some(DlSort::Dl), "↓"));
                     }
                     if !phone && !compact {
-                        heads.extend(["↑", "ETA"]);
+                        heads.extend([(Some(DlSort::Up), "↑"), (Some(DlSort::Eta), "ETA")]);
                     }
-                    heads.push("Actions");
+                    heads.push((None, "Actions"));
                     tb.header(30.0, |mut header| {
-                        for h in heads {
+                        for (col, h) in heads {
                             header.col(|ui| {
-                                lbl(ui, h, pal.sub, fs - 2.0);
+                                let Some(col) = col else {
+                                    lbl(ui, h, pal.sub, fs - 2.0);
+                                    return;
+                                };
+                                let on = s_col == Some(col);
+                                let resp = ui.interact(
+                                    ui.max_rect(),
+                                    egui::Id::unique(("dl_sort_hdr", h)),
+                                    egui::Sense::click(),
+                                );
+                                if resp.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                }
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = SP1;
+                                    lbl(ui, h, if on { pal.accent } else { pal.sub }, fs - 2.0);
+                                    if on {
+                                        let icon = if s_dir {
+                                            SvgIcon::SortDesc
+                                        } else {
+                                            SvgIcon::SortAsc
+                                        };
+                                        svg_icon(ui, icon, ICON_XS, pal.accent);
+                                    }
+                                });
+                                if resp.clicked() {
+                                    new_sort = Some(col);
+                                }
                             });
                         }
                     })
@@ -434,6 +490,14 @@ impl App {
                     });
                 });
         });
+        if let Some(col) = new_sort {
+            if self.downloads.sort_col == Some(col) {
+                self.downloads.sort_desc = !self.downloads.sort_desc;
+            } else {
+                self.downloads.sort_col = Some(col);
+                self.downloads.sort_desc = default_desc(col);
+            }
+        }
         if let Some((hash, act)) = act {
             self.spawn_download_action(hash, act);
         }
@@ -614,5 +678,44 @@ mod tests {
         assert_eq!(t.state, "");
         assert_eq!(t.size, 0);
         assert!((t.progress - 0.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn sort_downloads_orders_each_column_both_ways() {
+        let mk = |name: &str, size: u64, progress: f64, eta: i64| QbtTorrent {
+            hash: name.to_string(),
+            name: name.to_string(),
+            size,
+            progress,
+            state: "downloading".to_string(),
+            dlspeed: size / 10,
+            upspeed: size / 100,
+            eta,
+        };
+        let base = vec![
+            mk("bravo.mkv", 300, 0.5, 120),
+            mk("Alpha.mkv", 100, 0.9, 10),
+            mk("charlie.mkv", 200, 0.1, 8640000),
+        ];
+        let mut v = base.clone();
+        sort_downloads(&mut v, DlSort::Name, false);
+        assert_eq!(v[0].name, "Alpha.mkv");
+        assert_eq!(v[2].name, "charlie.mkv");
+        let mut v = base.clone();
+        sort_downloads(&mut v, DlSort::Progress, true);
+        assert!((v[0].progress - 0.9).abs() < 1e-9);
+        assert!((v[2].progress - 0.1).abs() < 1e-9);
+        let mut v = base.clone();
+        sort_downloads(&mut v, DlSort::Eta, false);
+        assert_eq!(v[0].eta, 10);
+        assert_eq!(v[2].eta, 8640000);
+        let mut v = base.clone();
+        sort_downloads(&mut v, DlSort::Size, true);
+        assert_eq!(v[0].size, 300);
+        // First click: text A→Z, numbers/ETA most-useful-first.
+        assert!(!default_desc(DlSort::Name));
+        assert!(!default_desc(DlSort::Eta));
+        assert!(default_desc(DlSort::Progress));
+        assert!(default_desc(DlSort::Dl));
     }
 }
