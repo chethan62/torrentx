@@ -87,6 +87,23 @@ pub(crate) fn sort_downloads(rows: &mut [crate::qbittorrent::QbtTorrent], col: D
     });
 }
 
+/// Filter torrents by a case-insensitive substring of name or state label.
+pub(crate) fn filter_downloads(
+    rows: &[crate::qbittorrent::QbtTorrent],
+    query: &str,
+) -> Vec<crate::qbittorrent::QbtTorrent> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return rows.to_vec();
+    }
+    rows.iter()
+        .filter(|t| {
+            t.name.to_lowercase().contains(&q) || state_label(&t.state).to_lowercase().contains(&q)
+        })
+        .cloned()
+        .collect()
+}
+
 /// Fitted Downloads-table width and the Name column floor. `exact_sum` covers
 /// the fixed columns (including Actions), `gaps` the item spacing egui_extras
 /// inserts between every column pair. Name absorbs the slack; only when the
@@ -214,13 +231,17 @@ impl App {
         }
 
         let n = self.downloads.rows.len();
+        let rows_filtered = filter_downloads(&self.downloads.rows, &self.downloads.filter);
+        let shown = rows_filtered.len();
         ui.add_space(SP4);
         ui.horizontal(|ui| {
             ui.add_space(SP5);
-            let title = if n > 0 {
+            let title = if n == 0 {
+                "Downloads".to_string()
+            } else if shown == n {
                 format!("Downloads  ({n})")
             } else {
-                "Downloads".to_string()
+                format!("Downloads  ({shown} of {n})")
             };
             ui.label(
                 RichText::new(title)
@@ -246,6 +267,31 @@ impl App {
                 }
             });
         });
+
+        if n > 0 {
+            ui.add_space(SP3);
+            ui.horizontal(|ui| {
+                ui.add_space(SP5);
+                lbl(ui, "Filter:", self.pal.dim, fs);
+                ui.add_space(SP2);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.downloads.filter)
+                        .desired_width(220.0)
+                        .hint_text("filter torrents…")
+                        .font(FontId::proportional(fs)),
+                );
+                if !self.downloads.filter.is_empty()
+                    && ui
+                        .add(
+                            egui::Button::new(svg_image(SvgIcon::Close, ICON_SM, self.pal.sub))
+                                .with_class(button_theme::GHOST),
+                        )
+                        .clicked()
+                {
+                    self.downloads.filter.clear();
+                }
+            });
+        }
 
         if let Some(err) = &self.downloads.error {
             ui.add_space(SP3);
@@ -294,10 +340,22 @@ impl App {
             });
             return;
         }
+        if shown == 0 {
+            ui.add_space(SP7 * 2.0);
+            ui.vertical_centered(|ui| {
+                lbl(
+                    ui,
+                    &format!("No torrents match \"{}\"", self.downloads.filter.trim()),
+                    self.pal.sub,
+                    16.0,
+                );
+            });
+            return;
+        }
 
         ui.add_space(SP3);
         let pal = self.pal.clone();
-        let mut rows = self.downloads.rows.clone();
+        let mut rows = rows_filtered;
         if let Some(col) = self.downloads.sort_col {
             sort_downloads(&mut rows, col, self.downloads.sort_desc);
         }
@@ -757,5 +815,30 @@ mod tests {
         let (tiny_w, tiny_floor) = downloads_table_w(400.0, bar, gaps, fixed, 220.0);
         assert_eq!(tiny_floor, 48.0);
         assert_eq!(tiny_w, fixed + 48.0);
+    }
+
+    #[test]
+    fn filter_downloads_matches_name_and_state_case_insensitively() {
+        let mk = |name: &str, state: &str| QbtTorrent {
+            hash: name.to_string(),
+            name: name.to_string(),
+            size: 0,
+            progress: 0.0,
+            state: state.to_string(),
+            dlspeed: 0,
+            upspeed: 0,
+            eta: 0,
+        };
+        let rows = vec![
+            mk("Ubuntu.iso", "downloading"),
+            mk("Arch.iso", "pausedDL"),
+            mk("Fedora.iso", "uploading"),
+        ];
+        assert_eq!(filter_downloads(&rows, "").len(), 3);
+        assert_eq!(filter_downloads(&rows, "  ").len(), 3);
+        assert_eq!(filter_downloads(&rows, "UBUNTU")[0].name, "Ubuntu.iso");
+        assert_eq!(filter_downloads(&rows, "seeding")[0].name, "Fedora.iso");
+        assert_eq!(filter_downloads(&rows, "paused")[0].name, "Arch.iso");
+        assert!(filter_downloads(&rows, "nope").is_empty());
     }
 }
