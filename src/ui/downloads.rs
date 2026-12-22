@@ -254,28 +254,40 @@ impl App {
         let rows = self.downloads.rows.clone();
         let acting = self.downloads.acting.clone();
         let mut act: Option<(String, DownloadAct)> = None;
+        // At narrow desktop widths (<900 px) drop the upload/ETA columns so
+        // the row actions stay on-screen instead of hiding past a horizontal
+        // scroll; everything important (name, size, progress, state, ↓, actions)
+        // still fits.
+        let compact = ui.available_width() < 900.0;
+        let name_min = if compact { 136.0 } else { 220.0 };
         glass_card_frame(&pal).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             egui::ScrollArea::both()
                 .id_salt("downloads_scroll")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    TableBuilder::new(ui)
-                    .striped(false)
-                    .resizable(false)
-                    .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                    .column(Column::remainder().at_least(220.0).clip(true))
-                    .column(Column::exact(90.0))
-                    .column(Column::exact(140.0))
-                    .column(Column::exact(110.0))
-                    .column(Column::exact(90.0))
-                    .column(Column::exact(90.0))
-                    .column(Column::exact(80.0))
-                    .column(Column::exact(196.0))
-                    .header(30.0, |mut header| {
-                        for h in [
-                            "Name", "Size", "Progress", "State", "↓", "↑", "ETA", "Actions",
-                        ] {
+                    let mut tb = TableBuilder::new(ui)
+                        .striped(false)
+                        .resizable(false)
+                        .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+                        .column(Column::remainder().at_least(name_min).clip(true))
+                        .column(Column::exact(if compact { 70.0 } else { 90.0 }))
+                        .column(Column::exact(if compact { 112.0 } else { 140.0 }))
+                        .column(Column::exact(if compact { 90.0 } else { 110.0 }))
+                        .column(Column::exact(if compact { 78.0 } else { 90.0 }));
+                    if !compact {
+                        tb = tb
+                            .column(Column::exact(90.0))
+                            .column(Column::exact(80.0));
+                    }
+                    let tb = tb.column(Column::exact(if compact { 172.0 } else { 196.0 }));
+                    let mut heads = vec!["Name", "Size", "Progress", "State", "↓"];
+                    if !compact {
+                        heads.extend(["↑", "ETA"]);
+                    }
+                    heads.push("Actions");
+                    tb.header(30.0, |mut header| {
+                        for h in heads {
                             header.col(|ui| {
                                 lbl(ui, h, pal.sub, fs - 2.0);
                             });
@@ -304,6 +316,7 @@ impl App {
                                         t.progress.clamp(0.0, 1.0) as f32,
                                         &pal,
                                         fs,
+                                        if compact { 64.0 } else { 96.0 },
                                     );
                                 });
                                 row.col(|ui| {
@@ -322,17 +335,19 @@ impl App {
                                     };
                                     lbl(ui, &s, pal.sub, fs - 1.5);
                                 });
-                                row.col(|ui| {
-                                    let s = if t.upspeed > 0 {
-                                        format!("{}/s", fmt_size(t.upspeed))
-                                    } else {
-                                        "—".into()
-                                    };
-                                    lbl(ui, &s, pal.sub, fs - 1.5);
-                                });
-                                row.col(|ui| {
-                                    lbl(ui, &eta_label(t.eta), pal.sub, fs - 1.5);
-                                });
+                                if !compact {
+                                    row.col(|ui| {
+                                        let s = if t.upspeed > 0 {
+                                            format!("{}/s", fmt_size(t.upspeed))
+                                        } else {
+                                            "—".into()
+                                        };
+                                        lbl(ui, &s, pal.sub, fs - 1.5);
+                                    });
+                                    row.col(|ui| {
+                                        lbl(ui, &eta_label(t.eta), pal.sub, fs - 1.5);
+                                    });
+                                }
                                 row.col(|ui| {
                                     let paused = is_paused(&t.state);
                                     let busy = acting.contains(&t.hash);
@@ -385,9 +400,9 @@ impl App {
 }
 
 /// Rounded glass progress bar with a soft sheen and a tabular percentage.
-fn progress_cell(ui: &mut egui::Ui, p: f32, pal: &Pal, fs: f32) {
+fn progress_cell(ui: &mut egui::Ui, p: f32, pal: &Pal, fs: f32, bar_w: f32) {
     let p = p.clamp(0.0, 1.0);
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(96.0, 8.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(bar_w, 8.0), egui::Sense::hover());
     let r = egui::CornerRadius::same(R_SM as u8);
     let painter = ui.painter();
     painter.rect_filled(rect, r, tint(pal.surface2, 230));

@@ -22,6 +22,8 @@ versions follow [SemVer](https://semver.org/).
   instead of clipping into a single vertical-letter column; swatches are now
   clickable and switch+save the theme. Header switches to its compact 3-row
   layout below 980 px so tabs/controls no longer overlap.
+- UI: Downloads table switches to compact columns below 900 px (drops upload
+  and ETA so Pause/Remove actions stay on-screen without horizontal scroll).
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
