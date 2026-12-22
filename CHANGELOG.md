@@ -18,6 +18,8 @@ versions follow [SemVer](https://semver.org/).
 - UI: shared custom-painted pill and icon buttons across all tabs — hover/press
   states, top sheen, press shrink, pointing-hand cursor, consistent rounding;
   fixed icon-button cursor advance that overlapped pagination labels.
+- UI: About theme swatches wrap cleanly across rows at narrow window widths
+  instead of clipping into a single vertical-letter column.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,

@@ -97,21 +97,23 @@ impl App {
                     for t in Theme::all() {
                         let col = t.accent_color();
                         let active = &self.cfg.theme == t;
-                        egui::Frame::NONE
+                        // One Button widget, not a Frame: a Frame's child UI does
+                        // not report its width to `horizontal_wrapped`, so the row
+                        // ran off-screen instead of wrapping.
+                        ui.add(
+                            egui::Button::new(
+                                RichText::new(t.name())
+                                    .font(FontId::proportional(fs - 1.5))
+                                    .color(col),
+                            )
                             .fill(tint(col, if active { 45 } else { 20 }))
-                            .corner_radius(R_MD)
                             .stroke(Stroke::new(
                                 if active { 2.0_f32 } else { 1.0_f32 },
                                 tint(col, if active { 220 } else { 90 }),
                             ))
-                            .inner_margin(margin(SP3, SP2))
-                            .show(ui, |ui| {
-                                ui.label(
-                                    RichText::new(t.name())
-                                        .font(FontId::proportional(fs - 1.5))
-                                        .color(col),
-                                );
-                            });
+                            .corner_radius(R_MD)
+                            .wrap_mode(egui::TextWrapMode::Extend),
+                        );
                     }
                 });
 
