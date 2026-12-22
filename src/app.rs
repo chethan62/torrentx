@@ -1052,7 +1052,7 @@ impl RssUi {
 pub(crate) enum DownloadAct {
     Pause,
     Resume,
-    Remove,
+    Remove { delete_files: bool },
 }
 
 /// Messages back from the Downloads tab workers.
@@ -1063,6 +1063,14 @@ pub(crate) enum DownloadMsg {
         act: DownloadAct,
         res: Result<(), String>,
     },
+}
+
+/// A torrent awaiting Remove confirmation in the Downloads tab.
+pub(crate) struct PendingRemove {
+    pub(crate) hash: String,
+    pub(crate) name: String,
+    /// User opted to delete the downloaded data along with the torrent.
+    pub(crate) delete_files: bool,
 }
 
 /// Downloads tab: qBittorrent's live torrent list and its refresh worker.
@@ -1076,6 +1084,8 @@ pub(crate) struct DownloadsUi {
     pub(crate) started: Option<Instant>,
     /// Hashes with a pause/resume request in flight (button disabled).
     pub(crate) acting: std::collections::HashSet<String>,
+    /// Remove confirmation dialog state; `Some` while the dialog is open.
+    pub(crate) pending_remove: Option<PendingRemove>,
     pub(crate) tx: std::sync::mpsc::Sender<DownloadMsg>,
     pub(crate) rx: std::sync::mpsc::Receiver<DownloadMsg>,
 }
@@ -1090,6 +1100,7 @@ impl Default for DownloadsUi {
             last_fetch: None,
             started: None,
             acting: std::collections::HashSet::new(),
+            pending_remove: None,
             tx,
             rx,
         }
