@@ -4,3 +4,5 @@
 - `1337x-search-ubuntu.html` — real `1337x.to/search/ubuntu/1/` results page, 20 rows, from the
   Wayback snapshot `20241224024639` (`web.archive.org/web/20241224024639id_/...`). The live site is
   Cloudflare-gated on this host (403 challenge / IPv4 resets), so the snapshot is the fixture source.
+
+- `thepiratebay.yml` + `thepiratebay-apibay-ubuntu.json` — TPB definition and a live `apibay.org/q.php?q=ubuntu&cat=` response (100 rows), fetched 2026-12-22. `apibay.org` is the definition's default `apiurl`; `thepiratebay.org` itself resets on this network.

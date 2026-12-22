@@ -37,14 +37,19 @@ reqwest = { version = "0.13", default-features = false, features = [
     "rustls",
 ] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# preserve_order: Cardigann `fields:` are evaluated top-to-bottom (`title` reads
+# `title_optional` defined above it), so the definition's key order must survive.
+serde_json = { version = "1.0", features = ["preserve_order"] }
 chrono = { version = "0.4", features = ["serde"] }
 open = "5.1"
 dirs = "7"
 url = "2.5"
 quick-xml = { version = "0.42", features = ["escape-html"] }
-# Cardigann YAML definitions (src/cardigann.rs): safe-Rust parser, no unsafe-libyaml.
+# Cardigann YAML definitions (src/cardigann/): safe-Rust parser, no unsafe-libyaml.
 serde-saphyr = "3.1"
+# Cardigann HTML rows/fields + the filters subset (src/cardigann/extract.rs).
+scraper = "0.29"
+regex = "1"
 # Unix only: `sigaction`/`write` for the SIGTERM watcher (src/term.rs).
 # libc is already in the tree via reqwest; direct dependency so the code does
 # not hand-roll platform-specific sigaction layouts. Android is unix too but

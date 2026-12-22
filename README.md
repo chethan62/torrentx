@@ -270,6 +270,7 @@ torrentx --search "slow horses" --json --limit 20   # rows as JSON on stdout
 torrentx --search "dune" --indexer knaben           # one source
 torrentx --sources                                  # what a search will hit
 torrentx --audit                                    # Cardigann definition coverage
+torrentx --cardigann thepiratebay --search ubuntu   # one Cardigann definition, live
 ```
 
 | Flag | Does |
@@ -281,6 +282,7 @@ torrentx --audit                                    # Cardigann definition cover
 | `--timeout <secs>` | per-request timeout |
 | `--limit <n>` | keep the first n rows, applied after dedupe |
 | `--json` | one array on stdout; without it, a one-line summary |
+| `--cardigann <id>` | run one public Cardigann definition end to end (`--search` supplies the query, `--cat` the category); live smoke for the clean-room engine |
 | `--audit` | sync Jackett's Cardigann YAML definitions (cached daily, `--refresh` to force) and report which public ones the clean-room engine covers, by unsupported feature (`--dir <path>` audits a local copy, `--json` for machine output) |
 
 Per-source rows, timings and the **full** failure reason go to stderr, ending

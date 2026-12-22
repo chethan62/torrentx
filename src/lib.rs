@@ -1255,6 +1255,8 @@ torrentx — search every configured source without opening the window
   torrentx --audit [--refresh] [--dir <path>] [--json]
                             Sync Jackett's Cardigann definitions and report which
                             ones the built-in public-indexer subset covers
+  torrentx --cardigann <id> --search <query> [--cat <name>] [--json]
+                            Run one public Cardigann definition end to end
 
 --json prints one array of rows on stdout, otherwise a one-line summary.
 Per-source rows, timings and full failure reasons go to stderr.
@@ -1276,6 +1278,7 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
     );
     let mut want_sources = false;
     let mut want_audit = false;
+    let mut cardigann_id: Option<String> = None;
     let mut refresh = false;
     let mut audit_dir: Option<std::path::PathBuf> = None;
     let mut json = false;
@@ -1298,6 +1301,7 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
             "--json" => json = true,
             "--sources" => want_sources = true,
             "--audit" => want_audit = true,
+            "--cardigann" => cardigann_id = it.next().cloned(),
             "--refresh" => refresh = true,
             "--dir" => audit_dir = it.next().map(std::path::PathBuf::from),
             "--help" | "-h" => {
@@ -1316,6 +1320,33 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
     let query = query.ok_or_else(|| format!("--search <query> is required\n\n{CLI_USAGE}"))?;
     if query.trim().is_empty() {
         return Err("--search needs a non-empty query".into());
+    }
+
+    // One Cardigann definition, end to end: the spike's live smoke hook.
+    if let Some(id) = cardigann_id {
+        let rows = cardigann::search_one(&id, &query, &cat)?;
+        let n = rows.len();
+        let out: Vec<serde_json::Value> = rows
+            .iter()
+            .map(|r| {
+                serde_json::json!({
+                    "title": r.title,
+                    "tracker": r.tracker,
+                    "size": r.size,
+                    "seeders": r.seeders,
+                    "peers": r.peers,
+                    "date": r.publish_date,
+                    "magnet": r.magnet_uri,
+                    "details": r.details,
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&out).map_err(|e| format!("serialise: {e}"))?
+        );
+        eprintln!("{n} rows from cardigann definition `{id}`");
+        return Ok(());
     }
 
     let mut cfg = config::load_cfg();
@@ -1598,6 +1629,7 @@ fn run() -> eframe::Result<()> {
              --indexer <id>    Restrict --search to one source (repeatable)\n  \
              --limit <n>       Keep the first n rows after dedupe\n  \
              --audit           Sync Jackett's definitions and report coverage (--refresh, --dir)\n  \
+             --cardigann <id>  Search one public Cardigann definition (with --search)\n  \
              -h, --help        Print this help and exit\n  \
              -V, --version     Print the version and exit\n",
             env!("CARGO_PKG_VERSION")

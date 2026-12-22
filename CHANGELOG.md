@@ -8,6 +8,17 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann extraction subset + `--cardigann <id>`.** The clean-room engine's
+  first working slice: Go-template subset (`src/cardigann/tpl.rs`), HTML row
+  selection with `:has()`/`:contains()`, JSON rows, the frequent filters
+  (`re_replace`, `replace`, `regexp`, `dateparse`, `split`, `trim`, `tolower`,
+  `urldecode`, `append`/`prepend`, `fuzzytime`, `timeago`, `validfilename`,
+  `andmatch`, `querystring`), size/category/date mapping to `TorrentResult`.
+  `torrentx --cardigann thepiratebay --search ubuntu` → 100 rows live in 3.2 s.
+  Fixtures: 1337x HTML (20 rows) + TPB apibay JSON (100 rows) with exact-row
+  tests. Adds `scraper`, `regex`, `serde_json/preserve_order`; audit now blocks
+  `base64decode`/`diacritics` (unimplemented) — 84 public, 41 runnable.
+
 - **`--audit`: Cardigann definition coverage.** Syncs Jackett's public YAML
   definitions into `~/.local/share/torrentx/cardigann/` (daily cache,
   `--refresh` to force) and reports which public ones the clean-room engine's
