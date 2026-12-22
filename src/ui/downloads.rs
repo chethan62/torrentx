@@ -87,6 +87,23 @@ pub(crate) fn sort_downloads(rows: &mut [crate::qbittorrent::QbtTorrent], col: D
     });
 }
 
+/// Fitted Downloads-table width and the Name column floor. `exact_sum` covers
+/// the fixed columns (including Actions), `gaps` the item spacing egui_extras
+/// inserts between every column pair. Name absorbs the slack; only when the
+/// fixed columns alone cannot fit does the table exceed the budget and scroll.
+pub(crate) fn downloads_table_w(
+    viewport_w: f32,
+    scroll_bar_w: f32,
+    gaps: f32,
+    exact_sum: f32,
+    name_min: f32,
+) -> (f32, f32) {
+    let budget = super::results::table_width_budget(viewport_w, scroll_bar_w);
+    let stretch = (budget - gaps).max(1.0);
+    let name_floor = name_min.min((stretch - exact_sum).max(48.0));
+    (stretch.max(exact_sum + name_floor), name_floor)
+}
+
 impl App {
     fn poll_downloads(&mut self) {
         while let Ok(msg) = self.downloads.rx.try_recv() {
@@ -301,50 +318,58 @@ impl App {
         } else {
             220.0
         };
+        let (size_w, prog_w, prog_bar_w, state_w, dl_w, up_w, eta_w, actions_w) = if phone {
+            (0.0, 88.0, 44.0, 0.0, 0.0, 0.0, 0.0, 160.0)
+        } else if compact {
+            (64.0, 96.0, 56.0, 96.0, 66.0, 0.0, 0.0, 160.0)
+        } else {
+            (72.0, 112.0, 70.0, 96.0, 66.0, 68.0, 58.0, 168.0)
+        };
+        // Fixed (non-Name) column widths in display order.
+        let mut fixed: Vec<f32> = Vec::new();
+        let mut heads: Vec<(Option<DlSort>, &str)> = vec![(Some(DlSort::Name), "Name")];
+        if !phone {
+            fixed.push(size_w);
+            heads.push((Some(DlSort::Size), "Size"));
+        }
+        fixed.push(prog_w);
+        heads.push((Some(DlSort::Progress), "Progress"));
+        if !phone {
+            fixed.push(state_w);
+            heads.push((Some(DlSort::State), "State"));
+            fixed.push(dl_w);
+            heads.push((Some(DlSort::Dl), "↓"));
+        }
+        if !phone && !compact {
+            fixed.extend([up_w, eta_w]);
+            heads.extend([(Some(DlSort::Up), "↑"), (Some(DlSort::Eta), "ETA")]);
+        }
+        fixed.push(actions_w);
+        heads.push((None, "Actions"));
+        let fixed_sum: f32 = fixed.iter().sum();
         glass_card_frame(&pal).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
+            let viewport_w = ui.available_width();
+            let scroll_bar_w = ui.spacing().scroll.bar_inner_margin
+                + ui.spacing().scroll.bar_outer_margin
+                + ui.spacing().scroll.bar_width;
+            let gaps = ui.spacing().item_spacing.x * heads.len() as f32;
+            let (table_w, name_floor) =
+                downloads_table_w(viewport_w, scroll_bar_w, gaps, fixed_sum, name_min);
             egui::ScrollArea::both()
                 .id_salt("downloads_scroll")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
+                    ui.set_min_width(table_w);
+                    ui.set_max_width(table_w);
                     let mut tb = TableBuilder::new(ui)
                         .striped(false)
                         .resizable(false)
                         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                        .column(Column::remainder().at_least(name_min).clip(true));
-                    if !phone {
-                        tb = tb.column(Column::exact(if compact { 70.0 } else { 90.0 }));
+                        .column(Column::remainder().at_least(name_floor).clip(true));
+                    for w in &fixed {
+                        tb = tb.column(Column::exact(*w));
                     }
-                    tb = tb.column(Column::exact(if phone {
-                        108.0
-                    } else if compact {
-                        112.0
-                    } else {
-                        140.0
-                    }));
-                    if !phone {
-                        tb = tb
-                            .column(Column::exact(if compact { 90.0 } else { 110.0 }))
-                            .column(Column::exact(if compact { 78.0 } else { 90.0 }));
-                    }
-                    if !phone && !compact {
-                        tb = tb.column(Column::exact(90.0)).column(Column::exact(80.0));
-                    }
-                    let actions_w = if phone || compact { 172.0 } else { 196.0 };
-                    let tb = tb.column(Column::exact(actions_w));
-                    let mut heads: Vec<(Option<DlSort>, &str)> = vec![(Some(DlSort::Name), "Name")];
-                    if !phone {
-                        heads.push((Some(DlSort::Size), "Size"));
-                    }
-                    heads.push((Some(DlSort::Progress), "Progress"));
-                    if !phone {
-                        heads.push((Some(DlSort::State), "State"));
-                        heads.push((Some(DlSort::Dl), "↓"));
-                    }
-                    if !phone && !compact {
-                        heads.extend([(Some(DlSort::Up), "↑"), (Some(DlSort::Eta), "ETA")]);
-                    }
-                    heads.push((None, "Actions"));
                     tb.header(30.0, |mut header| {
                         for (col, h) in heads {
                             header.col(|ui| {
@@ -404,13 +429,7 @@ impl App {
                                         t.progress.clamp(0.0, 1.0) as f32,
                                         &pal,
                                         fs,
-                                        if phone {
-                                            48.0
-                                        } else if compact {
-                                            64.0
-                                        } else {
-                                            96.0
-                                        },
+                                        prog_bar_w,
                                     );
                                 });
                                 if !phone {
@@ -717,5 +736,26 @@ mod tests {
         assert!(!default_desc(DlSort::Eta));
         assert!(default_desc(DlSort::Progress));
         assert!(default_desc(DlSort::Dl));
+    }
+
+    #[test]
+    fn downloads_table_fits_the_window_without_a_horizontal_bar() {
+        let (bar, gaps) = (14.0, 8.0 * 8.0);
+        let fixed = 72.0 + 112.0 + 96.0 + 66.0 + 68.0 + 58.0 + 168.0;
+        // 1084 px window (959 pt inside the card, ppp 1.1), 8 columns.
+        let (table_w, name_floor) = downloads_table_w(959.0, bar, gaps, fixed, 220.0);
+        assert!(
+            table_w + gaps <= 959.0 - bar - 20.0 + 0.01,
+            "{table_w} + {gaps} overflows"
+        );
+        // Name keeps its readable width; nothing has to truncate to fit.
+        assert_eq!(name_floor, 220.0);
+        // A smaller window makes Name yield before the table scrolls.
+        let (_, small_floor) = downloads_table_w(880.0, bar, gaps, fixed, 220.0);
+        assert!((48.0..220.0).contains(&small_floor), "{small_floor}");
+        // A tiny window cannot fit the fixed columns: scroll, keep Name's floor.
+        let (tiny_w, tiny_floor) = downloads_table_w(400.0, bar, gaps, fixed, 220.0);
+        assert_eq!(tiny_floor, 48.0);
+        assert_eq!(tiny_w, fixed + 48.0);
     }
 }
