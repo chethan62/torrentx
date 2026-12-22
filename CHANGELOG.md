@@ -88,6 +88,9 @@ versions follow [SemVer](https://semver.org/).
 - Downloads: click any column header (Name, Size, Progress, State, ↓, ↑, ETA)
   to sort the list; click again to reverse. A sort arrow marks the active
   column, and the order stays client-side across 5 s refreshes.
+- Downloads: filter box under the title narrows the list by torrent name or
+  state label (case-insensitive, e.g. `seeding`, `paused`), with a clear
+  button, a `shown of total` count, and a no-match message.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
