@@ -77,6 +77,16 @@ done
 printf '{"jackett_url": "http://127.0.0.1:%s", "api_key": "slow", "timeout_secs": 20}\n' "$PORT" \
     > "$TMP/config.json"
 
+# Hermetic runs: switch off the native/local sources the binary bundles, or a
+# CI runner with egress pays their network latency on every search (measured:
+# a demoted run taking 12.8-17.1 s instead of ~1.4 s). Ask the binary for the
+# ids rather than hardcoding them.
+NATIVE=$( "$BIN" --config "$TMP/config.json" --sources 2>/dev/null \
+    | awk '$2 == "built-in" || $2 == "local" {print $1}' | paste -sd, - )
+DISABLED=$(printf '%s' "$NATIVE" | python3 -c 'import json,sys;print(json.dumps([i for i in sys.stdin.read().split(",") if i]))')
+printf '{"jackett_url": "http://127.0.0.1:%s", "api_key": "slow", "timeout_secs": 20, "disabled_indexers": %s}\n' "$PORT" "$DISABLED" \
+    > "$TMP/config.json"
+
 run() {
     start=$(date +%s%N)
     "$BIN" --config "$TMP/config.json" --search dune --json > "$TMP/rows.json" 2> "$TMP/err.txt"
