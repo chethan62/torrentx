@@ -24,7 +24,7 @@ done.
 | managed Jackett start/install (`jackett.rs`) | `MANAGED_BUSY` forever, Settings button disabled | fixed in #176 |
 | search fan-out, GUI + CLI (`jackett.rs`, `lib.rs`) | joins every handle; all-panic → `set_err("No indexer answered")` | ok |
 | update check (`ui/mod.rs`) | `update_checked` already true, no state to unstick | benign |
-| qBittorrent send ×2 (`ui/detail.rs`, `ui/results.rs`) | toast has a 2.5 s TTL, no flag | benign |
+| qBittorrent send (`app.rs`, used by Search detail/results menu/Favorites) | toast has a 2.5 s TTL, no flag | benign |
 | qBittorrent Downloads list (`ui/downloads.rs`) | `loading` cleared by `fetch_expired` watchdog; worker catches panics and sends `Err` | ok |
 | qBittorrent Downloads pause/resume/remove (`ui/downloads.rs`) | `acting` hash cleared when the worker reports; worker catches panics and sends `Err` | ok |
 | tray setup (`lib.rs`) | `recv_timeout(2 s)`, so a dead thread cannot stall startup | ok |
