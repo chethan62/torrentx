@@ -254,12 +254,18 @@ impl App {
         let rows = self.downloads.rows.clone();
         let acting = self.downloads.acting.clone();
         let mut act: Option<(String, DownloadAct)> = None;
-        // At narrow desktop widths (<900 px) drop the upload/ETA columns so
-        // the row actions stay on-screen instead of hiding past a horizontal
-        // scroll; everything important (name, size, progress, state, ↓, actions)
-        // still fits.
-        let compact = ui.available_width() < 900.0;
-        let name_min = if compact { 136.0 } else { 220.0 };
+        // <900 px drops upload/ETA; <700 px drops Size/State/speed too, so
+        // Name + Progress + Pause/Remove still fit on a phone-width window
+        // instead of hiding the actions past a horizontal scroll.
+        let phone = ui.available_width() < 700.0;
+        let compact = !phone && ui.available_width() < 900.0;
+        let name_min = if phone {
+            84.0
+        } else if compact {
+            136.0
+        } else {
+            220.0
+        };
         glass_card_frame(&pal).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             egui::ScrollArea::both()
@@ -270,19 +276,39 @@ impl App {
                         .striped(false)
                         .resizable(false)
                         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-                        .column(Column::remainder().at_least(name_min).clip(true))
-                        .column(Column::exact(if compact { 70.0 } else { 90.0 }))
-                        .column(Column::exact(if compact { 112.0 } else { 140.0 }))
-                        .column(Column::exact(if compact { 90.0 } else { 110.0 }))
-                        .column(Column::exact(if compact { 78.0 } else { 90.0 }));
-                    if !compact {
+                        .column(Column::remainder().at_least(name_min).clip(true));
+                    if !phone {
+                        tb = tb.column(Column::exact(if compact { 70.0 } else { 90.0 }));
+                    }
+                    tb = tb.column(Column::exact(if phone {
+                        108.0
+                    } else if compact {
+                        112.0
+                    } else {
+                        140.0
+                    }));
+                    if !phone {
+                        tb = tb
+                            .column(Column::exact(if compact { 90.0 } else { 110.0 }))
+                            .column(Column::exact(if compact { 78.0 } else { 90.0 }));
+                    }
+                    if !phone && !compact {
                         tb = tb
                             .column(Column::exact(90.0))
                             .column(Column::exact(80.0));
                     }
-                    let tb = tb.column(Column::exact(if compact { 172.0 } else { 196.0 }));
-                    let mut heads = vec!["Name", "Size", "Progress", "State", "↓"];
-                    if !compact {
+                    let actions_w = if phone || compact { 172.0 } else { 196.0 };
+                    let tb = tb.column(Column::exact(actions_w));
+                    let mut heads = vec!["Name"];
+                    if !phone {
+                        heads.push("Size");
+                    }
+                    heads.push("Progress");
+                    if !phone {
+                        heads.push("State");
+                        heads.push("↓");
+                    }
+                    if !phone && !compact {
                         heads.extend(["↑", "ETA"]);
                     }
                     heads.push("Actions");
@@ -307,35 +333,45 @@ impl App {
                                     )
                                     .on_hover_text(&t.name);
                                 });
-                                row.col(|ui| {
-                                    lbl(ui, &fmt_size(t.size), pal.sub, fs - 1.5);
-                                });
+                                if !phone {
+                                    row.col(|ui| {
+                                        lbl(ui, &fmt_size(t.size), pal.sub, fs - 1.5);
+                                    });
+                                }
                                 row.col(|ui| {
                                     progress_cell(
                                         ui,
                                         t.progress.clamp(0.0, 1.0) as f32,
                                         &pal,
                                         fs,
-                                        if compact { 64.0 } else { 96.0 },
+                                        if phone {
+                                            48.0
+                                        } else if compact {
+                                            64.0
+                                        } else {
+                                            96.0
+                                        },
                                     );
                                 });
-                                row.col(|ui| {
-                                    lbl(
-                                        ui,
-                                        state_label(&t.state),
-                                        state_color(&t.state, &pal),
-                                        fs - 1.5,
-                                    );
-                                });
-                                row.col(|ui| {
-                                    let s = if t.dlspeed > 0 {
-                                        format!("{}/s", fmt_size(t.dlspeed))
-                                    } else {
-                                        "—".into()
-                                    };
-                                    lbl(ui, &s, pal.sub, fs - 1.5);
-                                });
-                                if !compact {
+                                if !phone {
+                                    row.col(|ui| {
+                                        lbl(
+                                            ui,
+                                            state_label(&t.state),
+                                            state_color(&t.state, &pal),
+                                            fs - 1.5,
+                                        );
+                                    });
+                                    row.col(|ui| {
+                                        let s = if t.dlspeed > 0 {
+                                            format!("{}/s", fmt_size(t.dlspeed))
+                                        } else {
+                                            "—".into()
+                                        };
+                                        lbl(ui, &s, pal.sub, fs - 1.5);
+                                    });
+                                }
+                                if !phone && !compact {
                                     row.col(|ui| {
                                         let s = if t.upspeed > 0 {
                                             format!("{}/s", fmt_size(t.upspeed))

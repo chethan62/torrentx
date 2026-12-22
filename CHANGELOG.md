@@ -23,7 +23,8 @@ versions follow [SemVer](https://semver.org/).
   clickable and switch+save the theme. Header switches to its compact 3-row
   layout below 980 px so tabs/controls no longer overlap.
 - UI: Downloads table switches to compact columns below 900 px (drops upload
-  and ETA so Pause/Remove actions stay on-screen without horizontal scroll).
+  and ETA so Pause/Remove actions stay on-screen without horizontal scroll);
+  below 700 px it collapses further to Name/Progress/Actions for phone widths.
 - Favorites: each row now has a Send to qBittorrent action (shared with the
   Search detail panel and results context menu).
 
