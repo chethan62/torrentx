@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::app::{App, DownloadMsg};
+use crate::app::{App, DownloadAct, DownloadMsg};
 use crate::qbittorrent::Qbt;
 use std::time::{Duration, Instant};
 
@@ -78,16 +78,18 @@ impl App {
                         Err(e) => self.downloads.error = Some(e),
                     }
                 }
-                DownloadMsg::Action { hash, pause, res } => {
+                DownloadMsg::Action { hash, act, res } => {
                     self.downloads.acting.remove(&hash);
                     match res {
                         Ok(()) => {
-                            let msg = if pause {
-                                "Paused in qBittorrent"
-                            } else {
-                                "Resumed in qBittorrent"
-                            };
-                            self.toast(msg, self.pal.green);
+                            self.toast(
+                                match act {
+                                    DownloadAct::Pause => "Paused in qBittorrent",
+                                    DownloadAct::Resume => "Resumed in qBittorrent",
+                                    DownloadAct::Remove => "Removed from qBittorrent",
+                                },
+                                self.pal.green,
+                            );
                         }
                         Err(e) => self.toast(&e, self.pal.red),
                     }
@@ -110,7 +112,7 @@ impl App {
         }
     }
 
-    fn spawn_download_action(&mut self, hash: String, pause: bool) {
+    fn spawn_download_action(&mut self, hash: String, act: DownloadAct) {
         if !self.downloads.acting.insert(hash.clone()) {
             return;
         }
@@ -121,15 +123,14 @@ impl App {
         };
         let tx = self.downloads.tx.clone();
         std::thread::spawn(move || {
-            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                if pause {
-                    q.pause(&hash)
-                } else {
-                    q.resume(&hash)
-                }
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match act {
+                DownloadAct::Pause => q.pause(&hash),
+                DownloadAct::Resume => q.resume(&hash),
+                // "Remove" takes the torrent out of qBittorrent; downloaded files stay.
+                DownloadAct::Remove => q.remove_torrent(&hash, false),
             }))
             .unwrap_or_else(|_| Err("qBittorrent action failed unexpectedly".into()));
-            let _ = tx.send(DownloadMsg::Action { hash, pause, res });
+            let _ = tx.send(DownloadMsg::Action { hash, act, res });
             crate::wake_ui();
         });
     }
@@ -252,12 +253,14 @@ impl App {
         let pal = self.pal.clone();
         let rows = self.downloads.rows.clone();
         let acting = self.downloads.acting.clone();
-        let mut act: Option<(String, bool)> = None;
-        egui::ScrollArea::both()
-            .id_salt("downloads_scroll")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                TableBuilder::new(ui)
+        let mut act: Option<(String, DownloadAct)> = None;
+        glass_card_frame(&pal).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            egui::ScrollArea::both()
+                .id_salt("downloads_scroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    TableBuilder::new(ui)
                     .striped(false)
                     .resizable(false)
                     .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
@@ -268,7 +271,7 @@ impl App {
                     .column(Column::exact(90.0))
                     .column(Column::exact(90.0))
                     .column(Column::exact(80.0))
-                    .column(Column::exact(86.0))
+                    .column(Column::exact(196.0))
                     .header(30.0, |mut header| {
                         for h in [
                             "Name", "Size", "Progress", "State", "↓", "↑", "ETA", "Actions",
@@ -296,10 +299,11 @@ impl App {
                                     lbl(ui, &fmt_size(t.size), pal.sub, fs - 1.5);
                                 });
                                 row.col(|ui| {
-                                    ui.add(
-                                        egui::ProgressBar::new(t.progress.clamp(0.0, 1.0) as f32)
-                                            .show_percentage()
-                                            .desired_width(124.0),
+                                    progress_cell(
+                                        ui,
+                                        t.progress.clamp(0.0, 1.0) as f32,
+                                        &pal,
+                                        fs,
                                     );
                                 });
                                 row.col(|ui| {
@@ -332,37 +336,75 @@ impl App {
                                 row.col(|ui| {
                                     let paused = is_paused(&t.state);
                                     let busy = acting.contains(&t.hash);
-                                    let label = if paused { "Resume" } else { "Pause" };
-                                    let color = if paused { pal.green } else { pal.sub };
-                                    if ui
-                                        .add_enabled(
-                                            !busy,
-                                            egui::Button::new(
-                                                RichText::new(label)
-                                                    .font(FontId::proportional(fs - 2.0))
-                                                    .color(color),
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = SP1;
+                                        let (label, icon, color, act_on_click, tip) = if paused {
+                                            (
+                                                "Resume",
+                                                SvgIcon::Play,
+                                                pal.green,
+                                                DownloadAct::Resume,
+                                                "Resume torrent in qBittorrent",
                                             )
-                                            .with_class(button_theme::OUTLINE)
-                                            .min_size(egui::vec2(64.0, 24.0)),
-                                        )
-                                        .on_hover_text(if paused {
-                                            "Resume torrent in qBittorrent"
                                         } else {
-                                            "Pause torrent in qBittorrent"
-                                        })
-                                        .clicked()
-                                    {
-                                        act = Some((t.hash.clone(), !paused));
-                                    }
+                                            (
+                                                "Pause",
+                                                SvgIcon::Pause,
+                                                pal.sub,
+                                                DownloadAct::Pause,
+                                                "Pause torrent in qBittorrent",
+                                            )
+                                        };
+                                        if action_icon_btn(
+                                            ui, icon, label, color, !busy, tip,
+                                        ) {
+                                            act = Some((t.hash.clone(), act_on_click));
+                                        }
+                                        if action_icon_btn(
+                                            ui,
+                                            SvgIcon::Trash,
+                                            "Remove",
+                                            pal.red,
+                                            !busy,
+                                            "Remove torrent from qBittorrent (downloaded files stay on disk)",
+                                        ) {
+                                            act =
+                                                Some((t.hash.clone(), DownloadAct::Remove));
+                                        }
+                                    });
                                 });
                             });
                         }
                     });
-            });
-        if let Some((hash, pause)) = act {
-            self.spawn_download_action(hash, pause);
+                });
+        });
+        if let Some((hash, act)) = act {
+            self.spawn_download_action(hash, act);
         }
     }
+}
+
+/// Rounded glass progress bar with a soft sheen and a tabular percentage.
+fn progress_cell(ui: &mut egui::Ui, p: f32, pal: &Pal, fs: f32) {
+    let p = p.clamp(0.0, 1.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(96.0, 8.0), egui::Sense::hover());
+    let r = egui::CornerRadius::same(R_SM as u8);
+    let painter = ui.painter();
+    painter.rect_filled(rect, r, tint(pal.surface2, 230));
+    if p > 0.0 {
+        let w = (rect.width() * p).max(8.0);
+        let fill = egui::Rect::from_min_size(rect.min, Vec2::new(w, rect.height()));
+        let col = if p >= 0.999 { pal.green } else { pal.accent };
+        painter.rect_filled(fill, r, col);
+        if w > 10.0 {
+            let sheen =
+                egui::Rect::from_min_size(fill.min + Vec2::new(3.0, 1.0), Vec2::new(w - 6.0, 2.0));
+            painter.rect_filled(sheen, r, tint(Color32::WHITE, 42));
+        }
+    }
+    ui.add_space(SP1);
+    let col = if p >= 0.999 { pal.green } else { pal.sub };
+    lbl(ui, &format!("{:.0}%", p * 100.0), col, fs - 2.0);
 }
 
 #[cfg(test)]

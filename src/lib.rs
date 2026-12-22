@@ -27,7 +27,7 @@ use themes::{Pal, tint};
 
 use eframe::egui::{self, Color32, FontId, RichText, Stroke, Vec2};
 
-use crate::ui::{ICON_LG, ICON_MD, ICON_SM, ICON_XS, R_MD, R_SM, SP1, SP2, SP3, margin};
+use crate::ui::{ICON_LG, ICON_MD, ICON_SM, ICON_XS, R_LG, R_MD, R_SM, SP1, SP2, SP3, margin};
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -426,6 +426,8 @@ pub(crate) enum SvgIcon {
     ChevronLeft,
     ChevronRight,
     Check,
+    Pause,
+    Trash,
 }
 
 impl SvgIcon {
@@ -452,6 +454,8 @@ impl SvgIcon {
             SvgIcon::ChevronLeft => "bytes://tx/chevron-left.svg",
             SvgIcon::ChevronRight => "bytes://tx/chevron-right.svg",
             SvgIcon::Check => "bytes://tx/check.svg",
+            SvgIcon::Pause => "bytes://tx/pause.svg",
+            SvgIcon::Trash => "bytes://tx/trash-2.svg",
         }
     }
     fn svg(&self) -> &'static str {
@@ -477,6 +481,8 @@ impl SvgIcon {
             SvgIcon::ChevronLeft => include_str!("../assets/icons/chevron-left.svg"),
             SvgIcon::ChevronRight => include_str!("../assets/icons/chevron-right.svg"),
             SvgIcon::Check => include_str!("../assets/icons/check.svg"),
+            SvgIcon::Pause => include_str!("../assets/icons/pause.svg"),
+            SvgIcon::Trash => include_str!("../assets/icons/trash-2.svg"),
         }
     }
 }
@@ -595,9 +601,35 @@ pub(crate) fn icon_text_btn(
         )
         .fill(tint(color, 14))
         .stroke(Stroke::new(1.0, tint(color, 70)))
-        .corner_radius(R_SM)
+        .corner_radius(R_LG)
         .min_size(Vec2::new(0.0, 28.0)),
     )
+    .clicked()
+}
+
+/// Compact icon + label action button with tooltip (row actions, toolbars).
+pub(crate) fn action_icon_btn(
+    ui: &mut egui::Ui,
+    icon: SvgIcon,
+    label: &str,
+    color: Color32,
+    enabled: bool,
+    tip: &str,
+) -> bool {
+    ui.add_enabled(
+        enabled,
+        egui::Button::image_and_text(
+            svg_image(icon, ICON_SM, color),
+            RichText::new(label)
+                .font(FontId::proportional(12.0))
+                .color(color),
+        )
+        .fill(tint(color, 16))
+        .stroke(Stroke::new(1.0_f32, tint(color, 90)))
+        .corner_radius(R_LG)
+        .min_size(Vec2::new(0.0, 26.0)),
+    )
+    .on_hover_text(tip)
     .clicked()
 }
 

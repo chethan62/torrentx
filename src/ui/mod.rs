@@ -44,9 +44,9 @@ pub(crate) use crate::rss::{FeedStatus, RssFeedConfig, RssFeedState, RssItem};
 pub(crate) use crate::themes::{Pal, Theme, rgb, rgba, tint};
 pub(crate) use crate::ui::format::{cat_col, seed_col};
 pub(crate) use crate::{
-    CATS, MARGIN_DEFAULT, SvgIcon, act_btn, grid_row, icon_text_btn, icon_text_tab, labeled_input,
-    lbl, outline_btn, outline_icon_btn, safe_open, status_icon_pill, svg_btn, svg_icon, svg_image,
-    v_checkbox, wide_btn, wide_icon_btn,
+    CATS, MARGIN_DEFAULT, SvgIcon, act_btn, action_icon_btn, grid_row, icon_text_btn,
+    icon_text_tab, labeled_input, lbl, outline_btn, outline_icon_btn, safe_open, status_icon_pill,
+    svg_btn, svg_icon, svg_image, v_checkbox, wide_btn, wide_icon_btn,
 };
 pub(crate) use eframe::egui::class::HasClasses as _;
 pub(crate) use eframe::egui::{self, Color32, FontId, RichText, Stroke, Vec2};
@@ -593,123 +593,203 @@ impl eframe::App for App {
                 // shortcut hint on an 864 px desktop window.
                 let bar_w = ui.available_width();
                 ui.horizontal_centered(|ui| {
-                    match &state {
-                        SearchState::Idle => {
+                    match self.ui.tab {
+                        Tab::Search => match &state {
+                            SearchState::Idle => {
+                                lbl(
+                                    ui,
+                                    "Ready — type a query and press Search",
+                                    self.pal.dim,
+                                    12.0,
+                                );
+                            }
+                            SearchState::Searching => {
+                                let el = self
+                                    .ui
+                                    .t_start
+                                    .as_ref()
+                                    .map(|t| format!("  {:.1}s", t.elapsed().as_secs_f64()))
+                                    .unwrap_or_default();
+                                // SVG Refresh icon — the Braille-dot spinner (⣾…)
+                                // tofus on fonts without Braille; vector icon is
+                                // consistent with the Check/Close status icons.
+                                svg_icon(ui, SvgIcon::Refresh, ICON_SM, self.pal.accent);
+                                let n = self.total_count();
+                                // Rows can all be on screen while one slow tracker
+                                // still holds the search open; say which, or the wait
+                                // reads as a hang (measured: 8 indexers in ≤1.2 s, 1 in
+                                // 12-18 s).
+                                let (done, asked) = (
+                                    self.search.answered.load(Ordering::Relaxed),
+                                    self.search.targets.load(Ordering::Relaxed),
+                                );
+                                let idx_note = if asked > 1 && done < asked {
+                                    format!("  ·  {done}/{asked} indexers")
+                                } else {
+                                    String::new()
+                                };
+                                let failed_list = lock_or_recover(&self.search.failed);
+                                let failed = status_failed_note(&failed_list, narrow(bar_w));
+                                // Which source is thin or dead: the total alone never
+                                // said whether 4 results meant four trackers or one.
+                                let per = crate::jackett::per_source_note(&lock_or_recover(
+                                    &self.search.per_source,
+                                ));
+                                // The hover carries what the line cannot: every source
+                                // with its timing (the fan-out's duration IS the slowest
+                                // one), then the whole exception text per failure.
+                                let tip = status_tooltip(
+                                    &lock_or_recover(&self.search.per_source),
+                                    &failed_list,
+                                );
+                                let resp = lbl(
+                                    ui,
+                                    &format!(
+                                        "Searching \"{}\" — {} so far{}{}{per}{failed}",
+                                        self.search.last_query, n, el, idx_note
+                                    ),
+                                    self.pal.accent,
+                                    12.0,
+                                );
+                                if !tip.is_empty() {
+                                    resp.on_hover_text(tip);
+                                }
+                            }
+                            SearchState::Done => {
+                                let n = self.total_count();
+                                let e = self
+                                    .ui
+                                    .t_done
+                                    .map(|e| format!("  ({:.1}s)", e))
+                                    .unwrap_or_default();
+                                svg_icon(ui, SvgIcon::Check, ICON_SM, self.pal.green);
+                                // The search settles on the rows it has; a straggler may
+                                // still be appending, so keep counting it out loud.
+                                let (done, asked) = (
+                                    self.search.answered.load(Ordering::Relaxed),
+                                    self.search.targets.load(Ordering::Relaxed),
+                                );
+                                let idx_note = if asked > 1 && done < asked {
+                                    format!("  ·  {}/{asked} indexers", done)
+                                } else {
+                                    String::new()
+                                };
+                                let failed_list = lock_or_recover(&self.search.failed);
+                                let failed = status_failed_note(&failed_list, narrow(bar_w));
+                                let per = crate::jackett::per_source_note(&lock_or_recover(
+                                    &self.search.per_source,
+                                ));
+                                // Who was switched off for us, and why — silent
+                                // self-disabling would look like a lost indexer.
+                                let auto = if self.search.auto_disabled.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(
+                                        "  ·  disabled after repeated errors: {}",
+                                        self.search.auto_disabled.join(", ")
+                                    )
+                                };
+                                let tip = status_tooltip(
+                                    &lock_or_recover(&self.search.per_source),
+                                    &failed_list,
+                                );
+                                let resp = lbl(
+                                    ui,
+                                    &format!(
+                                        "{n} {} for \"{}\"{}{idx_note}{per}{failed}{auto}",
+                                        if n == 1 { "result" } else { "results" },
+                                        self.search.last_query,
+                                        e
+                                    ),
+                                    self.pal.green,
+                                    12.0,
+                                );
+                                if !tip.is_empty() {
+                                    resp.on_hover_text(tip);
+                                }
+                            }
+                            SearchState::Error(e) => {
+                                svg_icon(ui, SvgIcon::Close, ICON_SM, self.pal.red);
+                                lbl(ui, e.lines().next().unwrap_or(e), self.pal.red, 12.0);
+                            }
+                        },
+                        Tab::Downloads => {
+                            if self.downloads.loading {
+                                svg_icon(ui, SvgIcon::Refresh, ICON_SM, self.pal.accent);
+                                lbl(ui, "Refreshing qBittorrent…", self.pal.accent, 12.0);
+                            } else if let Some(err) = &self.downloads.error {
+                                svg_icon(ui, SvgIcon::Close, ICON_SM, self.pal.red);
+                                lbl(ui, err.lines().next().unwrap_or(err), self.pal.red, 12.0);
+                            } else {
+                                let n = self.downloads.rows.len();
+                                svg_icon(ui, SvgIcon::Check, ICON_SM, self.pal.green);
+                                lbl(
+                                    ui,
+                                    &format!(
+                                        "qBittorrent connected — {n} {} · auto-refresh 5s",
+                                        if n == 1 { "torrent" } else { "torrents" }
+                                    ),
+                                    self.pal.green,
+                                    12.0,
+                                );
+                            }
+                        }
+                        Tab::Favorites => {
+                            let n = self.cfg.favorites.len();
+                            svg_icon(ui, SvgIcon::Star, ICON_SM, self.pal.accent);
                             lbl(
                                 ui,
-                                "Ready — type a query and press Search",
-                                self.pal.dim,
+                                &if n == 0 {
+                                    "No saved torrents yet — star a result to keep it here"
+                                        .to_string()
+                                } else {
+                                    format!(
+                                        "{n} saved {}",
+                                        if n == 1 { "torrent" } else { "torrents" }
+                                    )
+                                },
+                                self.pal.sub,
                                 12.0,
                             );
                         }
-                        SearchState::Searching => {
-                            let el = self
-                                .ui
-                                .t_start
-                                .as_ref()
-                                .map(|t| format!("  {:.1}s", t.elapsed().as_secs_f64()))
-                                .unwrap_or_default();
-                            // SVG Refresh icon — the Braille-dot spinner (⣾…)
-                            // tofus on fonts without Braille; vector icon is
-                            // consistent with the Check/Close status icons.
-                            svg_icon(ui, SvgIcon::Refresh, ICON_SM, self.pal.accent);
-                            let n = self.total_count();
-                            // Rows can all be on screen while one slow tracker
-                            // still holds the search open; say which, or the wait
-                            // reads as a hang (measured: 8 indexers in ≤1.2 s, 1 in
-                            // 12-18 s).
-                            let (done, asked) = (
-                                self.search.answered.load(Ordering::Relaxed),
-                                self.search.targets.load(Ordering::Relaxed),
-                            );
-                            let idx_note = if asked > 1 && done < asked {
-                                format!("  ·  {done}/{asked} indexers")
-                            } else {
-                                String::new()
-                            };
-                            let failed_list = lock_or_recover(&self.search.failed);
-                            let failed = status_failed_note(&failed_list, narrow(bar_w));
-                            // Which source is thin or dead: the total alone never
-                            // said whether 4 results meant four trackers or one.
-                            let per = crate::jackett::per_source_note(&lock_or_recover(
-                                &self.search.per_source,
-                            ));
-                            // The hover carries what the line cannot: every source
-                            // with its timing (the fan-out's duration IS the slowest
-                            // one), then the whole exception text per failure.
-                            let tip = status_tooltip(
-                                &lock_or_recover(&self.search.per_source),
-                                &failed_list,
-                            );
-                            let resp = lbl(
+                        Tab::Rss => {
+                            let n = self.rss.rss_feeds.len();
+                            svg_icon(ui, SvgIcon::Rss, ICON_SM, self.pal.accent);
+                            lbl(
                                 ui,
                                 &format!(
-                                    "Searching \"{}\" — {} so far{}{}{per}{failed}",
-                                    self.search.last_query, n, el, idx_note
+                                    "{n} RSS {} configured",
+                                    if n == 1 { "feed" } else { "feeds" }
                                 ),
-                                self.pal.accent,
+                                self.pal.sub,
                                 12.0,
                             );
-                            if !tip.is_empty() {
-                                resp.on_hover_text(tip);
-                            }
                         }
-                        SearchState::Done => {
-                            let n = self.total_count();
-                            let e = self
-                                .ui
-                                .t_done
-                                .map(|e| format!("  ({:.1}s)", e))
-                                .unwrap_or_default();
-                            svg_icon(ui, SvgIcon::Check, ICON_SM, self.pal.green);
-                            // The search settles on the rows it has; a straggler may
-                            // still be appending, so keep counting it out loud.
-                            let (done, asked) = (
-                                self.search.answered.load(Ordering::Relaxed),
-                                self.search.targets.load(Ordering::Relaxed),
-                            );
-                            let idx_note = if asked > 1 && done < asked {
-                                format!("  ·  {}/{asked} indexers", done)
-                            } else {
-                                String::new()
-                            };
-                            let failed_list = lock_or_recover(&self.search.failed);
-                            let failed = status_failed_note(&failed_list, narrow(bar_w));
-                            let per = crate::jackett::per_source_note(&lock_or_recover(
-                                &self.search.per_source,
-                            ));
-                            // Who was switched off for us, and why — silent
-                            // self-disabling would look like a lost indexer.
-                            let auto = if self.search.auto_disabled.is_empty() {
-                                String::new()
-                            } else {
-                                format!(
-                                    "  ·  disabled after repeated errors: {}",
-                                    self.search.auto_disabled.join(", ")
-                                )
-                            };
-                            let tip = status_tooltip(
-                                &lock_or_recover(&self.search.per_source),
-                                &failed_list,
-                            );
-                            let resp = lbl(
+                        Tab::Watches => {
+                            let n = self.cfg.watches.len();
+                            svg_icon(ui, SvgIcon::Bell, ICON_SM, self.pal.accent);
+                            lbl(
                                 ui,
-                                &format!(
-                                    "{n} {} for \"{}\"{}{idx_note}{per}{failed}{auto}",
-                                    if n == 1 { "result" } else { "results" },
-                                    self.search.last_query,
-                                    e
-                                ),
-                                self.pal.green,
+                                &if n == 0 {
+                                    "No saved watches yet".to_string()
+                                } else {
+                                    format!(
+                                        "{n} saved {}",
+                                        if n == 1 { "watch" } else { "watches" }
+                                    )
+                                },
+                                self.pal.sub,
                                 12.0,
                             );
-                            if !tip.is_empty() {
-                                resp.on_hover_text(tip);
-                            }
                         }
-                        SearchState::Error(e) => {
-                            svg_icon(ui, SvgIcon::Close, ICON_SM, self.pal.red);
-                            lbl(ui, e.lines().next().unwrap_or(e), self.pal.red, 12.0);
+                        Tab::About => {
+                            svg_icon(ui, SvgIcon::Info, ICON_SM, self.pal.accent);
+                            lbl(
+                                ui,
+                                &format!("TorrentX {}", env!("CARGO_PKG_VERSION")),
+                                self.pal.sub,
+                                12.0,
+                            );
                         }
                     }
                 });

@@ -1047,12 +1047,20 @@ impl RssUi {
     }
 }
 
+/// Row action requested from the Downloads tab.
+#[derive(Clone, Copy)]
+pub(crate) enum DownloadAct {
+    Pause,
+    Resume,
+    Remove,
+}
+
 /// Messages back from the Downloads tab workers.
 pub(crate) enum DownloadMsg {
     List(Result<Vec<crate::qbittorrent::QbtTorrent>, String>),
     Action {
         hash: String,
-        pause: bool,
+        act: DownloadAct,
         res: Result<(), String>,
     },
 }

@@ -353,6 +353,46 @@ impl Qbt {
         self.torrent_action("start", "resume", hash)
     }
 
+    /// Remove one torrent from qBittorrent; `delete_files` also deletes its data.
+    pub(crate) fn remove_torrent(&self, hash: &str, delete_files: bool) -> Result<(), String> {
+        let client = crate::client_builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("qBittorrent client: {e}"))?;
+        let req = client
+            .post(format!("{}/api/v2/torrents/delete", self.base))
+            .header("Referer", &self.base)
+            .header("Content-Type", "application/x-www-form-urlencoded");
+        let req = match (&self.api_key, self.local_auth) {
+            (Some(key), _) => req.header("Authorization", format!("Bearer {key}")),
+            (None, false) => req,
+            (None, true) => req.header("Cookie", self.login(&client)?),
+        };
+        let resp = req
+            .body(form_body(&[
+                ("hashes", hash),
+                ("deleteFiles", if delete_files { "true" } else { "false" }),
+            ]))
+            .send()
+            .map_err(|e| format!("qBittorrent unreachable at {}: {e}", self.base))?;
+        let st = resp.status();
+        if st.is_success() {
+            Ok(())
+        } else {
+            let body: String = resp
+                .text()
+                .unwrap_or_default()
+                .trim()
+                .chars()
+                .take(120)
+                .collect();
+            Err(format!(
+                "qBittorrent remove failed ({} {body})",
+                st.as_u16()
+            ))
+        }
+    }
+
     fn torrent_action(&self, primary: &str, legacy: &str, hash: &str) -> Result<(), String> {
         let client = crate::client_builder()
             .timeout(Duration::from_secs(10))
@@ -664,6 +704,23 @@ mod tests {
             reqs[1]
         );
         assert!(reqs[1].contains("hashes=abc123"), "{}", reqs[1]);
+    }
+
+    #[test]
+    fn remove_posts_delete_without_deleting_files_by_default() {
+        let (base, seen) = mock("Ok.");
+        let mut q = qbt(base);
+        q.api_key = Some("qbt_0123456789abcdefghijklmnopqr".into());
+        q.remove_torrent("abc123", false).unwrap();
+        let reqs = seen.lock().unwrap().clone();
+        assert_eq!(reqs.len(), 1, "{reqs:?}");
+        assert!(
+            reqs[0].starts_with("POST /api/v2/torrents/delete"),
+            "{}",
+            reqs[0]
+        );
+        assert!(reqs[0].contains("hashes=abc123"), "{}", reqs[0]);
+        assert!(reqs[0].contains("deleteFiles=false"), "{}", reqs[0]);
     }
 
     #[test]
