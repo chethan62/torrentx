@@ -506,19 +506,9 @@ fn cat_ids(def: &Yaml, cat: &str) -> Vec<String> {
     out
 }
 
-/// Search one public definition end to end: render path 0, fetch, extract.
-/// This is the spike's live hook — the fan-out meta-source will call the same
-/// three steps per definition.
-pub fn search_one(
-    id: &str,
-    keywords: &str,
-    cat: &str,
-) -> Result<Vec<crate::jackett::TorrentResult>, String> {
-    let path = defs_dir().join(format!("{id}.yml"));
-    if !path.exists() {
-        sync_defs(false)?;
-    }
-    let text = fs::read_to_string(&path).map_err(|e| format!("{id}: {e}"))?;
+/// Parse one definition file; only `type: public` is supported.
+fn load_def(path: &Path, id: &str) -> Result<Yaml, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{id}: {e}"))?;
     let def: Yaml = serde_saphyr::from_str(text.trim_start_matches('\u{feff}'))
         .map_err(|e| format!("{id}: {e}"))?;
     if get(&def, "type").and_then(Yaml::as_str) != Some("public") {
@@ -526,12 +516,23 @@ pub fn search_one(
             "{id}: only `type: public` definitions are supported"
         ));
     }
-    let cfg = config_defaults(&def);
-    let cats = cat_ids(&def, cat);
+    Ok(def)
+}
+
+/// One definition end to end: render path 0, fetch, extract, map to rows.
+fn fetch_def(
+    def: &Yaml,
+    id: &str,
+    keywords: &str,
+    cat: &str,
+    timeout_secs: u64,
+) -> Result<Vec<crate::jackett::TorrentResult>, String> {
+    let cfg = config_defaults(def);
+    let cats = cat_ids(def, cat);
     let kw = crate::jackett::urlenc(keywords);
-    let p = extract::render_path(&def, 0, &cfg, &kw, &cats)
+    let p = extract::render_path(def, 0, &cfg, &kw, &cats)
         .ok_or_else(|| format!("{id}: no search path"))?;
-    let base = get(&def, "links")
+    let base = get(def, "links")
         .and_then(Yaml::as_array)
         .and_then(|l| l.first())
         .and_then(Yaml::as_str)
@@ -546,9 +547,9 @@ pub fn search_one(
     let client = crate::jackett::shared_client();
     let mut req = client
         .get(&url)
-        .timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(timeout_secs.clamp(1, 12)))
         .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) torrentx");
-    if let Some(headers) = get(&def, "search")
+    if let Some(headers) = get(def, "search")
         .and_then(|s| get(s, "headers"))
         .and_then(Yaml::as_object)
     {
@@ -567,12 +568,123 @@ pub fn search_one(
         .and_then(|r| r.error_for_status())
         .and_then(|r| r.text())
         .map_err(|e| format!("{id}: {e}"))?;
-    let name = get(&def, "name").and_then(Yaml::as_str).unwrap_or(id);
-    let rows = extract::extract(&def, &body, &cfg, keywords, &cats);
+    let name = get(def, "name").and_then(Yaml::as_str).unwrap_or(id);
+    let rows = extract::extract(def, &body, &cfg, keywords, &cats);
     Ok(rows
         .iter()
-        .filter_map(|f| extract::to_result(&def, f, name, &base))
+        .filter_map(|f| extract::to_result(def, f, name, &base))
         .collect())
+}
+
+/// `--cardigann <id>`: one definition, live.
+pub fn search_one(
+    id: &str,
+    keywords: &str,
+    cat: &str,
+) -> Result<Vec<crate::jackett::TorrentResult>, String> {
+    let path = defs_dir().join(format!("{id}.yml"));
+    if !path.exists() {
+        sync_defs(false)?;
+    }
+    let def = load_def(&path, id)?;
+    fetch_def(&def, id, keywords, cat, 20)
+}
+
+/// Ids of the definitions whose audit is clean (nothing unsupported).
+fn runnable_ids(dir: &Path) -> Vec<String> {
+    let a = audit_dir(dir);
+    a.defs
+        .into_iter()
+        .filter(|d| d.unsupported.is_empty())
+        .map(|d| d.id)
+        .collect()
+}
+
+/// The `cardigann` meta-source: every runnable public definition, fanned out
+/// 8 at a time, one source id in the picker. A definition that errors is
+/// skipped; the source only fails when *none* of them answered.
+///
+/// `ponytail:` the category is applied locally via `matches_cat` (Jackett's
+/// `Movies/HD` label is rewritten to `Movies / HD` first) because the
+/// per-definition category params differ; a def with no mapped category only
+/// shows under All.
+pub fn search_all(
+    keywords: &str,
+    cat: &str,
+    timeout_secs: u64,
+) -> Result<Vec<crate::jackett::TorrentResult>, String> {
+    sync_defs(false)?;
+    let dir = defs_dir();
+    let ids = runnable_ids(&dir);
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let per = ids.len().div_ceil(12).max(1);
+    let dir = &dir;
+    let results: Vec<Result<Vec<crate::jackett::TorrentResult>, String>> =
+        std::thread::scope(|s| {
+            let handles: Vec<_> = ids
+                .chunks(per)
+                .map(|chunk| {
+                    s.spawn(
+                        move || -> Vec<Result<Vec<crate::jackett::TorrentResult>, String>> {
+                            chunk
+                                .iter()
+                                .map(|id| {
+                                    load_def(&dir.join(format!("{id}.yml")), id).and_then(|def| {
+                                        fetch_def(&def, id, keywords, cat, timeout_secs)
+                                    })
+                                })
+                                .collect()
+                        },
+                    )
+                })
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| vec![Err("cardigann worker panicked".into())])
+                })
+                .collect()
+        });
+    let mut rows = Vec::new();
+    let mut failures = Vec::new();
+    for r in results {
+        match r {
+            Ok(mut rr) => rows.append(&mut rr),
+            Err(e) => failures.push(e),
+        }
+    }
+    eprintln!(
+        "cardigann: {} definitions, {} answered, {} failed",
+        ids.len(),
+        ids.len() - failures.len(),
+        failures.len()
+    );
+    for f in failures.iter().take(5) {
+        eprintln!(
+            "cardigann failed: {}",
+            f.chars().take(160).collect::<String>()
+        );
+    }
+    if rows.is_empty() && !failures.is_empty() {
+        return Err(format!(
+            "{} definitions failed, first: {}",
+            failures.len(),
+            failures[0]
+        ));
+    }
+    if cat != "All" {
+        rows.retain(|r| {
+            let desc = r
+                .category_desc
+                .as_deref()
+                .map(|d| d.replacen('/', " / ", 1));
+            crate::sources::matches_cat(cat, desc.as_deref())
+        });
+    }
+    Ok(rows)
 }
 
 #[cfg(test)]
@@ -614,6 +726,25 @@ mod tests {
             u,
             vec!["tpl:range".to_string(), "tpl:re_replace".to_string()]
         );
+    }
+
+    #[test]
+    fn runnable_ids_skips_a_blocked_definition() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
+        assert_eq!(runnable_ids(&dir), vec!["thepiratebay".to_string()]);
+    }
+
+    #[test]
+    fn jackett_category_labels_survive_matches_cat() {
+        let keep = |cat: &str, label: &str| {
+            let d = label.replacen('/', " / ", 1);
+            crate::sources::matches_cat(cat, Some(&d))
+        };
+        assert!(keep("Movies", "Movies/HD"));
+        assert!(keep("TV", "TV/HD"));
+        assert!(keep("PC Games", "PC/Games"));
+        assert!(keep("Software", "PC/Other"));
+        assert!(!keep("TV", "Movies/HD"));
     }
 
     #[test]

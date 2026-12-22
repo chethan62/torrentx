@@ -8,6 +8,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **`cardigann` meta-source: every runnable Cardigann definition under one id.**
+  A third built-in source next to `apibay`/`knaben` in the picker and
+  `--indexer cardigann`: the 41 definitions the audit marks clean, fanned out
+  12 at a time (one request each, 12 s cap), a failing definition skipped
+  rather than failing the source, category applied locally via `matches_cat`
+  (Jackett's `Movies/HD` label rewritten to `Movies / HD`). Live `ubuntu`:
+  32 of 41 answered, 639 rows before dedupe across 15 trackers, ~28 s.
+  `reqwest/gzip` added — sites that compress broke with a decode error
+  (`catorrent` now answers).
+
 - **Cardigann extraction subset + `--cardigann <id>`.** The clean-room engine's
   first working slice: Go-template subset (`src/cardigann/tpl.rs`), HTML row
   selection with `:has()`/`:contains()`, JSON rows, the frequent filters
