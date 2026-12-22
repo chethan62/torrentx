@@ -382,6 +382,30 @@ fn audit_one(dir: &Path, file: &str, a: &mut Audit) {
         s.insert("certificates".to_string());
     }
     scan_yaml(&v, &mut s);
+    // The engine does not implement XML bodies: torznab/RSS feeds need their
+    // own rows engine (quick-xml), not the HTML scraper.
+    if let Some(search) = get(&v, "search") {
+        let paths = get(search, "paths").and_then(Yaml::as_array);
+        if paths.into_iter().flatten().any(|p| {
+            get(p, "response").is_some_and(|r| get(r, "type").and_then(Yaml::as_str) == Some("xml"))
+        }) {
+            s.insert("xml".into());
+        }
+        // Rows options the extractor does not implement: `multiple`/`attribute`
+        // flatten a nested array into one row per element (yts), and a field's
+        // `remove: <selector>` strips descendant elements before taking text.
+        if get(search, "rows")
+            .is_some_and(|r| get(r, "multiple").is_some() || get(r, "attribute").is_some())
+        {
+            s.insert("rows:flatten".into());
+        }
+        if get(search, "fields")
+            .and_then(Yaml::as_object)
+            .is_some_and(|f| f.values().any(|spec| get(spec, "remove").is_some()))
+        {
+            s.insert("field:remove".into());
+        }
+    }
     if s.is_empty() {
         a.runnable += 1;
     }
@@ -544,6 +568,7 @@ fn fetch_def(
     } else {
         format!("{base}/{}", p.trim_start_matches('/'))
     };
+    let url = append_inputs(def, url, &cfg, keywords, &cats);
     let client = crate::jackett::shared_client();
     let mut req = client
         .get(&url)
@@ -574,6 +599,61 @@ fn fetch_def(
         .iter()
         .filter_map(|f| extract::to_result(def, f, name, &base))
         .collect())
+}
+
+/// `search.inputs`: Jackett appends the rendered inputs as query parameters
+/// (or form fields for POST). Most definitions carry the query only there
+/// (`acgrip` `term`, `yts` `query_term`, torznab-style `t`/`q`), so ignoring
+/// them returned 400s or unfiltered homepages. Values render with the raw
+/// keywords and are URL-encoded; empty values are dropped.
+fn append_inputs(
+    def: &Yaml,
+    url: String,
+    cfg: &std::collections::BTreeMap<String, String>,
+    keywords: &str,
+    cats: &[String],
+) -> String {
+    let Some(inputs) = get(def, "search")
+        .and_then(|s| get(s, "inputs"))
+        .and_then(Yaml::as_object)
+    else {
+        return url;
+    };
+    if get(def, "search")
+        .and_then(|s| get(s, "paths"))
+        .and_then(Yaml::as_array)
+        .and_then(|p| p.first())
+        .and_then(|p| get(p, "method"))
+        .and_then(Yaml::as_str)
+        .is_some_and(|m| m.eq_ignore_ascii_case("post"))
+    {
+        // ponytail: POST inputs need the body/request side; no runnable
+        // definition uses them yet, the audit would flag one that does.
+        return url;
+    }
+    let empty = std::collections::BTreeMap::new();
+    let ctx = tpl::Ctx {
+        config: cfg,
+        keywords,
+        categories: cats,
+        result: &empty,
+    };
+    let parts: Vec<String> = inputs
+        .iter()
+        .filter_map(|(k, v)| {
+            let val = tpl::render(&extract::yz(v), &ctx);
+            (!val.is_empty()).then(|| format!("{k}={}", crate::jackett::urlenc(&val)))
+        })
+        .collect();
+    if parts.is_empty() {
+        url
+    } else {
+        format!(
+            "{url}{}{}",
+            if url.contains('?') { '&' } else { '?' },
+            parts.join("&")
+        )
+    }
 }
 
 /// `--cardigann <id>`: one definition, live.
@@ -662,10 +742,13 @@ pub fn search_all(
         ids.len() - failures.len(),
         failures.len()
     );
-    for f in failures.iter().take(5) {
+    for f in &failures {
         eprintln!(
             "cardigann failed: {}",
-            f.chars().take(160).collect::<String>()
+            f.replace(['\n', '\r'], " ")
+                .chars()
+                .take(200)
+                .collect::<String>()
         );
     }
     if rows.is_empty() && !failures.is_empty() {

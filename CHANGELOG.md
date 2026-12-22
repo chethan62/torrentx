@@ -8,6 +8,18 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann `search.inputs` + audit honesty for the failed definitions.**
+  Inputs are now appended as URL query parameters (rendered raw, URL-encoded,
+  empty dropped) — 28 of the 41 runnable definitions carry the query only
+  there, so `acgrip` had been returning its unfiltered homepage and `yts`/
+  `pandacd` answered 400/empty. `.Config.keys-with-dashes`, `.Query.Type`
+  (`search`) and `.Today.Year` now resolve in templates. Audit flags the
+  remaining unimplemented features instead of over-counting runnable:
+  `xml` responses (7), `field:remove` (10), `rows:flatten` (`multiple`/
+  `attribute`, 1) → **30 runnable**. Live `ubuntu`: 27 of 30 answered
+  (444 rows, 381 after dedupe, 18.6 s); the 3 failures are one unreachable
+  host (`asnet.pw`) and two 403 bot walls (`tokyotosho.info`, `xxxtor.com`).
+
 - **`cardigann` meta-source: every runnable Cardigann definition under one id.**
   A third built-in source next to `apibay`/`knaben` in the picker and
   `--indexer cardigann`: the 41 definitions the audit marks clean, fanned out
