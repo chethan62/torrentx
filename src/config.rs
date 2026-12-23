@@ -137,6 +137,11 @@ pub(crate) struct Config {
     /// TorrServer and gives mpv/vlc the HTTP stream URL instead.
     #[serde(default)]
     pub(crate) torrserver_url: String,
+    /// FlareSolverr base URL (e.g. `http://127.0.0.1:8191`). Empty = off. Set,
+    /// Cardigann definitions marked `info_flaresolverr` retry through it when
+    /// the direct request is a 403/Cloudflare challenge.
+    #[serde(default)]
+    pub(crate) flaresolverr_url: String,
     /// Optional HTTP Basic credentials for a TorrServer started with `-a`
     /// (`--httpauth` / `TS_HTTPAUTH=1`). Both empty = no auth header.
     #[serde(default)]
@@ -222,6 +227,7 @@ impl Default for Config {
             check_updates: true,
             player: default_player(),
             torrserver_url: String::new(),
+            flaresolverr_url: String::new(),
             torrserver_user: String::new(),
             torrserver_pass: String::new(),
             torrserver_playlist: false,

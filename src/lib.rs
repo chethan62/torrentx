@@ -1257,6 +1257,9 @@ torrentx — search every configured source without opening the window
                             ones the built-in public-indexer subset covers
   torrentx --cardigann <id> --search <query> [--cat <name>] [--json]
                             Run one public Cardigann definition end to end
+  torrentx --search <q> [--flaresolverr <url>]
+                            Solve Cloudflare for the flagged Cardigann definitions
+                            (or set flaresolverr_url in config.json)
 
 --json prints one array of rows on stdout, otherwise a one-line summary.
 Per-source rows, timings and full failure reasons go to stderr.
@@ -1279,6 +1282,7 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
     let mut want_sources = false;
     let mut want_audit = false;
     let mut cardigann_id: Option<String> = None;
+    let mut flaresolverr: Option<String> = None;
     let mut refresh = false;
     let mut audit_dir: Option<std::path::PathBuf> = None;
     let mut json = false;
@@ -1302,6 +1306,7 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
             "--sources" => want_sources = true,
             "--audit" => want_audit = true,
             "--cardigann" => cardigann_id = it.next().cloned(),
+            "--flaresolverr" => flaresolverr = it.next().cloned(),
             "--refresh" => refresh = true,
             "--dir" => audit_dir = it.next().map(std::path::PathBuf::from),
             "--help" | "-h" => {
@@ -1316,6 +1321,9 @@ pub fn run_cli(argv: Vec<String>) -> Result<(), String> {
     }
     if want_sources {
         return print_sources();
+    }
+    if let Some(u) = flaresolverr {
+        cardigann::set_flaresolverr_override(&u);
     }
     let query = query.ok_or_else(|| format!("--search <query> is required\n\n{CLI_USAGE}"))?;
     if query.trim().is_empty() {
@@ -1630,6 +1638,7 @@ fn run() -> eframe::Result<()> {
              --limit <n>       Keep the first n rows after dedupe\n  \
              --audit           Sync Jackett's definitions and report coverage (--refresh, --dir)\n  \
              --cardigann <id>  Search one public Cardigann definition (with --search)\n  \
+             --flaresolverr <url>  FlareSolverr base URL for challenged Cardigann sites\n  \
              -h, --help        Print this help and exit\n  \
              -V, --version     Print the version and exit\n",
             env!("CARGO_PKG_VERSION")
