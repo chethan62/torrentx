@@ -44,6 +44,8 @@ pub struct Ctx<'a> {
     pub keywords: &'a str,
     pub categories: &'a [String],
     pub result: &'a BTreeMap<String, String>,
+    /// `.` inside `{{ range }}` — the current item; `None` outside a loop.
+    pub dot: Option<&'a str>,
 }
 
 impl Ctx<'_> {
@@ -55,6 +57,7 @@ impl Ctx<'_> {
             return Val::Str(self.result.get(k).cloned().unwrap_or_default());
         }
         match field {
+            "" => Val::Str(self.dot.unwrap_or_default().to_string()),
             "Keywords" | "Query" => Val::Str(self.keywords.to_string()),
             "Categories" => Val::List(self.categories.to_vec()),
             // Search query fields: `search.inputs` templates read `.Query.Type`
@@ -267,6 +270,10 @@ enum Node {
         then: Vec<Node>,
         els: Vec<Node>,
     },
+    Range {
+        list: String,
+        body: Vec<Node>,
+    },
 }
 
 fn parse(tpl: &str) -> Vec<Node> {
@@ -290,9 +297,12 @@ fn parse(tpl: &str) -> Vec<Node> {
                 .trim()
                 .to_string();
             *cur = end + 2;
-            let (kind, rest) = match body.strip_prefix("if ") {
-                Some(c) => ("if", c.to_string()),
-                None => (body.as_str(), String::new()),
+            let (kind, rest) = if let Some(c) = body.strip_prefix("if ") {
+                ("if", c.to_string())
+            } else if let Some(c) = body.strip_prefix("range ") {
+                ("range", c.to_string())
+            } else {
+                (body.as_str(), String::new())
             };
             match kind {
                 "if" => {
@@ -306,6 +316,15 @@ fn parse(tpl: &str) -> Vec<Node> {
                         cond: rest,
                         then,
                         els,
+                    });
+                }
+                // `{{ range .Categories }}...{{ end }}` — no `range ... else`
+                // form in the definitions; the marker is always `end`.
+                "range" => {
+                    let (loop_body, _) = seq(tpl, cur);
+                    nodes.push(Node::Range {
+                        list: rest,
+                        body: loop_body,
                     });
                 }
                 "else" | "end" => return (nodes, kind.to_string()),
@@ -336,6 +355,17 @@ fn render_nodes(nodes: &[Node], ctx: &Ctx, out: &mut String) {
                     render_nodes(then, ctx, out);
                 } else {
                     render_nodes(els, ctx, out);
+                }
+            }
+            Node::Range { list, body } => {
+                if let Val::List(items) = eval(list, ctx) {
+                    for item in &items {
+                        let cx = Ctx {
+                            dot: Some(item.as_str()),
+                            ..*ctx
+                        };
+                        render_nodes(body, &cx, out);
+                    }
                 }
             }
         }
@@ -371,6 +401,7 @@ mod tests {
             keywords: "ubuntu",
             categories: &[],
             result: r,
+            dot: None,
         }
     }
 
@@ -414,6 +445,7 @@ mod tests {
             keywords: "dune",
             categories: &[],
             result: &r,
+            dot: None,
         };
         assert_eq!(
             render("https://{{ .Config.api-url }}/api/torznab", &cx),
@@ -428,6 +460,43 @@ mod tests {
     }
 
     #[test]
+    fn range_renders_each_category_and_empty_else() {
+        let c = BTreeMap::new();
+        let r = BTreeMap::new();
+        let cats = vec!["1".to_string(), "42".to_string()];
+        let cx = Ctx {
+            config: &c,
+            keywords: "",
+            categories: &cats,
+            result: &r,
+            dot: None,
+        };
+        assert_eq!(
+            render(
+                "{{ if .Categories }}{{ range .Categories }}f[]={{.}}&{{end}}{{ else }}f[]=-1{{ end }}",
+                &cx
+            ),
+            "f[]=1&f[]=42&"
+        );
+        assert_eq!(
+            render("{{ range .Categories }}[{{.}}]{{end}}", &cx),
+            "[1][42]"
+        );
+        let empty: Vec<String> = Vec::new();
+        let cx0 = Ctx {
+            categories: &empty,
+            ..cx
+        };
+        assert_eq!(
+            render(
+                "{{ if .Categories }}{{ range .Categories }}f[]={{.}}&{{end}}{{ else }}f[]=-1{{ end }}",
+                &cx0
+            ),
+            "f[]=-1"
+        );
+    }
+
+    #[test]
     fn re_replace_template_function() {
         let c = BTreeMap::new();
         let r = BTreeMap::new();
@@ -436,6 +505,7 @@ mod tests {
             keywords: "spider  man",
             categories: &[],
             result: &r,
+            dot: None,
         };
         assert_eq!(
             render("{{ re_replace .Keywords \"\\s+\" \"-\" }}", &cx),
@@ -450,6 +520,7 @@ mod tests {
             keywords: "Ubuntu",
             categories: &[],
             result: &r,
+            dot: None,
         };
         assert_eq!(
             render("{{ re_replace .Keywords \"(.).*\" \"$1\" }}", &cx2),
@@ -500,7 +571,8 @@ mod tests {
                     config: &c,
                     keywords: "",
                     categories: &["1".into(), "42".into()],
-                    result: &r
+                    result: &r,
+                    dot: None,
                 }
             ),
             "1,42"

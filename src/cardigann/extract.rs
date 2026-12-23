@@ -43,6 +43,7 @@ fn ctx<'a>(
         keywords,
         categories: cats,
         result,
+        dot: None,
     }
 }
 

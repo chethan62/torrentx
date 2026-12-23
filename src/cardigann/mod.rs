@@ -56,6 +56,7 @@ const SUPPORTED_TPL: &[&str] = &[
     "ne",
     "join",
     "re_replace",
+    "range",
 ];
 
 pub fn defs_dir() -> PathBuf {
@@ -583,6 +584,7 @@ fn fetch_def(
                 keywords: &kw,
                 categories: &cats,
                 result: &std::collections::BTreeMap::new(),
+                dot: None,
             };
             req = req.header(k, tpl::render(&extract::yz(v), &ctxv));
         }
@@ -654,12 +656,22 @@ fn append_inputs(
         keywords,
         categories: cats,
         result: &empty,
+        dot: None,
     };
     let parts: Vec<String> = merged
         .iter()
         .filter_map(|(k, v)| {
             let val = tpl::render(&extract::yz(v), &ctx);
-            (!val.is_empty()).then(|| format!("{k}={}", crate::jackett::urlenc(&val)))
+            if val.is_empty() {
+                return None;
+            }
+            // `$raw` is already a query fragment (`f[]=1&f[]=2&`), appended
+            // verbatim rather than `name=value` + encode.
+            Some(if k == "$raw" {
+                val
+            } else {
+                format!("{k}={}", crate::jackett::urlenc(&val))
+            })
         })
         .collect();
     if parts.is_empty() {
@@ -818,11 +830,37 @@ mod tests {
     }
 
     #[test]
-    fn flags_range_and_template_filters() {
+    fn range_and_re_replace_templates_are_supported() {
         let u = audit_text(
-            "id: x\ntype: public\nsearch:\n  paths:\n    - path: '{{ range $i, $x := .Result }}{{ $x }}{{ end }}{{ re_replace .K \"a\" \"b\" }}'\n",
+            "id: x\ntype: public\nsearch:\n  paths:\n    - path: '{{ range .Categories }}{{.}}{{ end }}{{ re_replace .K \"a\" \"b\" }}'\n",
         );
-        assert_eq!(u, vec!["tpl:range".to_string()]);
+        assert!(u.is_empty(), "{u:?}");
+    }
+
+    #[test]
+    fn raw_input_fragment_is_appended_verbatim() {
+        let def: Yaml = serde_saphyr::from_str(
+            r#"
+id: t
+type: public
+search:
+  paths:
+    - path: index.php
+  inputs:
+    $raw: "{{ range .Categories }}f[]={{.}}&{{end}}"
+    o: "desc"
+  rows:
+    selector: tr
+  fields:
+    title:
+      selector: a
+"#,
+        )
+        .unwrap();
+        let cfg = std::collections::BTreeMap::new();
+        let cats = vec!["1".to_string(), "42".to_string()];
+        let url = append_inputs(&def, "https://x/".into(), &cfg, "matrix", &cats, 0);
+        assert_eq!(url, "https://x/?f[]=1&f[]=42&&o=desc");
     }
 
     #[test]
