@@ -1103,8 +1103,6 @@ pub(crate) struct DownloadsUi {
     /// Column sort; `None` keeps qBittorrent's own order.
     pub(crate) sort_col: Option<DlSort>,
     pub(crate) sort_desc: bool,
-    /// Name/state filter typed in the Downloads header.
-    pub(crate) filter: String,
     pub(crate) tx: std::sync::mpsc::Sender<DownloadMsg>,
     pub(crate) rx: std::sync::mpsc::Receiver<DownloadMsg>,
 }
@@ -1122,7 +1120,6 @@ impl Default for DownloadsUi {
             pending_remove: None,
             sort_col: None,
             sort_desc: true,
-            filter: String::new(),
             tx,
             rx,
         }
