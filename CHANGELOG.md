@@ -8,6 +8,19 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cloudflare challenge fallback without the marker.** A 403 whose body is a
+  Cloudflare interstitial (`Just a moment`, `cf-chl`, …) now goes through
+  FlareSolverr even when the definition does not declare
+  `info_flaresolverr` — magnetcat, tokyotosho, xxxtor, skidrowrepack and
+  animetosho serve Cloudflare without the marker. Non-challenge 403s read
+  `HTTP 403` and are not retried.
+  Live `ubuntu`: 79 definitions, 45 answered, 34 failed — 26 of the failures
+  are FlareSolverr-solvable (`set flaresolverr_url`), the remaining 8 are
+  network/site-side: TLS connect failures on this network (nyaa.si,
+  sukebei.nyaa.si, limetorrents, magnetdownload, torrentdownload, therarbg,
+  filemood), dead domain anisource, localhost magnetissimo, and vsthouse's own
+  403 search restriction.
+
 - **FlareSolverr fallback for Cardigann (`info_flaresolverr`).** Set
   `flaresolverr_url` in `config.json` (e.g. `http://127.0.0.1:8191`) or pass
   `--flaresolverr <url>`: a definition that carries the FlareSolverr marker

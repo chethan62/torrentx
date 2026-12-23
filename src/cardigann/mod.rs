@@ -576,7 +576,11 @@ fn fs_url() -> String {
 
 /// Direct GET with the browser user agent; the error text keeps the HTTP
 /// status so the caller can tell a 403 from a dead host.
-fn direct_get(url: &str, hdrs: &[(String, String)], timeout_secs: u64) -> Result<String, String> {
+fn direct_get(
+    url: &str,
+    hdrs: &[(String, String)],
+    timeout_secs: u64,
+) -> Result<(u16, String), String> {
     let mut req = crate::jackett::shared_client()
         .get(url)
         .timeout(std::time::Duration::from_secs(timeout_secs.clamp(1, 12)))
@@ -584,10 +588,26 @@ fn direct_get(url: &str, hdrs: &[(String, String)], timeout_secs: u64) -> Result
     for (k, v) in hdrs {
         req = req.header(k, v);
     }
-    req.send()
-        .and_then(|r| r.error_for_status())
-        .and_then(|r| r.text())
-        .map_err(|e| e.to_string())
+    let resp = req.send().map_err(|e| e.to_string())?;
+    let status = resp.status().as_u16();
+    // The body matters on 403 too: a Cloudflare interstitial is recognisable
+    // and solvable even when the definition did not declare `info_flaresolverr`.
+    let body = resp.text().map_err(|e| e.to_string())?;
+    Ok((status, body))
+}
+
+/// FlareSolverr fallback, or an error that says what to configure.
+fn flare_or_err(
+    id: &str,
+    fs_url: &str,
+    url: &str,
+    timeout_secs: u64,
+    reason: &str,
+) -> Result<String, String> {
+    if fs_url.trim().is_empty() {
+        return Err(format!("{reason} (set flaresolverr_url)"));
+    }
+    flare_get(fs_url.trim(), url, timeout_secs).map_err(|e| format!("{id}: {e} [direct: {reason}]"))
 }
 
 fn looks_like_challenge(body: &str) -> bool {
@@ -687,22 +707,30 @@ fn fetch_def(
             hdrs.push((k.clone(), tpl::render(&extract::yz(v), &ctxv)));
         }
     }
-    let direct = direct_get(&url, &hdrs, timeout_secs).map_err(|e| format!("{id}: {e}"));
-    let body = match direct {
-        Ok(b) if !looks_like_challenge(&b) => b,
-        // 403/timeout or a Cloudflare interstitial: the definitions that
-        // declare `info_flaresolverr` are exactly the ones expected to need
-        // this fallback.
-        direct if needs_flaresolverr(def) => {
-            if fs_url.trim().is_empty() {
-                return Err(match direct {
-                    Ok(_) => format!("{id}: Cloudflare challenge (set flaresolverr_url)"),
-                    Err(e) => format!("{e} (set flaresolverr_url)"),
-                });
+    let body = match direct_get(&url, &hdrs, timeout_secs) {
+        Ok((s, b)) if (200..300).contains(&s) && !looks_like_challenge(&b) => b,
+        Ok((s, b)) => {
+            let challenge = looks_like_challenge(&b);
+            if !challenge && !needs_flaresolverr(def) {
+                return Err(format!("{id}: HTTP {s}"));
             }
-            flare_get(fs_url.trim(), &url, timeout_secs).map_err(|e| format!("{id}: {e}"))?
+            // A challenge page is solvable for any definition (magnetcat,
+            // tokyotosho, xxxtor, skidrowrepack, animetosho never declare the
+            // marker but serve Cloudflare); the marker also covers plain 403s
+            // and connection failures.
+            let reason = if challenge {
+                format!("{id}: HTTP {s} Cloudflare challenge")
+            } else {
+                format!("{id}: HTTP {s}")
+            };
+            flare_or_err(id, fs_url, &url, timeout_secs, &reason)?
         }
-        other => other?,
+        Err(e) => {
+            if !needs_flaresolverr(def) {
+                return Err(format!("{id}: {e}"));
+            }
+            flare_or_err(id, fs_url, &url, timeout_secs, &format!("{id}: {e}"))?
+        }
     };
     let name = get(def, "name").and_then(Yaml::as_str).unwrap_or(id);
     let rows = extract::extract(def, &body, &cfg, keywords, &cats);
@@ -1039,6 +1067,54 @@ search:
         )
         .unwrap();
         assert!(!needs_flaresolverr(&plain));
+    }
+
+    #[test]
+    fn cloudflare_challenge_page_triggers_solver_without_marker() {
+        use std::io::{Read, Write};
+
+        fn serve(status: &'static str, body: String) -> String {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}", l.local_addr().unwrap());
+            std::thread::spawn(move || {
+                for c in l.incoming() {
+                    let Ok(mut c) = c else { break };
+                    let mut buf = [0u8; 8192];
+                    let _ = c.read(&mut buf);
+                    let _ = write!(
+                        c,
+                        "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                }
+            });
+            url
+        }
+        let challenged = serve(
+            "403 Forbidden",
+            "<html><title>Just a moment...</title><body>cf-chl</body></html>".into(),
+        );
+        let fs = serve(
+            "200 OK",
+            serde_json::json!({
+                "status": "ok",
+                "solution": {"response": "<html><table><tr><td><a href=\"/t/1\">Solved Unmarked</a></td></tr></table></html>"}
+            })
+            .to_string(),
+        );
+        let def: Yaml = serde_saphyr::from_str(&format!(
+            "id: u\ntype: public\nlinks:\n  - https://example.test/\nsearch:\n  paths:\n    - path: \"{challenged}/search\"\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
+        ))
+        .unwrap();
+        assert!(!needs_flaresolverr(&def));
+        let err = fetch_def(&def, "u", "x", "All", 3, "").unwrap_err();
+        assert!(
+            err.contains("Cloudflare challenge") && err.contains("flaresolverr_url"),
+            "{err}"
+        );
+        let rows = fetch_def(&def, "u", "x", "All", 3, &fs).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Solved Unmarked");
     }
 
     #[test]
