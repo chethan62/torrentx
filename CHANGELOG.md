@@ -8,6 +8,13 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann engine lives in its own crate.** `src/cardigann/` is now a thin
+  adapter over [`cardigann-rs`](https://github.com/chethan62/cardigann-rs)
+  (MIT; library + CLI + HTTP server + Docker), pinned by git rev in
+  `Cargo.toml` and allowed in `deny.toml`. Same definitions dir, config keys
+  (`flaresolverr_url`, `cardigann_links`), `--audit` output and `--cardigann`
+  behaviour; the crate carries the engine tests.
+
 - **Cloudflare "Access denied" pages are reported, not parsed as zero rows.** A
   solver can win the challenge and land on Cloudflare's 1020 block page
   (`… used Cloudflare to restrict access`); that now counts as an error.
