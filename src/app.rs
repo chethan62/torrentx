@@ -1076,7 +1076,8 @@ pub(crate) struct PendingRemove {
 }
 
 /// Sortable Downloads table columns.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum DlSort {
     Name,
     Size,
@@ -1100,9 +1101,6 @@ pub(crate) struct DownloadsUi {
     pub(crate) acting: std::collections::HashSet<String>,
     /// Remove confirmation dialog state; `Some` while the dialog is open.
     pub(crate) pending_remove: Option<PendingRemove>,
-    /// Column sort; `None` keeps qBittorrent's own order.
-    pub(crate) sort_col: Option<DlSort>,
-    pub(crate) sort_desc: bool,
     pub(crate) tx: std::sync::mpsc::Sender<DownloadMsg>,
     pub(crate) rx: std::sync::mpsc::Receiver<DownloadMsg>,
 }
@@ -1118,8 +1116,6 @@ impl Default for DownloadsUi {
             started: None,
             acting: std::collections::HashSet::new(),
             pending_remove: None,
-            sort_col: None,
-            sort_desc: true,
             tx,
             rx,
         }
