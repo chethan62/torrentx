@@ -200,6 +200,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Downloads table: the fixed column widths (Size, Progress + bar, State, ↓, ↑,
+  ETA) now scale with `font_size` from the 14 pt baseline too (e.g. State 96 →
+  110 pt, Progress 112 → 128 pt at 16 pt); the Actions pill column stays fixed
+  because its buttons use a 12 pt label and 28 pt height. Name yields to its
+  floor and the table still fits the card without a horizontal bar.
 - Results table: desktop default column widths scale with `font_size` from the
   14 pt baseline (e.g. Size 96 → 110 pt, Name 295 → 337 pt at 16 pt) so values
   like `23.23 GB` no longer clip at larger fonts; user-dragged widths are kept
