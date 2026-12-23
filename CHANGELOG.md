@@ -176,6 +176,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- UI tables: the implicit gap egui_extras reserves around every column is now
+  read from the live table style (`cell_margin` + separators, `table_gaps`)
+  instead of `item_spacing`, and is subtracted on the results table's phone
+  layout too — so the columns + gaps can never exceed the card width and clip
+  the last column (Actions) at any width or theme.
 - Downloads: the table is now sized to the scroll area's inner width minus
   the column gaps and scrollbar reserve, so at ~1084 px the horizontal
   scrollbar is gone and the Remove button is fully visible; the fixed columns

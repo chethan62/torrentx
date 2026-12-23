@@ -426,7 +426,7 @@ impl App {
             let scroll_bar_w = ui.spacing().scroll.bar_inner_margin
                 + ui.spacing().scroll.bar_outer_margin
                 + ui.spacing().scroll.bar_width;
-            let gaps = ui.spacing().item_spacing.x * heads.len() as f32;
+            let gaps = super::results::table_gaps(ui, heads.len());
             let (table_w, name_floor) =
                 downloads_table_w(viewport_w, scroll_bar_w, gaps, fixed_sum, name_min);
             egui::ScrollArea::both()
@@ -814,7 +814,7 @@ mod tests {
 
     #[test]
     fn downloads_table_fits_the_window_without_a_horizontal_bar() {
-        let (bar, gaps) = (14.0, 8.0 * 8.0);
+        let (bar, gaps) = (14.0, super::results::table_gaps_for(8.0, 0.0, 8));
         let fixed = 72.0 + 112.0 + 96.0 + 66.0 + 68.0 + 58.0 + 168.0;
         // 1084 px window (959 pt inside the card, ppp 1.1), 8 columns.
         let (table_w, name_floor) = downloads_table_w(959.0, bar, gaps, fixed, 220.0);

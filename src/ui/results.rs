@@ -50,6 +50,22 @@ pub(crate) fn table_width_budget(viewport_w: f32, scroll_bar_w: f32) -> f32 {
     (viewport_w - scroll_bar_w - HSCROLL_ROOM).max(1.0)
 }
 
+/// Horizontal space egui_extras reserves ON TOP of the column widths. It
+/// ignores `item_spacing`: the table lays `visuals().table.cell_margin` around
+/// every column (both sides) plus the separator stroke between columns. Using
+/// `item_spacing.x` got the right number only while the default cell margin
+/// happened to equal it; any theme/style change would under-reserve and clip
+/// the last column. Read the live style via [`table_gaps`].
+pub(crate) fn table_gaps_for(cell_margin_x: f32, sep_w: f32, ncols: usize) -> f32 {
+    cell_margin_x * ncols as f32 + sep_w * ncols.saturating_sub(1) as f32
+}
+
+/// Gap width for `ncols` columns in the current egui table style.
+pub(crate) fn table_gaps(ui: &egui::Ui, ncols: usize) -> f32 {
+    let t = &ui.visuals().table;
+    table_gaps_for(t.cell_margin.sum().x, t.column_stroke.width, ncols)
+}
+
 /// Width the action column gets at phone width. It gives up its own width
 /// before the data columns do: below ~326 pt three 32 pt buttons plus Name's
 /// floor no longer fit, and a clipped Actions header reads as a bug while a
@@ -110,10 +126,13 @@ impl App {
             + ui.spacing().scroll.bar_outer_margin
             + ui.spacing().scroll.bar_width;
         // The phone fit must use the SAME budget the table is later sized to
-        // (`viewport - bar - HSCROLL_ROOM`). Fitting to `viewport - bar` made
-        // `base_w` win the `max` below, so the columns were 20 pt wider than the
-        // scroll area and the Actions header clipped to "Action:" at 412 pt.
-        let phone_budget = table_width_budget(viewport_w, scroll_bar_w);
+        // (`viewport - bar - HSCROLL_ROOM - gaps`). Fitting to `viewport - bar`
+        // made `base_w` win the `max` below, so the columns were 20 pt wider than
+        // the scroll area and the Actions header clipped to "Action:" at 412 pt.
+        // Phone keeps Name, Size, Seeds + Actions = 4 columns, so its gaps are
+        // subtracted here too — the table adds them on top of the widths.
+        let phone_budget =
+            (table_width_budget(viewport_w, scroll_bar_w) - table_gaps(ui, 4)).max(1.0);
         let action_w = if phone {
             phone_action_w(phone_budget)
         } else {
@@ -183,19 +202,13 @@ impl App {
             }
         }
         // Stretch Name into the slack, but only up to the table's real budget:
-        // the scroll-area budget minus the item spacing egui_extras inserts
-        // between every pair of columns (measured: 9 columns = 8 gaps, content
-        // came out 72 pt wider than the sum of exact widths). Stretching to
-        // `viewport_w` or plain budget made the table wider than its scroll
-        // area, so every desktop window showed a horizontal bar and clipped the
-        // Actions column.
+        // the scroll-area budget minus the gap egui_extras reserves around
+        // every column (cell_margin + separators, read from the live style).
+        // The same subtraction applies on phone, or the columns plus gaps
+        // overflow the scroll area and clip the Actions column.
         let budget = table_width_budget(viewport_w, scroll_bar_w);
-        let table_extra = ui.spacing().item_spacing.x * cols.len() as f32;
-        let stretch_budget = if phone {
-            budget
-        } else {
-            (budget - table_extra).max(1.0)
-        };
+        let table_extra = table_gaps(ui, cols.len() + 1); // data columns + Actions
+        let stretch_budget = (budget - table_extra).max(1.0);
         let mut base_now: f32 = widths.iter().sum::<f32>() + action_w;
         // Stored widths from an old config can add up to more than the window;
         // shrink Name (down to its own readable width) before letting the table
@@ -249,7 +262,7 @@ impl App {
         // is given, so a table sized to the inner width came out wider and drew
         // the horizontal bar (measured: inner 1290.9, content 1313.0). Size it to
         // the inner width minus that reserve; `base_w` above it still scrolls.
-        let table_w = base_w.max(if phone { budget } else { stretch_budget });
+        let table_w = base_w.max(stretch_budget);
         // The table needs a bar you can see and grab. egui's default
         // `ScrollStyle::floating()` draws a dormant 2px line in the handle colour
         // (here: the border colour) that only grows while hovered, so a table
@@ -1047,31 +1060,51 @@ mod viewport_tests {
             let scroll_bar_w = 12.0; // solid bars: 4 + 0 + 6, plus outer margin
             let avail = table_width_budget(panel_w, scroll_bar_w);
             assert!(avail <= panel_w, "budget {avail} exceeds panel {panel_w}");
-            let action = phone_action_w(avail);
-            let (name, size, seeds) = phone_col_widths(avail, action);
-            assert!(name >= COL_MIN_W, "name {name} at {avail}");
-            assert!(size >= COL_MIN_W && seeds >= COL_MIN_W, "at {avail}");
-            assert!(action >= 48.0, "action {action} at {avail}");
+            // Phone keeps Name, Size, Seeds + Actions = 4 columns; egui_extras
+            // adds the table style's cell margins on top of the column widths.
+            let gaps = table_gaps_for(8.0, 0.0, 4);
+            let phone_avail = (avail - gaps).max(1.0);
+            let action = phone_action_w(phone_avail);
+            let (name, size, seeds) = phone_col_widths(phone_avail, action);
+            assert!(name >= COL_MIN_W, "name {name} at {phone_avail}");
+            assert!(size >= COL_MIN_W && seeds >= COL_MIN_W, "at {phone_avail}");
+            assert!(action >= 48.0, "action {action} at {phone_avail}");
             assert!(
-                name + size + seeds + action <= avail,
-                "columns overflow {avail}: {}",
+                name + size + seeds + action <= phone_avail,
+                "columns overflow {phone_avail}: {}",
                 name + size + seeds + action
             );
-            // And the width the table is actually given never exceeds the budget.
+            // And the width the table is actually given, plus its gaps, never
+            // exceeds the budget it was fitted to.
             let base_w = name + size + seeds + action;
-            let table_w = base_w.max(table_width_budget(panel_w, scroll_bar_w));
-            assert!(table_w <= avail, "table {table_w} over budget {avail}");
-            // The non-tautological half: the columns plus both reserves have to
-            // fit the PANEL. Fitting to `panel - bar` alone leaves the columns
-            // HSCROLL_ROOM too wide for the scroll area, which is the exact
-            // defect (Actions clipped to `Action:` at 412 pt).
+            let table_w = base_w.max(phone_avail);
             assert!(
-                base_w + scroll_bar_w + HSCROLL_ROOM <= panel_w,
-                "columns {} + reserves {} exceed panel {panel_w}",
+                table_w + gaps <= avail,
+                "table {table_w} + {gaps} over budget {avail}"
+            );
+            // The non-tautological half: the columns, the gaps AND both reserves
+            // have to fit the PANEL. Forgetting the gaps leaves the table wider
+            // than the scroll area, which is the Actions-clipped defect.
+            assert!(
+                base_w + gaps + scroll_bar_w + HSCROLL_ROOM <= panel_w,
+                "columns {} + gaps {gaps} + reserves {} exceed panel {panel_w}",
                 base_w,
                 scroll_bar_w + HSCROLL_ROOM
             );
         }
+    }
+
+    #[test]
+    fn table_gaps_follow_the_table_style_not_item_spacing() {
+        // egui's default table style: 4pt margin each side (8 per column), no
+        // separator stroke. 9 columns -> 72, the number measured in the bug.
+        assert_eq!(table_gaps_for(8.0, 0.0, 9), 72.0);
+        // A wider cell margin grows the reserve instead of clipping.
+        assert_eq!(table_gaps_for(12.0, 0.0, 9), 108.0);
+        // Separators count between columns only (n - 1).
+        assert_eq!(table_gaps_for(8.0, 1.0, 3), 24.0 + 2.0);
+        assert_eq!(table_gaps_for(8.0, 1.0, 1), 8.0);
+        assert_eq!(table_gaps_for(8.0, 1.0, 0), 0.0);
     }
 
     /// A short window (detail panel open) must not produce a negative height:
