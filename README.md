@@ -283,7 +283,7 @@ torrentx --cardigann thepiratebay --search ubuntu   # one Cardigann definition, 
 | `--timeout <secs>` | per-request timeout |
 | `--limit <n>` | keep the first n rows, applied after dedupe |
 | `--json` | one array on stdout; without it, a one-line summary |
-| `--flaresolverr <url>` | FlareSolverr base URL for Cardigann sites marked `info_flaresolverr` (same as `flaresolverr_url` in `config.json`) |
+| `--flaresolverr <url>` | FlareSolverr base URL for Cardigann Cloudflare sites (`docker run -d --name flaresolverr --restart unless-stopped --network host flaresolverr/flaresolverr:latest` serves `http://127.0.0.1:8191`; same as `flaresolverr_url` in `config.json`) |
 | `--cardigann <id>` | run one public Cardigann definition end to end (`--search` supplies the query, `--cat` the category); live smoke for the clean-room engine |
 | `--audit` | sync Jackett's Cardigann YAML definitions (cached daily, `--refresh` to force) and report which public ones the clean-room engine covers, by unsupported feature (`--dir <path>` audits a local copy, `--json` for machine output) |
 
