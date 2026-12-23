@@ -1,0 +1,131 @@
+---
+id: 52bt
+name: 52BT
+description: "52BT is a Public tracker for MOVIES / TV / MUSIC / GENERAL"
+language: en-US
+type: public
+encoding: UTF-8
+requestDelay: 2
+links:
+  # Send any content to 52btbtbt@gmail.com to get the latest address. or visit https://www.52btbt.icu/
+  - https://4gyma85b.529075.xyz/
+  - https://byar211x.529076.xyz/
+legacylinks:
+  - https://www.52btbt.icu/ # latest address page
+  - https://wk98up47.529075.xyz/
+  - https://8nxcbp6u.529076.xyz/
+  - https://71zlavfb.529075.xyz/
+  - https://ft28p1q8.529076.xyz/
+  - https://ytxwhdnw.529075.xyz/
+  - https://u5m2egbz.529076.xyz/
+  - https://m31770xb.529075.xyz/
+  - https://mpm8gwt5.529076.xyz/
+  - https://4hedkwid.529075.xyz/
+  - https://f108jg09.529076.xyz/
+  - https://g6dvq6ii.529075.xyz/
+  - https://rxc3rcm0.529076.xyz/
+  - https://is290ll2.529075.xyz/
+  - https://xrzocy76.529076.xyz/
+  - https://8vney4ul.529075.xyz/
+  - https://9e2bmuve.529076.xyz/
+  - https://1czr17js.529075.xyz/
+  - https://5dnq5vkq.529076.xyz/
+  - https://q2sv0ekc.529075.xyz/
+  - https://vzaqptv7.529076.xyz/
+
+caps:
+  categorymappings:
+    - {id: Video, cat: TV, desc: Video}
+    - {id: Video, cat: Movies, desc: Video}
+    - {id: Music, cat: Audio, desc: Music}
+    - {id: Images, cat: Other, desc: Images}
+    - {id: Documents, cat: Books, desc: Documents}
+    - {id: Archives, cat: Other, desc: Archives}
+    - {id: Apps, cat: PC, desc: Apps}
+    - {id: Other, cat: Other, desc: Other}
+
+  modes:
+    search: [q]
+    tv-search: [q, season, ep]
+    movie-search: [q]
+    music-search: [q]
+    book-search: [q]
+
+settings:
+  - name: cat-id
+    type: select
+    label: Category
+    default: 0
+    options:
+      0: All categories
+      1: Film and Television
+      2: Music
+      3: Images
+      4: Books
+      5: Zip Files
+      6: Software
+      7: Other
+  - name: sort
+    type: select
+    label: Sort requested from site
+    default: 2
+    options:
+      2: created
+      1: size
+      0: relevance
+  - name: info_flaresolverr
+    type: info_flaresolverr
+
+search:
+  paths:
+    - path: "search-{{ if .Keywords }}{{ .Keywords }}{{ else }}{{ .Today.Year }}{{ end }}-{{ .Config.cat-id }}-{{ .Config.sort }}-1.html?lang=en"
+    - path: "search-{{ if .Keywords }}{{ .Keywords }}{{ else }}{{ .Today.Year }}{{ end }}-{{ .Config.cat-id }}-{{ .Config.sort }}-2.html?lang=en"
+  error:
+    - selector: :root:contains("Internal Server Error")
+
+  rows:
+    selector: article.resource-card
+
+  fields:
+    categorydesc:
+      selector: a[href^="/hash/"] span
+      filters:
+        - name: replace
+          args: ["【", ""]
+        - name: replace
+          args: ["】", ""]
+    title:
+      selector: a[href^="/hash/"]
+      remove: span
+    details:
+      selector: a[href^="/hash/"]
+      attribute: href
+    infohash:
+      selector: a[href^="/hash/"]
+      attribute: href
+      filters:
+        - name: regexp
+          args: ([A-F|a-f|0-9]{40})
+    date:
+      selector: div.meta span:nth-child(1)
+      filters:
+        - name: replace
+          args: ["Added：", ""]
+        - name: append
+          args: " +08:00" # CST
+        - name: dateparse
+          args: "yyyy-MM-dd zzz"
+    size:
+      selector: div.meta span:nth-child(2)
+      filters:
+        - name: replace
+          args: ["Size：", ""]
+    seeders:
+      text: 1
+    leechers:
+      text: 1
+    downloadvolumefactor:
+      text: 0
+    uploadvolumefactor:
+      text: 1
+# engine n/a

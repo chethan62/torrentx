@@ -762,6 +762,127 @@ fn fetch_once(
     }
 }
 
+/// 52bt's mirrors are hardcoded in the definition and stale by design: the
+/// address page (`52btbt.icu`) computes an 8-char subdomain per 30-minute slot
+/// in inlined JS — FNV-1a 32 of `"{salt}|{domain}|{slot}|{index}"` seeded into
+/// an xorshift32 picking from `[a-z0-9]`. Reproduce it here so a search hits
+/// the live host.
+fn seeded_code(seed: &str, len: usize) -> String {
+    const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let mut h: u32 = 2166136261;
+    for b in seed.bytes() {
+        h ^= b as u32;
+        h = h.wrapping_mul(16777619);
+    }
+    let mut state = if h == 0 { 1 } else { h };
+    let mut out = String::with_capacity(len);
+    for _ in 0..len {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        out.push(ALPHABET[(state % ALPHABET.len() as u32) as usize] as char);
+    }
+    out
+}
+
+/// Parse the address page's `CONFIG={domains:[...],intervalMinutes,codeLength,salt}`.
+fn address_page_config(page: &str) -> Option<(Vec<String>, u64, usize, String)> {
+    if !page.contains("getSlot") || !page.contains("seededCode") {
+        return None;
+    }
+    let grab = |re: &str| -> Option<String> {
+        regex::Regex::new(re)
+            .ok()?
+            .captures(page)?
+            .get(1)
+            .map(|m| m.as_str().to_string())
+    };
+    let domains: Vec<String> = grab(r#"domains:\s*\[([^\]]*)\]"#)?
+        .split(',')
+        .filter_map(|d| {
+            let d = d
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .to_ascii_lowercase();
+            (!d.is_empty()).then_some(d)
+        })
+        .collect();
+    if domains.is_empty() {
+        return None;
+    }
+    let interval: u64 = grab(r#"intervalMinutes:\s*(\d+)"#)?.parse().ok()?;
+    let len: usize = grab(r#"codeLength:\s*(\d+)"#)?.parse().ok()?;
+    let salt = grab(r#"salt:\s*"([^"]*)""#)?;
+    Some((domains, interval, len, salt))
+}
+
+/// `https://code.domain` hosts for the slot `now_ms` falls in.
+fn rotating_hosts(
+    domains: &[String],
+    interval_min: u64,
+    len: usize,
+    salt: &str,
+    now_ms: u64,
+) -> Vec<String> {
+    let slot = now_ms / (interval_min.max(1) * 60_000);
+    domains
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let code = seeded_code(&format!("{salt}|{d}|{slot}|{i}"), len);
+            format!("{code}.{d}")
+        })
+        .collect()
+}
+
+/// Bases for 52bt: the live rotating hosts first, then the definition's links.
+fn bases_52bt(links: &[String], timeout_secs: u64, now_ms: u64) -> Vec<String> {
+    let portal = links
+        .iter()
+        .find(|l| l.contains("52btbt"))
+        .cloned()
+        .unwrap_or_else(|| "https://www.52btbt.icu".to_string());
+    let page = direct_get(&portal, &[], timeout_secs)
+        .ok()
+        .filter(|(s, _)| (200..300).contains(s))
+        .map(|(_, b)| b);
+    // Fallback domains come from the definition's own stale links
+    // (`4gyma85b.529075.xyz` -> `529075.xyz`), never the portal itself.
+    let derived: Vec<String> = links
+        .iter()
+        .filter_map(|l| {
+            let h = l
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .split('/')
+                .next()?;
+            if h.contains("btbt") {
+                return None;
+            }
+            h.split_once('.').map(|(_, rest)| rest.to_string())
+        })
+        .collect();
+    let mut seen: Vec<String> = Vec::new();
+    let mut derived: Vec<String> = derived;
+    derived.retain(|d| {
+        if seen.contains(d) {
+            false
+        } else {
+            seen.push(d.clone());
+            true
+        }
+    });
+    let (domains, interval, len, salt) = address_page_config(page.as_deref().unwrap_or(""))
+        .unwrap_or((derived, 30, 8, "address-page-2026".to_string()));
+    let mut hosts: Vec<String> = rotating_hosts(&domains, interval, len, &salt, now_ms)
+        .into_iter()
+        .map(|h| format!("https://{h}"))
+        .collect();
+    hosts.extend(links.iter().cloned());
+    hosts
+}
+
 fn fetch_def(
     def: &Yaml,
     id: &str,
@@ -806,6 +927,11 @@ fn fetch_def(
         vec![String::new()]
     } else {
         links.clone()
+    };
+    let bases = if id == "52bt" {
+        bases_52bt(&bases, timeout_secs, now_secs().saturating_mul(1000))
+    } else {
+        bases
     };
     let mut last_err = format!("{id}: no link answered");
     for b in &bases {
@@ -1307,6 +1433,38 @@ search:
     }
 
     #[test]
+    fn address_page_rotating_subdomain_matches_the_page_js() {
+        let page = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/cardigann/52bt-address-page.html"),
+        )
+        .unwrap();
+        let (domains, interval, len, salt) = address_page_config(&page).unwrap();
+        assert_eq!(domains, vec!["529075.xyz", "529076.xyz"]);
+        assert_eq!((interval, len, salt.as_str()), (30, 8, "address-page-2026"));
+        let hosts = rotating_hosts(&domains, interval, len, &salt, 1_766_400_000_000);
+        // Computed by running the page's own seededCode() in node at slot 981333.
+        assert_eq!(
+            hosts,
+            vec![
+                "jyxczsz3.529075.xyz".to_string(),
+                "zrq36cy7.529076.xyz".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn fixture_52bt_search_page_yields_rows() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
+        let yml = fs::read_to_string(dir.join("52bt.yml")).unwrap();
+        let def: Yaml = serde_saphyr::from_str(yml.trim_start_matches('\u{feff}')).unwrap();
+        let cfg = config_defaults(&def);
+        let body = fs::read_to_string(dir.join("52bt-ubuntu.html")).unwrap();
+        let rows = extract::extract(&def, &body, &cfg, "ubuntu", &[]);
+        assert!(!rows.is_empty(), "52bt search page parsed to zero rows");
+    }
+
+    #[test]
     fn path_inputs_override_search_level_inputs() {
         let def: Yaml = serde_saphyr::from_str(
             r#"
@@ -1340,6 +1498,7 @@ search:
             runnable_ids(&dir),
             vec![
                 "1337x".to_string(),
+                "52bt".to_string(),
                 "thepiratebay".to_string(),
                 "yts".to_string()
             ]
@@ -1363,7 +1522,7 @@ search:
     fn fixture_1337x_audit_is_pinned() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
         let a = audit_dir(&dir);
-        assert_eq!(a.public, 3, "{:?}", a.errors);
+        assert_eq!(a.public, 4, "{:?}", a.errors);
         let by_id = |id: &str| -> Vec<String> {
             a.defs
                 .iter()

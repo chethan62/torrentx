@@ -8,6 +8,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **52bt rotating mirror resolution.** The 52bt definition's links are stale by
+  design; its address page (`52btbt.icu`) computes an 8-char subdomain per
+  30-minute slot in inlined JS (`CONFIG={domains,intervalMinutes,codeLength,salt}`,
+  FNV-1a 32 + xorshift32 over `[a-z0-9]`). The engine now fetches that page,
+  parses `CONFIG`, derives the live `https://<code>.<domain>` hosts for the
+  current slot and tries them before the definition's links. Tests pin the
+  computed hosts against the page's own JS output and extract 20 rows from a
+  real 52bt search page (fetched over Tor — the site's Cloudflare zone
+  IP-bans this network).
+
 - **Cardigann cookie-primed retry for cold searches.** A plain non-2xx (403 or
   redirect to home) on a definition that is neither a Cloudflare challenge nor
   FlareSolverr-marked is retried once with a session cookie: GET `links[0]`
