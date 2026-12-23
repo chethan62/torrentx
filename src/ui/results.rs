@@ -169,6 +169,20 @@ fn desktop_floors(cols: &[TableCol], fs: f32, budget: f32) -> Vec<f32> {
     floors
 }
 
+/// Grow data columns proportionally so the row fills `stretch_budget`;
+/// Actions keeps its fixed width. No-op when there is no slack.
+fn stretch_to_fill(widths: &mut [f32], action_w: f32, stretch_budget: f32) {
+    let data: f32 = widths.iter().sum();
+    let target = stretch_budget - action_w;
+    if data <= 0.0 || target <= data {
+        return;
+    }
+    let k = target / data;
+    for w in widths {
+        *w *= k;
+    }
+}
+
 /// Shrink widths toward `floors` in proportion to each column's slack so the
 /// total drops by `over`. Never goes below a floor; callers only use it when
 /// the floors (plus gaps) still fit the viewport, so no horizontal scroll is
@@ -324,9 +338,9 @@ impl App {
             self.ui.col_drag = None;
         }
         let viewport_w = ui.available_width();
-        // Name stretches into the leftover space until the user resizes it, so a
-        // fresh config still fills the window; once `name` has a stored width the
-        // table is Excel-exact and may leave space on the right.
+        // Fill leftover width proportionally across the data columns (Actions
+        // stays fixed) so stored widths still use the whole window at
+        // fullscreen; dragging a divider changes the proportions.
         let mut widths = self.ui.col_w.clone();
         if phone {
             // Stored widths are a desktop preference ("Excel-exact"); applied to
@@ -386,14 +400,9 @@ impl App {
             shrink_to_floors(&mut wa, &floors, base_now - stretch_budget);
             widths.copy_from_slice(&wa[..cols.len()]);
             action_w = wa[cols.len()];
-            base_now = widths.iter().sum::<f32>() + action_w;
         }
-        if !phone
-            && self.cfg.col_width(TableCol::Name).is_none()
-            && let Some(i) = cols.iter().position(|c| *c == TableCol::Name)
-            && (stretch_budget - base_now) > 0.0
-        {
-            widths[i] += stretch_budget - base_now;
+        if !phone {
+            stretch_to_fill(&mut widths, action_w, stretch_budget);
         }
         // The horizontal bar is drawn just inside the scroll area, below the
         // table: reserve its thickness or the table fills the panel and the bar
@@ -1279,6 +1288,22 @@ mod viewport_tests {
         let mut w2 = vec![379.0, 108.0, 93.0];
         shrink_scaled_extras(&mut w2, &bases, &stored, 200.0);
         assert_eq!(w2, vec![295.0, 108.0, 72.0]);
+    }
+
+    #[test]
+    fn fullscreen_stretches_stored_widths_to_fill() {
+        // 1920 px window with the user's stored widths (font 16): the row used
+        // to stop at ~1045 pt, leaving a third of the screen empty.
+        let mut widths = vec![295.0, 84.0, 72.0, 96.0, 72.0, 120.0, 116.0];
+        stretch_to_fill(&mut widths, 190.0, 1647.8);
+        let total: f32 = widths.iter().sum::<f32>() + 190.0;
+        assert!((total - 1647.8).abs() < 0.01, "{total}");
+        // Proportions survive: Name stays the widest, every column grows.
+        assert!(widths[0] > 500.0 && widths[0] / widths[1] > 2.5);
+        // No-op when it already fits.
+        let mut exact = vec![295.0, 84.0];
+        stretch_to_fill(&mut exact, 190.0, 400.0);
+        assert_eq!(exact, vec![295.0, 84.0]);
     }
 
     #[test]

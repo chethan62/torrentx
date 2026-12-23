@@ -221,6 +221,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table at wide/fullscreen windows: leftover width is now spread
+  proportionally across all data columns (Actions stays fixed) even when
+  column widths were stored/dragged — previously the table stopped at ~1045 pt
+  on a 1920 px screen leaving a third of the window empty and truncating
+  titles; dragging still changes the proportions.
 - AppImage build: `build_torrentx.py` now sets `AWS_LC_SYS_USE_SYSTEM=0`, so
   AWS-LC is always statically bundled instead of linking a stray
   `/usr/lib/aws-lc/libcrypto-awslc.so.1` that the AppImage does not ship
