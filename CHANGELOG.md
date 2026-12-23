@@ -229,10 +229,13 @@ versions follow [SemVer](https://semver.org/).
 
 ### Fixed
 - Performance: idle CPU is now 0% instead of ~90% of a core after a search —
-  `apply_theme` was re-registering the visuals/widget theme every frame and
+  `apply_theme` was re-registering the visuals/widget theme every frame,
   `finalize_results` was cloning and re-deduping the full result list on every
-  frame. Theme setup now runs only when theme/accent/font size change, and
-  dedupe runs once on the search-settled transition.
+  frame, and `search_state_area` called `close_detail` (and its `wake_ui`)
+  every frame while nothing was selected. Theme setup now runs only when
+  theme/accent/font size change, dedupe runs once on the search-settled
+  transition, and `close_detail` only runs when a selection was dropped or
+  something is actually open.
 - Results table at wide/fullscreen windows: leftover width is now spread
   proportionally across all data columns (Actions stays fixed) even when
   column widths were stored/dragged — previously the table stopped at ~1045 pt
