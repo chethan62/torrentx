@@ -342,9 +342,14 @@ impl eframe::App for App {
             if let Some(t) = self.ui.t_start.take() {
                 self.ui.t_done = Some(t.elapsed().as_secs_f64());
             }
-            // One dedupe pass when the search settles, so the badge, the status
-            // line and the table all report the same number.
-            self.finalize_results();
+            if !self.ui.search_finalized {
+                self.ui.search_finalized = true;
+                // One dedupe pass when the search settles, so the badge, the
+                // status line and the table all report the same number. Only
+                // on the transition: running it every frame cloned the whole
+                // result list while the UI was idle.
+                self.finalize_results();
+            }
         }
 
         // Toast decay + animation progress
