@@ -607,7 +607,22 @@ fn flare_or_err(
     if fs_url.trim().is_empty() {
         return Err(format!("{reason} (set flaresolverr_url)"));
     }
-    flare_get(fs_url.trim(), url, timeout_secs).map_err(|e| format!("{id}: {e} [direct: {reason}]"))
+    let solved = flare_get(fs_url.trim(), url, timeout_secs)
+        .map_err(|e| format!("{id}: {e} [direct: {reason}]"))?;
+    if looks_like_browser_error(&solved) {
+        return Err(format!(
+            "{id}: flaresolverr got a browser error page [{reason}]"
+        ));
+    }
+    Ok(solved)
+}
+
+/// Chrome's own error page (ERR_ADDRESS_UNREACHABLE etc.) comes back from
+/// FlareSolverr as a `status: ok` 200 — treat it as a failure so the link
+/// fallback moves on and the caller gets an error instead of zero rows.
+fn looks_like_browser_error(body: &str) -> bool {
+    body.contains("class=\"neterror\"")
+        || (body.contains("error-code") && body.len() < 300_000 && !body.contains("<item"))
 }
 
 fn looks_like_challenge(body: &str) -> bool {
@@ -634,10 +649,15 @@ fn needs_flaresolverr(def: &Yaml) -> bool {
     walk(def)
 }
 
+/// FlareSolverr serialises one browser per request; firing a dozen from the
+/// meta-source at once would spawn a dozen Chromes. One at a time.
+static FS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// POST `request.get` to FlareSolverr and return the solved page HTML.
 /// `ponytail:` a fresh solver call per challenged fetch (no cookie jar reuse);
 /// the Cardigann path makes one request per definition, so a jar buys nothing.
 fn flare_get(fs_url: &str, url: &str, timeout_secs: u64) -> Result<String, String> {
+    let _serial = FS_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let body = serde_json::json!({
         "cmd": "request.get",
         "url": url,
@@ -665,6 +685,41 @@ fn flare_get(fs_url: &str, url: &str, timeout_secs: u64) -> Result<String, Strin
         .ok_or_else(|| "flaresolverr: missing solution.response".to_string())
 }
 
+fn fetch_once(
+    def: &Yaml,
+    id: &str,
+    url: &str,
+    hdrs: &[(String, String)],
+    timeout_secs: u64,
+    fs_url: &str,
+) -> Result<String, String> {
+    match direct_get(url, hdrs, timeout_secs) {
+        Ok((s, b)) if (200..300).contains(&s) && !looks_like_challenge(&b) => Ok(b),
+        Ok((s, b)) => {
+            let challenge = looks_like_challenge(&b);
+            if !challenge && !needs_flaresolverr(def) {
+                return Err(format!("{id}: HTTP {s}"));
+            }
+            // A challenge page is solvable for any definition (magnetcat,
+            // tokyotosho, xxxtor, skidrowrepack, animetosho never declare the
+            // marker but serve Cloudflare); the marker also covers plain 403s
+            // and connection failures.
+            let reason = if challenge {
+                format!("{id}: HTTP {s} Cloudflare challenge")
+            } else {
+                format!("{id}: HTTP {s}")
+            };
+            flare_or_err(id, fs_url, url, timeout_secs, &reason)
+        }
+        Err(e) => {
+            if !needs_flaresolverr(def) {
+                return Err(format!("{id}: {e}"));
+            }
+            flare_or_err(id, fs_url, url, timeout_secs, &format!("{id}: {e}"))
+        }
+    }
+}
+
 fn fetch_def(
     def: &Yaml,
     id: &str,
@@ -678,19 +733,6 @@ fn fetch_def(
     let kw = crate::jackett::urlenc(keywords);
     let p = extract::render_path(def, 0, &cfg, &kw, &cats)
         .ok_or_else(|| format!("{id}: no search path"))?;
-    let base = get(def, "links")
-        .and_then(Yaml::as_array)
-        .and_then(|l| l.first())
-        .and_then(Yaml::as_str)
-        .unwrap_or("")
-        .trim_end_matches('/')
-        .to_string();
-    let url = if p.starts_with("http") {
-        p
-    } else {
-        format!("{base}/{}", p.trim_start_matches('/'))
-    };
-    let url = append_inputs(def, url, &cfg, keywords, &cats, 0);
     let mut hdrs: Vec<(String, String)> = Vec::new();
     if let Some(headers) = get(def, "search")
         .and_then(|s| get(s, "headers"))
@@ -707,37 +749,48 @@ fn fetch_def(
             hdrs.push((k.clone(), tpl::render(&extract::yz(v), &ctxv)));
         }
     }
-    let body = match direct_get(&url, &hdrs, timeout_secs) {
-        Ok((s, b)) if (200..300).contains(&s) && !looks_like_challenge(&b) => b,
-        Ok((s, b)) => {
-            let challenge = looks_like_challenge(&b);
-            if !challenge && !needs_flaresolverr(def) {
-                return Err(format!("{id}: HTTP {s}"));
-            }
-            // A challenge page is solvable for any definition (magnetcat,
-            // tokyotosho, xxxtor, skidrowrepack, animetosho never declare the
-            // marker but serve Cloudflare); the marker also covers plain 403s
-            // and connection failures.
-            let reason = if challenge {
-                format!("{id}: HTTP {s} Cloudflare challenge")
-            } else {
-                format!("{id}: HTTP {s}")
-            };
-            flare_or_err(id, fs_url, &url, timeout_secs, &reason)?
-        }
-        Err(e) => {
-            if !needs_flaresolverr(def) {
-                return Err(format!("{id}: {e}"));
-            }
-            flare_or_err(id, fs_url, &url, timeout_secs, &format!("{id}: {e}"))?
-        }
+    let links: Vec<String> = get(def, "links")
+        .and_then(Yaml::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|l| l.as_str().map(|s| s.trim_end_matches('/').to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    // A relative search path is tried against every declared link in order:
+    // 1337x's first host is IPv6-pinned and unreachable right now while its
+    // second link answers through the solver. An absolute path cannot swap.
+    let bases: Vec<String> = if p.starts_with("http") || links.is_empty() {
+        vec![String::new()]
+    } else {
+        links.clone()
     };
-    let name = get(def, "name").and_then(Yaml::as_str).unwrap_or(id);
-    let rows = extract::extract(def, &body, &cfg, keywords, &cats);
-    Ok(rows
-        .iter()
-        .filter_map(|f| extract::to_result(def, f, name, &base))
-        .collect())
+    let mut last_err = format!("{id}: no link answered");
+    for b in &bases {
+        let url = if p.starts_with("http") {
+            p.clone()
+        } else {
+            format!("{b}/{}", p.trim_start_matches('/'))
+        };
+        let url = append_inputs(def, url, &cfg, keywords, &cats, 0);
+        match fetch_once(def, id, &url, &hdrs, timeout_secs, fs_url) {
+            Ok(body) => {
+                let base = if b.is_empty() {
+                    links.first().cloned().unwrap_or_default()
+                } else {
+                    b.clone()
+                };
+                let name = get(def, "name").and_then(Yaml::as_str).unwrap_or(id);
+                let rows = extract::extract(def, &body, &cfg, keywords, &cats);
+                return Ok(rows
+                    .iter()
+                    .filter_map(|f| extract::to_result(def, f, name, &base))
+                    .collect());
+            }
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
 }
 
 /// `search.inputs`: Jackett appends the rendered inputs as query parameters
@@ -1125,6 +1178,40 @@ search:
         assert!(def_path(&d, "aniRena").ends_with("anirena.yml"));
         assert!(def_path(&d, "missing").ends_with("missing.yml"));
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn relative_path_falls_back_to_the_next_link() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let ok = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for c in l.incoming() {
+                let Ok(mut c) = c else { break };
+                let mut buf = [0u8; 8192];
+                let _ = c.read(&mut buf);
+                let body =
+                    "<table><tr><td><a href=\"/t/9\">Second Link Title</a></td></tr></table>";
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        let def: Yaml = serde_saphyr::from_str(&format!(
+            "id: l\ntype: public\nlinks:\n  - http://127.0.0.1:1/\n  - {ok}/\nsearch:\n  paths:\n    - path: search/{{{{ .Keywords }}}}\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n    details:\n      selector: a\n      attribute: href\n"
+        ))
+        .unwrap();
+        let rows = fetch_def(&def, "l", "ubuntu", "All", 3, "").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Second Link Title");
+        // Details resolve against the link that answered, not links[0].
+        assert!(
+            rows[0].details.as_deref().unwrap().starts_with(&ok),
+            "{:?}",
+            rows[0].details
+        );
     }
 
     #[test]

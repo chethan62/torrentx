@@ -8,6 +8,19 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann link fallback + honest solver failures.** A relative search path
+  is tried against every `links:` entry in order (a dead first host no longer
+  kills the definition; details resolve against the link that answered) —
+  `nyaasi`, `tokyotosho`, `sukebeinyaasi` now work without a solver. A Chrome
+  error page returned by FlareSolverr (`neterror`/`error-code`) counts as a
+  failure, so it falls through to the next link and is reported instead of
+  yielding zero rows. FlareSolverr calls are serialised (one browser at a
+  time). Live with FlareSolverr on `127.0.0.1:8191`: 7 of the 34 failing
+  definitions return rows (`btdirectory` 20, `damagnet` 100, `extratorrent-st`
+  50, `kickasstorrents-to` 50, `limetorrents` 40, `nyaasi` 1, `tokyotosho` 3),
+  11 are unblocked but have no `ubuntu` hits, 16 still fail (Cloudflare IP
+  bans, unreachable hosts, localhost-only, vsthouse's own 403).
+
 - **Cloudflare challenge fallback without the marker.** A 403 whose body is a
   Cloudflare interstitial (`Just a moment`, `cf-chl`, …) now goes through
   FlareSolverr even when the definition does not declare
