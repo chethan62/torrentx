@@ -228,6 +228,13 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Cardigann titles no longer show mojibake: responses are decoded with the
+  definition's `encoding:` label (e.g. windows-1251 for BigFANGroup →
+  `Дюна: Пророчество / Dune: Prophecy`), instead of lossy UTF-8; cardigann-rs
+  bumped to 0.2 (`634efdd`).
+- Results Actions column: every row renders the same five 32 pt slots
+  (Info, Star, Download, Copy, Magnet); unavailable links show a dimmed
+  disabled button instead of disappearing and shifting the row.
 - Performance: idle CPU is now 0% instead of ~90% of a core after a search —
   `apply_theme` was re-registering the visuals/widget theme every frame,
   `finalize_results` was cloning and re-deduping the full result list on every

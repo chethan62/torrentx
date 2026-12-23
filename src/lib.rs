@@ -372,14 +372,14 @@ pub(crate) fn svg_btn(ui: &mut egui::Ui, icon: SvgIcon, tip: &str, color: Color3
     if !ui.is_rect_visible(rect) {
         return resp.clicked();
     }
-    let hovered = resp.hovered();
-    if !resp.enabled() {
-        return false;
-    }
+    let enabled = resp.enabled();
+    let hovered = enabled && resp.hovered();
     if hovered {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    let (fill_a, stroke_a) = if press {
+    let (fill_a, stroke_a) = if !enabled {
+        (10, 50)
+    } else if press {
         (46, 155)
     } else if hovered {
         (30, 125)
@@ -406,7 +406,9 @@ pub(crate) fn svg_btn(ui: &mut egui::Ui, icon: SvgIcon, tip: &str, color: Color3
     // button and overlap the next item in the row.
     let icon_size = ICON_LG;
     let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(icon_size, icon_size));
-    let tint_col = if press {
+    let tint_col = if !enabled {
+        color.gamma_multiply(0.55)
+    } else if press {
         color.gamma_multiply(0.9)
     } else {
         color
@@ -417,7 +419,7 @@ pub(crate) fn svg_btn(ui: &mut egui::Ui, icon: SvgIcon, tip: &str, color: Color3
     let mut icon_ui = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect));
     icon_ui.add(svg_image(icon, icon_size, tint_col));
 
-    resp.on_hover_text(tip).clicked()
+    enabled && resp.on_hover_text(tip).clicked()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

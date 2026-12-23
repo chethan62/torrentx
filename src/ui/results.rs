@@ -1004,26 +1004,45 @@ impl App {
                         ui.spacing_mut().item_spacing.x = SP3;
                         let has_mag = r.magnet_uri.as_deref().map(is_magnet).unwrap_or(false);
                         let has_link = r.link.is_some();
-                        // All actions always visible (no hover-reveal).
-                        if has_mag
-                            && svg_btn(ui, SvgIcon::Magnet, "Open in torrent client", pal.accent)
-                        {
+                        // Every slot is always rendered (disabled + dimmed when
+                        // the row lacks that link) so buttons line up in the same
+                        // columns on every row instead of ragged right-aligned sets.
+                        let enabled_btn = |ui: &mut egui::Ui,
+                                           on: bool,
+                                           icon: SvgIcon,
+                                           tip: &str,
+                                           color: Color32|
+                         -> bool {
+                            ui.add_enabled_ui(on, |ui| svg_btn(ui, icon, tip, color))
+                                .inner
+                        };
+                        if enabled_btn(
+                            ui,
+                            has_mag,
+                            SvgIcon::Magnet,
+                            "Open in torrent client",
+                            pal.accent,
+                        ) {
                             actions.push((i, "mag"));
                         }
-                        if has_mag
-                            && !phone
-                            && svg_btn(ui, SvgIcon::Copy, "Copy magnet link", pal.sub)
+                        if !phone
+                            && enabled_btn(ui, has_mag, SvgIcon::Copy, "Copy magnet link", pal.sub)
                         {
                             actions.push((i, "copy"));
                         }
-                        if has_link
-                            && svg_btn(ui, SvgIcon::Download, "Download .torrent", pal.green)
-                        {
+                        if enabled_btn(
+                            ui,
+                            has_link,
+                            SvgIcon::Download,
+                            "Download .torrent",
+                            pal.green,
+                        ) {
                             actions.push((i, "dl"));
                         }
                         let saved = self.is_fav(&r.title);
-                        if svg_btn(
+                        if enabled_btn(
                             ui,
+                            true,
                             if saved {
                                 SvgIcon::StarFilled
                             } else {
@@ -1039,8 +1058,9 @@ impl App {
                             actions.push((i, "fav"));
                         }
                         if !phone
-                            && svg_btn(
+                            && enabled_btn(
                                 ui,
+                                true,
                                 SvgIcon::Info,
                                 "Detail panel (D)",
                                 if is_sel && det_open {
