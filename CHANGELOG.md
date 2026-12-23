@@ -214,6 +214,12 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table (narrow desktop, e.g. 850 px): the shrink now uses per-column
+  readable floors — Size 78 pt (monospace `1.86 GB` no longer clips to
+  `1.86 …`), Seeds 74 pt, Tracker 56, Leech/Ratio 52, Health 64, Date 100 —
+  and only compresses the remaining columns proportionally when the font is
+  too large for the window, so Size and the Seeds header stay intact without a
+  horizontal scrollbar (Name ellipsizes).
 - Results table: when even the baseline/stored widths exceed the card (narrow
   desktop window), the data columns and Actions now shrink proportionally
   toward their floors (60 pt / 150 pt) so the horizontal scrollbar is gone

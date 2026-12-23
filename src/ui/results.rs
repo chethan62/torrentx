@@ -110,6 +110,60 @@ fn shrink_scaled_extras(widths: &mut [f32], bases: &[f32], stored: &[bool], over
     }
 }
 
+/// Minimum readable width per column when a narrow window compresses the table.
+/// Size and Seeds keep room for their headers/values (they ellipsized at
+/// 850 px before); the other columns keep their header/value room at the 14 pt
+/// baseline and shrink proportionally when the font is too large for the
+/// window. Columns ellipsize with a tooltip, never starving Size/Seeds.
+fn column_floor(c: TableCol, fs: f32) -> f32 {
+    let scale = (fs / REF_FONT_SIZE).max(1.0);
+    let base = match c {
+        // Size is monospace: "1.86 GB" is 56.9 pt at 13.5 px plus 10 pad and
+        // 8 margins — 74 left it ~0.1 pt short and clipped to "1.86 …".
+        TableCol::Size => 78.0,
+        TableCol::Seeds => 74.0,
+        TableCol::Name => 40.0,
+        TableCol::Tracker => 56.0,
+        TableCol::Leech => 52.0,
+        TableCol::Ratio => 52.0,
+        TableCol::Health => 64.0,
+        TableCol::Date => 100.0,
+    };
+    (base * scale).round().max(24.0)
+}
+
+/// Floors for a desktop shrink that always fit `budget`: Size/Seeds keep their
+/// content width and Actions its floor; the rest give up room in proportion if
+/// the font is too large for the window.
+fn desktop_floors(cols: &[TableCol], fs: f32, budget: f32) -> Vec<f32> {
+    let mut floors: Vec<f32> = cols.iter().map(|c| column_floor(*c, fs)).collect();
+    floors.push(ACTION_COL_W_MIN);
+    let critical = |c: &TableCol| matches!(c, TableCol::Size | TableCol::Seeds);
+    let crit_sum: f32 = cols
+        .iter()
+        .zip(&floors)
+        .filter(|(c, _)| critical(c))
+        .map(|(_, f)| *f)
+        .sum::<f32>()
+        + ACTION_COL_W_MIN;
+    let avail_rest = (budget - crit_sum).max(0.0);
+    let rest_sum: f32 = cols
+        .iter()
+        .zip(&floors)
+        .filter(|(c, _)| !critical(c))
+        .map(|(_, f)| *f)
+        .sum();
+    if rest_sum > avail_rest && rest_sum > 0.0 {
+        let k = avail_rest / rest_sum;
+        for (c, f) in cols.iter().zip(floors.iter_mut()) {
+            if !critical(c) {
+                *f *= k;
+            }
+        }
+    }
+    floors
+}
+
 /// Shrink widths toward `floors` in proportion to each column's slack so the
 /// total drops by `over`. Never goes below a floor; callers only use it when
 /// the floors (plus gaps) still fit the viewport, so no horizontal scroll is
@@ -125,7 +179,9 @@ fn shrink_to_floors(widths: &mut [f32], floors: &[f32], over: f32) {
     }
     let k = ((slack - over) / slack).clamp(0.0, 1.0);
     for (w, f) in widths.iter_mut().zip(floors) {
-        *w = *f + (*w - *f).max(0.0) * k;
+        if *w > *f {
+            *w = *f + (*w - *f) * k;
+        }
     }
 }
 
@@ -320,8 +376,7 @@ impl App {
         // so the table never needs a horizontal scrollbar.
         if !phone && base_now > stretch_budget {
             let mut wa: Vec<f32> = widths.iter().copied().chain([action_w]).collect();
-            let mut floors = vec![COL_MIN_W; cols.len()];
-            floors.push(ACTION_COL_W_MIN);
+            let floors = desktop_floors(&cols, fsz, stretch_budget);
             shrink_to_floors(&mut wa, &floors, base_now - stretch_budget);
             widths.copy_from_slice(&wa[..cols.len()]);
             action_w = wa[cols.len()];
@@ -424,11 +479,10 @@ impl App {
                 // compensates for a resize. egui_extras' own drag handles are off — this
                 // file draws its own at the boundaries below the table body.
                 for (i, _c) in cols.iter().enumerate() {
-                    tb = tb.column(
-                        Column::exact(widths.get(i).copied().unwrap_or(120.0))
-                            .at_least(COL_MIN_W)
-                            .clip(true),
-                    );
+                    // `at_least` may not exceed `exact`, or egui_extras panics on
+                    // min > max — narrow compressed columns can go under COL_MIN_W.
+                    let w = widths.get(i).copied().unwrap_or(120.0);
+                    tb = tb.column(Column::exact(w).at_least(COL_MIN_W.min(w)).clip(true));
                 }
                 // Column::at_least must not exceed Column::exact, or egui_extras panics.
                 tb = tb.column(
@@ -1219,6 +1273,42 @@ mod viewport_tests {
         let mut w2 = vec![379.0, 108.0, 93.0];
         shrink_scaled_extras(&mut w2, &bases, &stored, 200.0);
         assert_eq!(w2, vec![295.0, 108.0, 72.0]);
+    }
+
+    #[test]
+    fn narrow_desktop_keeps_size_and_seeds_readable() {
+        // 850 px window (~773 pt): stretch budget 666.7 pt after gaps.
+        let cols = [
+            TableCol::Name,
+            TableCol::Tracker,
+            TableCol::Size,
+            TableCol::Seeds,
+            TableCol::Leech,
+            TableCol::Ratio,
+            TableCol::Health,
+            TableCol::Date,
+        ];
+        for fs in [14.0f32, 16.0, 18.0] {
+            let bases = [295.0, 104.0, 96.0, 84.0, 72.0, 72.0, 72.0, 116.0];
+            let mut wa: Vec<f32> = bases
+                .iter()
+                .map(|b| default_col_width(*b, COL_MIN_W, fs))
+                .collect();
+            wa.push(190.0);
+            let floors = desktop_floors(&cols, fs, 666.7);
+            assert!(
+                floors.iter().sum::<f32>() <= 666.7 + 0.01,
+                "floors {floors:?}"
+            );
+            let over = wa.iter().sum::<f32>() - 666.7;
+            shrink_to_floors(&mut wa, &floors, over);
+            assert!((wa.iter().sum::<f32>() - 666.7).abs() < 0.01);
+            // Size and Seeds keep their readable floor; Name et al. absorb the cut.
+            let size_need = (78.0 * (fs / 14.0)).round();
+            let seeds_need = (74.0 * (fs / 14.0)).round();
+            assert!(wa[2] >= size_need, "Size {} fs {fs}", wa[2]);
+            assert!(wa[3] >= seeds_need, "Seeds {} fs {fs}", wa[3]);
+        }
     }
 
     #[test]
