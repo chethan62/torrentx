@@ -29,6 +29,11 @@ const ACTION_COL_W_PHONE: f32 = 124.0;
 /// Narrowest a column can be dragged, and the widest (Excel clamps to 255 chars).
 const COL_MIN_W: f32 = 60.0;
 const COL_MAX_W: f32 = 900.0;
+/// Below this viewport width the results table drops to the four essential
+/// columns (Name, Size, Seeds, Actions) so the title stays readable instead of
+/// squeezing nine columns; at 950 pt+ the full set still fits (1084 px window
+/// is ~985 pt).
+const RESULTS_COMPACT_W: f32 = 950.0;
 /// Half-width of a column separator's grab band.
 const COL_GRAB_W: f32 = 4.0;
 /// Height reserved under the table for the horizontal scrollbar.
@@ -255,6 +260,7 @@ impl App {
         // that answer "what is it, how big, how alive" and let Name take the rest.
         let phone = crate::ui::narrow(ui.available_width());
         let viewport_w = ui.available_width();
+        let compact = !phone && viewport_w < RESULTS_COMPACT_W;
         let scroll_bar_w = ui.spacing().scroll.bar_inner_margin
             + ui.spacing().scroll.bar_outer_margin
             + ui.spacing().scroll.bar_width;
@@ -279,7 +285,7 @@ impl App {
             .iter()
             .filter_map(|k| TableCol::from_name(&k.name).map(|c| (c, k.shown)))
             .filter(|(c, shown)| {
-                if phone {
+                if phone || compact {
                     matches!(c, TableCol::Name | TableCol::Size | TableCol::Seeds)
                 } else {
                     matches!(c, TableCol::Name | TableCol::Seeds) || *shown
@@ -1273,6 +1279,39 @@ mod viewport_tests {
         let mut w2 = vec![379.0, 108.0, 93.0];
         shrink_scaled_extras(&mut w2, &bases, &stored, 200.0);
         assert_eq!(w2, vec![295.0, 108.0, 72.0]);
+    }
+
+    #[test]
+    fn compact_desktop_columns_fit_the_window() {
+        // Four columns (Name, Size, Seeds + Actions) at every compact width and
+        // font: default scaled widths either fit or give back their extra room.
+        let bases = [295.0, 96.0, 84.0];
+        for vw in [760.0, 850.0, 950.0] {
+            for fs in [14.0f32, 16.0, 18.0] {
+                let budget = table_width_budget(vw, 14.0);
+                let gaps = table_gaps_for(8.0, 0.0, 4);
+                let stretch = (budget - gaps).max(1.0);
+                let mut widths: Vec<f32> = bases
+                    .iter()
+                    .map(|b| default_col_width(*b, COL_MIN_W, fs))
+                    .collect();
+                widths.push(190.0);
+                let base_now: f32 = widths.iter().sum();
+                if base_now > stretch {
+                    let floors = [295.0, 96.0, 84.0];
+                    let stored = [false, false, false];
+                    shrink_scaled_extras(&mut widths[..3], &floors, &stored, base_now - stretch);
+                }
+                let total: f32 = widths.iter().sum();
+                assert!(
+                    total <= stretch + 0.01,
+                    "vw {vw} fs {fs}: {total} > {stretch}"
+                );
+                // Name keeps at least its readable default width unless the
+                // window is at the very edge of the compact range.
+                assert!(widths[0] >= 295.0 || vw <= 760.0, "Name {}", widths[0]);
+            }
+        }
     }
 
     #[test]
