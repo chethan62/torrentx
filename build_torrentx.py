@@ -8,6 +8,11 @@ Run from anywhere; finds the torrentx project automatically.
 import os, shutil, stat, subprocess, sys, urllib.request
 from pathlib import Path
 
+# Never link AWS-LC from a stray system install under /usr: the AppImage ships
+# only the binary, so a dynamic libcrypto-awslc.so.1 makes it fail to launch
+# anywhere else (and here if that /usr copy is later removed).
+os.environ.setdefault("AWS_LC_SYS_USE_SYSTEM", "0")
+
 # ── Config ────────────────────────────────────────────────────────────────
 PROJECT = Path(os.environ.get("TORRENTX_PROJECT_DIR", str(Path.home() / "projects" / "torrentx")))
 BINARY  = "torrentx"

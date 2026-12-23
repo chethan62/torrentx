@@ -221,6 +221,10 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- AppImage build: `build_torrentx.py` now sets `AWS_LC_SYS_USE_SYSTEM=0`, so
+  AWS-LC is always statically bundled instead of linking a stray
+  `/usr/lib/aws-lc/libcrypto-awslc.so.1` that the AppImage does not ship
+  (app failed to launch with `libcrypto-awslc.so.1: cannot open shared object`).
 - Results table at compact desktop widths (< 950 pt, e.g. 850 px): shows the
   four essential columns (Name, Size, Seeds, Actions) instead of squeezing
   nine, so torrent titles are fully readable; 950 pt+ keeps the full column
