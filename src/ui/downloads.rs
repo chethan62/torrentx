@@ -231,7 +231,7 @@ impl App {
         }
 
         let n = self.downloads.rows.len();
-        let rows_filtered = filter_downloads(&self.downloads.rows, &self.downloads.filter);
+        let rows_filtered = filter_downloads(&self.downloads.rows, &self.cfg.downloads_filter);
         let shown = rows_filtered.len();
         ui.add_space(SP4);
         ui.horizontal(|ui| {
@@ -274,13 +274,20 @@ impl App {
                 ui.add_space(SP5);
                 lbl(ui, "Filter:", self.pal.dim, fs);
                 ui.add_space(SP2);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.downloads.filter)
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut self.cfg.downloads_filter)
                         .desired_width(220.0)
                         .hint_text("filter torrents…")
                         .font(FontId::proportional(fs)),
                 );
-                if !self.downloads.filter.is_empty()
+                // Same 400 ms debounce as the results filters; blur flushes now.
+                if resp.changed() {
+                    self.ui.filter_change_at = Some(Instant::now());
+                }
+                if resp.lost_focus() && self.ui.filter_change_at.take().is_some() {
+                    let _ = save_cfg(&self.cfg);
+                }
+                if !self.cfg.downloads_filter.is_empty()
                     && ui
                         .add(
                             egui::Button::new(svg_image(SvgIcon::Close, ICON_SM, self.pal.sub))
@@ -288,7 +295,8 @@ impl App {
                         )
                         .clicked()
                 {
-                    self.downloads.filter.clear();
+                    self.cfg.downloads_filter.clear();
+                    self.ui.filter_change_at = Some(Instant::now());
                 }
             });
         }
@@ -345,7 +353,7 @@ impl App {
             ui.vertical_centered(|ui| {
                 lbl(
                     ui,
-                    &format!("No torrents match \"{}\"", self.downloads.filter.trim()),
+                    &format!("No torrents match \"{}\"", self.cfg.downloads_filter.trim()),
                     self.pal.sub,
                     16.0,
                 );

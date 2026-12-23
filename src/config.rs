@@ -101,6 +101,9 @@ pub(crate) struct Config {
     pub(crate) filter_size: String,
     #[serde(default)]
     pub(crate) filter_year: String,
+    /// Downloads tab filter text (persisted; matches torrent name or state).
+    #[serde(default)]
+    pub(crate) downloads_filter: String,
     /// Results-table columns, left to right: the single store for order,
     /// visibility and dragged width (replaces col_order + col_widths + six
     /// col_* booleans; `parse_config` migrates an old file). Missing in an old
@@ -205,6 +208,7 @@ impl Default for Config {
             filter_seed: String::new(),
             filter_size: String::new(),
             filter_year: String::new(),
+            downloads_filter: String::new(),
             columns: default_columns(),
             android_inset_top: default_android_inset_top(),
             android_inset_bottom: default_android_inset_bottom(),
@@ -992,6 +996,7 @@ mod tests {
             filter_seed: "10".into(),
             filter_size: "4".into(),
             filter_year: "2020".into(),
+            downloads_filter: "seeding".into(),
             ..Config::default()
         };
         let j = serde_json::to_string(&c).unwrap();
@@ -1015,6 +1020,7 @@ mod tests {
         assert_eq!(back.filter_seed, "10");
         assert_eq!(back.filter_size, "4");
         assert_eq!(back.filter_year, "2020");
+        assert_eq!(back.downloads_filter, "seeding");
         assert!(back.prowlarr_active());
         assert_eq!(back.server_creds().0, "http://localhost:9696");
         let j = Config::default();
@@ -1046,6 +1052,7 @@ mod tests {
         assert!(old.filter_seed.is_empty());
         assert!(old.filter_size.is_empty());
         assert!(old.filter_year.is_empty());
+        assert!(old.downloads_filter.is_empty());
         assert!(old.watches.is_empty());
         assert_eq!(old.next_watch_id, 0);
     }

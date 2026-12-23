@@ -101,7 +101,9 @@ versions follow [SemVer](https://semver.org/).
   column, and the order stays client-side across 5 s refreshes.
 - Downloads: filter box under the title narrows the list by torrent name or
   state label (case-insensitive, e.g. `seeding`, `paused`), with a clear
-  button, a `shown of total` count, and a no-match message.
+  button, a `shown of total` count, and a no-match message. The text is
+  saved to `config.json` (400 ms debounce, flushed on blur/quit) and restored
+  on next launch.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
