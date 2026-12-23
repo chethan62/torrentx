@@ -787,7 +787,13 @@ fn fetch_def(
                     .filter_map(|f| extract::to_result(def, f, name, &base))
                     .collect());
             }
-            Err(e) => last_err = e,
+            // Report the primary link's failure; a trailing mirror's
+            // "unreachable" says nothing about why the definition is down.
+            Err(e) => {
+                if last_err.ends_with("no link answered") {
+                    last_err = e;
+                }
+            }
         }
     }
     Err(last_err)
