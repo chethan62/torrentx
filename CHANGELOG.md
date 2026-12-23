@@ -8,6 +8,13 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **`re_replace` as a template function + per-path `inputs`.** `{{ re_replace
+  .Keywords "\s+" "-" }}` now works in paths, selectors and text templates
+  (regex args keep their backslash escapes; a bad pattern leaves the value
+  untouched). Path-level `search.paths[].inputs` merge with `search.inputs`
+  (path wins) — nyaasi puts `q` on the path and `f/c/s/o` at search level.
+  Audit `tpl:re_replace` block gone → **47 of 84 public definitions runnable**.
+
 - **Cardigann `field:remove` and `rows:flatten`.** HTML fields drop the
   descendants a `remove: <selector>` names before taking text (0magnet's title
   `<a>` contains a `<p>`), and the JSON engine flattens `rows.attribute` +

@@ -45,7 +45,18 @@ const SUPPORTED_FILTERS: &[&str] = &[
 ];
 /// Template builtins/keywords the MVP renderer handles (paths, selectors and
 /// `text:` are Go templates too, so this is not optional).
-const SUPPORTED_TPL: &[&str] = &["if", "else", "end", "and", "or", "not", "eq", "ne", "join"];
+const SUPPORTED_TPL: &[&str] = &[
+    "if",
+    "else",
+    "end",
+    "and",
+    "or",
+    "not",
+    "eq",
+    "ne",
+    "join",
+    "re_replace",
+];
 
 pub fn defs_dir() -> PathBuf {
     let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
@@ -556,7 +567,7 @@ fn fetch_def(
     } else {
         format!("{base}/{}", p.trim_start_matches('/'))
     };
-    let url = append_inputs(def, url, &cfg, keywords, &cats);
+    let url = append_inputs(def, url, &cfg, keywords, &cats, 0);
     let client = crate::jackett::shared_client();
     let mut req = client
         .get(&url)
@@ -600,13 +611,31 @@ fn append_inputs(
     cfg: &std::collections::BTreeMap<String, String>,
     keywords: &str,
     cats: &[String],
+    path_idx: usize,
 ) -> String {
-    let Some(inputs) = get(def, "search")
+    // `search.inputs` plus the chosen path's own `inputs` (nyaasi puts `q` on
+    // the path and f/c/s/o at search level); the path's entry wins.
+    let search_inputs = get(def, "search")
         .and_then(|s| get(s, "inputs"))
-        .and_then(Yaml::as_object)
-    else {
+        .and_then(Yaml::as_object);
+    let path_inputs = get(def, "search")
+        .and_then(|s| get(s, "paths"))
+        .and_then(Yaml::as_array)
+        .and_then(|p| p.get(path_idx))
+        .and_then(|p| get(p, "inputs"))
+        .and_then(Yaml::as_object);
+    if search_inputs.is_none() && path_inputs.is_none() {
         return url;
-    };
+    }
+    let mut merged: Vec<(String, &Yaml)> = Vec::new();
+    for m in [search_inputs, path_inputs].into_iter().flatten() {
+        for (k, v) in m {
+            match merged.iter_mut().find(|(mk, _)| mk == k) {
+                Some(slot) => slot.1 = v,
+                None => merged.push((k.clone(), v)),
+            }
+        }
+    }
     if get(def, "search")
         .and_then(|s| get(s, "paths"))
         .and_then(Yaml::as_array)
@@ -626,7 +655,7 @@ fn append_inputs(
         categories: cats,
         result: &empty,
     };
-    let parts: Vec<String> = inputs
+    let parts: Vec<String> = merged
         .iter()
         .filter_map(|(k, v)| {
             let val = tpl::render(&extract::yz(v), &ctx);
@@ -793,10 +822,34 @@ mod tests {
         let u = audit_text(
             "id: x\ntype: public\nsearch:\n  paths:\n    - path: '{{ range $i, $x := .Result }}{{ $x }}{{ end }}{{ re_replace .K \"a\" \"b\" }}'\n",
         );
-        assert_eq!(
-            u,
-            vec!["tpl:range".to_string(), "tpl:re_replace".to_string()]
-        );
+        assert_eq!(u, vec!["tpl:range".to_string()]);
+    }
+
+    #[test]
+    fn path_inputs_override_search_level_inputs() {
+        let def: Yaml = serde_saphyr::from_str(
+            r#"
+id: t
+type: public
+search:
+  paths:
+    - path: /
+      inputs:
+        q: "{{ .Keywords }}"
+  inputs:
+    f: "0"
+    q: "ignored"
+  rows:
+    selector: tr
+  fields:
+    title:
+      selector: a
+"#,
+        )
+        .unwrap();
+        let cfg = std::collections::BTreeMap::new();
+        let url = append_inputs(&def, "https://x/".into(), &cfg, "matrix", &[], 0);
+        assert_eq!(url, "https://x/?f=0&q=matrix");
     }
 
     #[test]
