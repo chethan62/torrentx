@@ -4734,6 +4734,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui_extras",
+ "encoding_rs",
  "form_urlencoded",
  "jni 0.22.5",
  "libc",

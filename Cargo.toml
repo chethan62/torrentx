@@ -46,6 +46,7 @@ cardigann-rs = { version = "0.2", git = "https://github.com/chethan62/cardigann-
 # `title_optional` defined above it), so the definition's key order must survive.
 serde_json = { version = "1.0", features = ["preserve_order"] }
 chrono = { version = "0.4", features = ["serde"] }
+encoding_rs = "0.8"
 open = "5.1"
 dirs = "7"
 url = "2.5"
