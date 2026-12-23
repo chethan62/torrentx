@@ -8,6 +8,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **FlareSolverr fallback for Cardigann (`info_flaresolverr`).** Set
+  `flaresolverr_url` in `config.json` (e.g. `http://127.0.0.1:8191`) or pass
+  `--flaresolverr <url>`: a definition that carries the FlareSolverr marker
+  tries the site directly first, and on a 403/timeout/Cloudflare interstitial
+  posts `request.get` to `/v1` and extracts the solved HTML. Without a URL
+  configured the error says so. Audit `flaresolverr` block gone → **79 of 84
+  public definitions runnable** (left: certificates 2, base64decode/
+  diacritics/login 1 each). Also: definition files whose `id:` differs in case
+  from the file name (`aniRena` → `anirena.yml`) now resolve.
+
 - **Template `range` + `$raw` inputs.** `{{ range .Categories }}f[]={{.}}&{{end}}`
   loops over a list with `.` as the item (used in 417 definitions; `{{ if
   .Categories }}` empty-branch works), and a `$raw` search input is appended

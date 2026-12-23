@@ -200,11 +200,7 @@ fn get<'a>(v: &'a Yaml, key: &str) -> Option<&'a Yaml> {
 }
 
 fn classify_filter(name: &str, out: &mut BTreeSet<String>) {
-    if SUPPORTED_FILTERS.contains(&name) {
-        return;
-    }
-    if name == "info_flaresolverr" {
-        out.insert("flaresolverr".into());
+    if SUPPORTED_FILTERS.contains(&name) || name == "info_flaresolverr" {
         return;
     }
     match name.strip_prefix("info_") {
@@ -216,9 +212,8 @@ fn classify_filter(name: &str, out: &mut BTreeSet<String>) {
 fn classify_input(ty: &str, out: &mut BTreeSet<String>) {
     match ty {
         "text" | "select" | "checkbox" | "password" | "info" | "info_category_8000" => {}
-        "info_flaresolverr" => {
-            out.insert("flaresolverr".into());
-        }
+        // FlareSolverr-backed definitions run through the solver now.
+        "info_flaresolverr" => {}
         other => {
             out.insert(format!("input:{other}"));
         }
@@ -530,6 +525,27 @@ fn cat_ids(def: &Yaml, cat: &str) -> Vec<String> {
     out
 }
 
+/// Definition file for an id. A few ids differ in case from their file name
+/// (`aniRena` → `anirena.yml`), so fall back to a case-insensitive match.
+fn def_path(dir: &Path, id: &str) -> PathBuf {
+    let exact = dir.join(format!("{id}.yml"));
+    if exact.exists() {
+        return exact;
+    }
+    fs::read_dir(dir)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.eq_ignore_ascii_case(&format!("{id}.yml")))
+        })
+        .unwrap_or(exact)
+}
+
 /// Parse one definition file; only `type: public` is supported.
 fn load_def(path: &Path, id: &str) -> Result<Yaml, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{id}: {e}"))?;
@@ -544,12 +560,98 @@ fn load_def(path: &Path, id: &str) -> Result<Yaml, String> {
 }
 
 /// One definition end to end: render path 0, fetch, extract, map to rows.
+/// `--flaresolverr <url>` override; otherwise `Config::flaresolverr_url`.
+static FS_OVERRIDE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn set_flaresolverr_override(url: &str) {
+    let _ = FS_OVERRIDE.set(url.to_string());
+}
+
+fn fs_url() -> String {
+    FS_OVERRIDE
+        .get()
+        .cloned()
+        .unwrap_or_else(|| crate::config::load_cfg().flaresolverr_url)
+}
+
+/// Direct GET with the browser user agent; the error text keeps the HTTP
+/// status so the caller can tell a 403 from a dead host.
+fn direct_get(url: &str, hdrs: &[(String, String)], timeout_secs: u64) -> Result<String, String> {
+    let mut req = crate::jackett::shared_client()
+        .get(url)
+        .timeout(std::time::Duration::from_secs(timeout_secs.clamp(1, 12)))
+        .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) torrentx");
+    for (k, v) in hdrs {
+        req = req.header(k, v);
+    }
+    req.send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.text())
+        .map_err(|e| e.to_string())
+}
+
+fn looks_like_challenge(body: &str) -> bool {
+    const MARKERS: &[&str] = &[
+        "<title>Just a moment",
+        "cf-chl",
+        "cf_chl_opt",
+        "Attention Required! | Cloudflare",
+        "Checking your browser before accessing",
+    ];
+    MARKERS.iter().any(|m| body.contains(m))
+}
+
+/// Does the definition ask for FlareSolverr (settings input or filter marker)?
+fn needs_flaresolverr(def: &Yaml) -> bool {
+    fn walk(v: &Yaml) -> bool {
+        match v {
+            Yaml::String(s) => s == "info_flaresolverr",
+            Yaml::Array(a) => a.iter().any(walk),
+            Yaml::Object(m) => m.values().any(walk),
+            _ => false,
+        }
+    }
+    walk(def)
+}
+
+/// POST `request.get` to FlareSolverr and return the solved page HTML.
+/// `ponytail:` a fresh solver call per challenged fetch (no cookie jar reuse);
+/// the Cardigann path makes one request per definition, so a jar buys nothing.
+fn flare_get(fs_url: &str, url: &str, timeout_secs: u64) -> Result<String, String> {
+    let body = serde_json::json!({
+        "cmd": "request.get",
+        "url": url,
+        "maxTimeout": timeout_secs.max(5) * 1000,
+    });
+    let resp = crate::jackett::shared_client()
+        .post(format!("{}/v1", fs_url.trim_end_matches('/')))
+        .timeout(std::time::Duration::from_secs(timeout_secs.max(10) + 5))
+        .json(&body)
+        .send()
+        .map_err(|e| format!("flaresolverr: {e}"))?;
+    let text = resp.text().map_err(|e| format!("flaresolverr: {e}"))?;
+    let v: Yaml = serde_json::from_str(&text).map_err(|e| format!("flaresolverr: {e}"))?;
+    if v.get("status").and_then(Yaml::as_str) != Some("ok") {
+        let msg = v
+            .get("message")
+            .and_then(Yaml::as_str)
+            .unwrap_or("no message");
+        return Err(format!("flaresolverr: {msg}"));
+    }
+    v.get("solution")
+        .and_then(|s| s.get("response"))
+        .and_then(Yaml::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| "flaresolverr: missing solution.response".to_string())
+}
+
 fn fetch_def(
     def: &Yaml,
     id: &str,
     keywords: &str,
     cat: &str,
     timeout_secs: u64,
+    fs_url: &str,
 ) -> Result<Vec<crate::jackett::TorrentResult>, String> {
     let cfg = config_defaults(def);
     let cats = cat_ids(def, cat);
@@ -569,11 +671,7 @@ fn fetch_def(
         format!("{base}/{}", p.trim_start_matches('/'))
     };
     let url = append_inputs(def, url, &cfg, keywords, &cats, 0);
-    let client = crate::jackett::shared_client();
-    let mut req = client
-        .get(&url)
-        .timeout(std::time::Duration::from_secs(timeout_secs.clamp(1, 12)))
-        .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) torrentx");
+    let mut hdrs: Vec<(String, String)> = Vec::new();
     if let Some(headers) = get(def, "search")
         .and_then(|s| get(s, "headers"))
         .and_then(Yaml::as_object)
@@ -586,14 +684,26 @@ fn fetch_def(
                 result: &std::collections::BTreeMap::new(),
                 dot: None,
             };
-            req = req.header(k, tpl::render(&extract::yz(v), &ctxv));
+            hdrs.push((k.clone(), tpl::render(&extract::yz(v), &ctxv)));
         }
     }
-    let body = req
-        .send()
-        .and_then(|r| r.error_for_status())
-        .and_then(|r| r.text())
-        .map_err(|e| format!("{id}: {e}"))?;
+    let direct = direct_get(&url, &hdrs, timeout_secs).map_err(|e| format!("{id}: {e}"));
+    let body = match direct {
+        Ok(b) if !looks_like_challenge(&b) => b,
+        // 403/timeout or a Cloudflare interstitial: the definitions that
+        // declare `info_flaresolverr` are exactly the ones expected to need
+        // this fallback.
+        direct if needs_flaresolverr(def) => {
+            if fs_url.trim().is_empty() {
+                return Err(match direct {
+                    Ok(_) => format!("{id}: Cloudflare challenge (set flaresolverr_url)"),
+                    Err(e) => format!("{e} (set flaresolverr_url)"),
+                });
+            }
+            flare_get(fs_url.trim(), &url, timeout_secs).map_err(|e| format!("{id}: {e}"))?
+        }
+        other => other?,
+    };
     let name = get(def, "name").and_then(Yaml::as_str).unwrap_or(id);
     let rows = extract::extract(def, &body, &cfg, keywords, &cats);
     Ok(rows
@@ -691,12 +801,13 @@ pub fn search_one(
     keywords: &str,
     cat: &str,
 ) -> Result<Vec<crate::jackett::TorrentResult>, String> {
-    let path = defs_dir().join(format!("{id}.yml"));
+    let path = def_path(&defs_dir(), id);
     if !path.exists() {
         sync_defs(false)?;
     }
     let def = load_def(&path, id)?;
-    fetch_def(&def, id, keywords, cat, 20)
+    let fs_url = fs_url();
+    fetch_def(&def, id, keywords, cat, 20, &fs_url)
 }
 
 /// Ids of the definitions whose audit is clean (nothing unsupported).
@@ -730,18 +841,20 @@ pub fn search_all(
     }
     let per = ids.len().div_ceil(12).max(1);
     let dir = &dir;
+    let fs_url = fs_url();
     let results: Vec<Result<Vec<crate::jackett::TorrentResult>, String>> =
         std::thread::scope(|s| {
             let handles: Vec<_> = ids
                 .chunks(per)
                 .map(|chunk| {
+                    let fs_url = fs_url.clone();
                     s.spawn(
                         move || -> Vec<Result<Vec<crate::jackett::TorrentResult>, String>> {
                             chunk
                                 .iter()
                                 .map(|id| {
-                                    load_def(&dir.join(format!("{id}.yml")), id).and_then(|def| {
-                                        fetch_def(&def, id, keywords, cat, timeout_secs)
+                                    load_def(&def_path(dir, id), id).and_then(|def| {
+                                        fetch_def(&def, id, keywords, cat, timeout_secs, &fs_url)
                                     })
                                 })
                                 .collect()
@@ -823,10 +936,7 @@ mod tests {
         let u = audit_text(
             "id: x\ntype: public\nsearch:\n  paths:\n    - path: '{{ if and (.Keywords) (eq .Config.sort .False) }}a{{ else }}b{{ end }}'\n  rows:\n    selector: '{{ join .Categories \",\" }}'\n  fields:\n    title:\n      selector: a\n      filters:\n        - name: re_replace\n          args: ['a', 'b']\n        - name: frobnicate\n        - name: info_flaresolverr\n",
         );
-        assert_eq!(
-            u,
-            vec!["filter:frobnicate".to_string(), "flaresolverr".to_string()]
-        );
+        assert_eq!(u, vec!["filter:frobnicate".to_string()]);
     }
 
     #[test]
@@ -864,6 +974,84 @@ search:
     }
 
     #[test]
+    fn flaresolverr_fallback_solves_a_challenged_definition() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let fs_url = format!("http://{}", l.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let seen2 = seen.clone();
+        std::thread::spawn(move || {
+            for c in l.incoming() {
+                let Ok(mut c) = c else { break };
+                let mut buf = [0u8; 8192];
+                let n = c.read(&mut buf).unwrap_or(0);
+                *seen2.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let body = serde_json::json!({
+                    "status": "ok",
+                    "solution": {"response": "<html><body><table><tr><td><a href=\"/torrent/1\">Solved Title</a></td></tr></table></body></html>"}
+                })
+                .to_string();
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+            }
+        });
+        let def: Yaml = serde_saphyr::from_str(
+            r#"
+id: t
+type: public
+links:
+  - https://example.test/
+settings:
+  - name: info_flaresolverr
+    type: info_flaresolverr
+search:
+  paths:
+    - path: "http://127.0.0.1:1/?q={{ .Keywords }}"
+  rows:
+    selector: tr
+  fields:
+    title:
+      selector: a
+    details:
+      selector: a
+      attribute: href
+"#,
+        )
+        .unwrap();
+        assert!(needs_flaresolverr(&def));
+        // No solver configured: surface the direct failure and say what to set.
+        let err = fetch_def(&def, "t", "x", "All", 3, "").unwrap_err();
+        assert!(err.contains("flaresolverr_url"), "{err}");
+        // With a solver: the solved HTML is extracted.
+        let rows = fetch_def(&def, "t", "x", "All", 3, &fs_url).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Solved Title");
+        let req = seen.lock().unwrap().clone();
+        assert!(req.contains("request.get"), "{req}");
+        assert!(req.contains("127.0.0.1:1"), "{req}");
+        // A definition without the marker never consults the solver.
+        let plain = serde_saphyr::from_str::<Yaml>(
+            "id: p\ntype: public\nsearch:\n  paths:\n    - path: \"http://127.0.0.1:1/\"\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n",
+        )
+        .unwrap();
+        assert!(!needs_flaresolverr(&plain));
+    }
+
+    #[test]
+    fn def_path_falls_back_to_case_insensitive_file_name() {
+        let d = std::env::temp_dir().join(format!("tx-defpath-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("anirena.yml"), "id: aniRena\ntype: public\n").unwrap();
+        assert!(def_path(&d, "aniRena").ends_with("anirena.yml"));
+        assert!(def_path(&d, "missing").ends_with("missing.yml"));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn path_inputs_override_search_level_inputs() {
         let def: Yaml = serde_saphyr::from_str(
             r#"
@@ -895,7 +1083,11 @@ search:
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cardigann");
         assert_eq!(
             runnable_ids(&dir),
-            vec!["thepiratebay".to_string(), "yts".to_string()]
+            vec![
+                "1337x".to_string(),
+                "thepiratebay".to_string(),
+                "yts".to_string()
+            ]
         );
     }
 
@@ -924,12 +1116,11 @@ search:
                 .map(|d| d.unsupported.clone())
                 .unwrap_or_default()
         };
-        // Parsing subset covers every filter 1337x uses; only the Cloudflare
-        // marker (FlareSolverr) blocks a live request.
-        assert_eq!(
-            by_id("1337x"),
-            vec!["flaresolverr".to_string()],
-            "1337x audit changed"
+        // 1337x's Cloudflare marker is handled by the FlareSolverr fallback now.
+        assert!(
+            by_id("1337x").is_empty(),
+            "1337x audit changed: {:?}",
+            by_id("1337x")
         );
         assert!(
             by_id("thepiratebay").is_empty(),

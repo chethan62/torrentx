@@ -14,7 +14,13 @@ fn main() -> eframe::Result<()> {
     if argv.iter().skip(1).any(|a| {
         matches!(
             a.as_str(),
-            "--search" | "-s" | "--sources" | "--json" | "--audit" | "--cardigann"
+            "--search"
+                | "-s"
+                | "--sources"
+                | "--json"
+                | "--audit"
+                | "--cardigann"
+                | "--flaresolverr"
         )
     }) {
         match torrentx::run_cli(argv) {
