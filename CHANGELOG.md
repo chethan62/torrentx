@@ -194,6 +194,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table: desktop default column widths scale with `font_size` from the
+  14 pt baseline (e.g. Size 96 → 110 pt, Name 295 → 337 pt at 16 pt) so values
+  like `23.23 GB` no longer clip at larger fonts; user-dragged widths are kept
+  as stored, and a font change rebuilds the defaults (font size is part of the
+  column-width cache signature).
 - Results table (phone): column widths now scale with `font_size` (Size 78 pt
   and Seeds 74 pt at the 14 pt baseline), so the Size cell shows `1.86 GB`
   instead of `1.86 …` at 16 pt; on narrow windows at a large font the scaled
