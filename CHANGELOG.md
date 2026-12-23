@@ -8,6 +8,11 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann link fallback reports the primary error.** When no link answers,
+  the error is the first (primary) host's failure instead of the last mirror's
+  — `1337x` without a solver now says `HTTP 403 Cloudflare challenge (set
+  flaresolverr_url)` rather than a dead mirror's connect error.
+
 - **Cardigann link fallback + honest solver failures.** A relative search path
   is tried against every `links:` entry in order (a dead first host no longer
   kills the definition; details resolve against the link that answered) —
