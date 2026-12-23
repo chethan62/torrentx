@@ -66,12 +66,18 @@ pub(crate) fn table_gaps(ui: &egui::Ui, ncols: usize) -> f32 {
     table_gaps_for(t.cell_margin.sum().x, t.column_stroke.width, ncols)
 }
 
+/// Phone data-column widths. Seeds fits "Seeds" + the sort arrow at the
+/// default font (74 pt less 8 pt cell margins = 66: 10 pad + ~38 text + 8 gap
+/// + 10 arrow); Size shrank 8 pt to keep the 320 pt phone fit.
+const PHONE_SIZE_W: f32 = 70.0;
+const PHONE_SEEDS_W: f32 = 74.0;
+
 /// Width the action column gets at phone width. It gives up its own width
 /// before the data columns do: below ~326 pt three 32 pt buttons plus Name's
 /// floor no longer fit, and a clipped Actions header reads as a bug while a
 /// slightly tight icon row does not.
 fn phone_action_w(avail: f32) -> f32 {
-    let data = 78.0 + 62.0 + COL_MIN_W; // size + seeds + Name's floor
+    let data = PHONE_SIZE_W + PHONE_SEEDS_W + COL_MIN_W; // size + seeds + Name's floor
     // ponytail: the 48 pt floor only engages below a ~262 pt window, and under
     // that the four widths exceed `avail` by up to 2 pt — the table clips
     // instead of scrolling (phone width has no horizontal bar). Unreachable
@@ -89,8 +95,7 @@ fn phone_action_w(avail: f32) -> f32 {
 /// column's `at_least` makes egui_extras panic (`min > max`) — which is exactly
 /// how the first attempt at this crashed at 412 pt.
 fn phone_col_widths(avail: f32, action_w: f32) -> (f32, f32, f32) {
-    let size_w = 78.0;
-    let seeds_w = 62.0;
+    let (size_w, seeds_w) = (PHONE_SIZE_W, PHONE_SEEDS_W);
     let name_w = (avail - size_w - seeds_w - action_w).max(COL_MIN_W);
     (name_w, size_w, seeds_w)
 }
@@ -1066,6 +1071,8 @@ mod viewport_tests {
             let phone_avail = (avail - gaps).max(1.0);
             let action = phone_action_w(phone_avail);
             let (name, size, seeds) = phone_col_widths(phone_avail, action);
+            // Seeds must hold the full header ("Seeds" + sort arrow + padding).
+            assert!(seeds >= 74.0, "seeds header truncates: {seeds}");
             assert!(name >= COL_MIN_W, "name {name} at {phone_avail}");
             assert!(size >= COL_MIN_W && seeds >= COL_MIN_W, "at {phone_avail}");
             assert!(action >= 48.0, "action {action} at {phone_avail}");
