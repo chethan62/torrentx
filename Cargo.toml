@@ -39,6 +39,9 @@ reqwest = { version = "0.13", default-features = false, features = [
     "rustls",
 ] }
 serde = { version = "1.0", features = ["derive"] }
+# Cardigann engine (definitions sync/audit, YAML subset, templates, filters,
+# extraction, FlareSolverr) lives in its own MIT crate.
+cardigann-rs = { version = "0.1", git = "https://github.com/chethan62/cardigann-rs", rev = "281de5f7d7b6cc9476794940db4813a1fe5ac0be" }
 # preserve_order: Cardigann `fields:` are evaluated top-to-bottom (`title` reads
 # `title_optional` defined above it), so the definition's key order must survive.
 serde_json = { version = "1.0", features = ["preserve_order"] }

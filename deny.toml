@@ -57,4 +57,6 @@ wildcards = "deny"
 
 [sources]
 unknown-registry = "deny"
+# Our own crate (MIT), pinned by rev.
+allow-git = ["https://github.com/chethan62/cardigann-rs"]
 unknown-git = "deny"

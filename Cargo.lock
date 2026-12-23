@@ -651,6 +651,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cardigann-rs"
+version = "0.1.0"
+source = "git+https://github.com/chethan62/cardigann-rs?rev=281de5f7d7b6cc9476794940db4813a1fe5ac0be#281de5f7d7b6cc9476794940db4813a1fe5ac0be"
+dependencies = [
+ "chrono",
+ "dirs",
+ "libc",
+ "quick-xml 0.42.0",
+ "regex",
+ "reqwest",
+ "scraper",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
 name = "cc"
 version = "1.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4710,6 +4727,7 @@ version = "18.15.0"
 dependencies = [
  "ab_glyph",
  "android_logger",
+ "cardigann-rs",
  "chrono",
  "dirs",
  "eframe",

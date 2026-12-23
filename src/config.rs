@@ -142,6 +142,11 @@ pub(crate) struct Config {
     /// the direct request is a 403/Cloudflare challenge.
     #[serde(default)]
     pub(crate) flaresolverr_url: String,
+    /// Extra links per Cardigann definition id, tried before the definition's
+    /// own `links:` — e.g. `"magnetissimo": ["http://127.0.0.1:3333/torznab"]`
+    /// to back that local DHT definition with a running bitmagnet.
+    #[serde(default)]
+    pub(crate) cardigann_links: std::collections::BTreeMap<String, Vec<String>>,
     /// Optional HTTP Basic credentials for a TorrServer started with `-a`
     /// (`--httpauth` / `TS_HTTPAUTH=1`). Both empty = no auth header.
     #[serde(default)]
@@ -228,6 +233,7 @@ impl Default for Config {
             player: default_player(),
             torrserver_url: String::new(),
             flaresolverr_url: String::new(),
+            cardigann_links: Default::default(),
             torrserver_user: String::new(),
             torrserver_pass: String::new(),
             torrserver_playlist: false,

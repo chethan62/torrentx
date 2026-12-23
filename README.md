@@ -268,7 +268,7 @@ window is egui on Wayland: no accessibility tree, no injected clicks).
 ```bash
 torrentx --search "slow horses" --json --limit 20   # rows as JSON on stdout
 torrentx --search "dune" --indexer knaben           # one source
-torrentx --search "ubuntu" --indexer cardigann      # 41 public Cardigann sites
+torrentx --search "ubuntu" --indexer cardigann      # 79 public Cardigann sites
 torrentx --sources                                  # what a search will hit
 torrentx --audit                                    # Cardigann definition coverage
 torrentx --cardigann thepiratebay --search ubuntu   # one Cardigann definition, live
