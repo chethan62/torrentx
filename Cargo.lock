@@ -653,7 +653,7 @@ dependencies = [
 [[package]]
 name = "cardigann-rs"
 version = "0.1.0"
-source = "git+https://github.com/chethan62/cardigann-rs?rev=281de5f7d7b6cc9476794940db4813a1fe5ac0be#281de5f7d7b6cc9476794940db4813a1fe5ac0be"
+source = "git+https://github.com/chethan62/cardigann-rs?rev=df6d7eb7a04da9ab36b44ffe53b6f965bf3ed28c#df6d7eb7a04da9ab36b44ffe53b6f965bf3ed28c"
 dependencies = [
  "chrono",
  "dirs",

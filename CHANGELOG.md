@@ -8,6 +8,13 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann adapter drives the C ABI.** `src/cardigann.rs` now calls the
+  `cardigann-rs` `extern "C"` surface (`cardigann_client_new`/`search`/
+  `search_all`/`audit`/`sync`/`add_link`/`string_free`, JSON rows) instead of
+  the Rust façade; the crate pin moves to a rev that ships `ffi.rs` +
+  `include/cardigann.h`. Same defs dir, config keys and CLI behaviour, plus a
+  unit test that audits a temp definition through the C handle.
+
 - **Cardigann engine lives in its own crate.** `src/cardigann/` is now a thin
   adapter over [`cardigann-rs`](https://github.com/chethan62/cardigann-rs)
   (MIT; library + CLI + HTTP server + Docker), pinned by git rev in
