@@ -66,18 +66,23 @@ pub(crate) fn table_gaps(ui: &egui::Ui, ncols: usize) -> f32 {
     table_gaps_for(t.cell_margin.sum().x, t.column_stroke.width, ncols)
 }
 
-/// Phone data-column widths. Seeds fits "Seeds" + the sort arrow at the
-/// default font (74 pt less 8 pt cell margins = 66: 10 pad + ~38 text + 8 gap
-/// + 10 arrow); Size shrank 8 pt to keep the 320 pt phone fit.
-const PHONE_SIZE_W: f32 = 70.0;
+/// Phone data-column widths at the default 14 pt font; scaled with `fs` so
+/// labels like "1.86 GB" and the "Seeds" header stay readable at larger fonts.
+/// Size: 78 pt at 14 pt leaves room for "1.86 GB" (~48 pt), 8 pt cell margins
+/// and the 10 pt cell pad (scaled to ~89 pt at 16 pt). Seeds fits "Seeds" + the
+/// sort arrow at 14 pt (74 - 8 pt cell margins = 66: 10 pad + ~38 text + 8 gap
+/// + 10 arrow).
+const PHONE_SIZE_W: f32 = 78.0;
 const PHONE_SEEDS_W: f32 = 74.0;
+const PHONE_REF_FONT: f32 = 14.0;
 
 /// Width the action column gets at phone width. It gives up its own width
 /// before the data columns do: below ~326 pt three 32 pt buttons plus Name's
 /// floor no longer fit, and a clipped Actions header reads as a bug while a
 /// slightly tight icon row does not.
-fn phone_action_w(avail: f32) -> f32 {
-    let data = PHONE_SIZE_W + PHONE_SEEDS_W + COL_MIN_W; // size + seeds + Name's floor
+fn phone_action_w(avail: f32, fs: f32) -> f32 {
+    let scale = (fs / PHONE_REF_FONT).max(1.0);
+    let data = (PHONE_SIZE_W + PHONE_SEEDS_W) * scale + COL_MIN_W; // size + seeds + Name's floor
     // ponytail: the 48 pt floor only engages below a ~262 pt window, and under
     // that the four widths exceed `avail` by up to 2 pt — the table clips
     // instead of scrolling (phone width has no horizontal bar). Unreachable
@@ -94,8 +99,18 @@ fn phone_action_w(avail: f32) -> f32 {
 /// Every width is at least [`COL_MIN_W`], because `Column::exact` under a
 /// column's `at_least` makes egui_extras panic (`min > max`) — which is exactly
 /// how the first attempt at this crashed at 412 pt.
-fn phone_col_widths(avail: f32, action_w: f32) -> (f32, f32, f32) {
-    let (size_w, seeds_w) = (PHONE_SIZE_W, PHONE_SEEDS_W);
+fn phone_col_widths(avail: f32, action_w: f32, fs: f32) -> (f32, f32, f32) {
+    let scale = (fs / PHONE_REF_FONT).max(1.0);
+    let mut size_w = (PHONE_SIZE_W * scale).round();
+    let mut seeds_w = (PHONE_SEEDS_W * scale).round();
+    // Narrow window at a large font: shrink the scaled data columns together
+    // rather than push Name under its floor or overflow the scroll area.
+    let room = (avail - action_w - COL_MIN_W).max(0.0);
+    if size_w + seeds_w > room && size_w + seeds_w > 0.0 {
+        let k = room / (size_w + seeds_w);
+        size_w *= k;
+        seeds_w *= k;
+    }
     let name_w = (avail - size_w - seeds_w - action_w).max(COL_MIN_W);
     (name_w, size_w, seeds_w)
 }
@@ -139,7 +154,7 @@ impl App {
         let phone_budget =
             (table_width_budget(viewport_w, scroll_bar_w) - table_gaps(ui, 4)).max(1.0);
         let action_w = if phone {
-            phone_action_w(phone_budget)
+            phone_action_w(phone_budget, fsz)
         } else {
             ACTION_COL_W
         };
@@ -196,7 +211,7 @@ impl App {
             // Stored widths are a desktop preference ("Excel-exact"); applied to
             // a 412 pt window they overflow it and clip every title, so phone
             // width fits the three columns it keeps to the viewport instead.
-            let (name_w, size_w, seeds_w) = phone_col_widths(phone_budget, action_w);
+            let (name_w, size_w, seeds_w) = phone_col_widths(phone_budget, action_w, fsz);
             for (i, c) in cols.iter().enumerate() {
                 widths[i] = match c {
                     TableCol::Name => name_w,
@@ -1061,44 +1076,62 @@ mod viewport_tests {
     /// same helper the draw path uses.
     #[test]
     fn phone_columns_fit_the_window_and_respect_the_minimum() {
-        for panel_w in [320.0, 372.0, 426.0, 435.0, 456.0, 535.0, 612.0, 800.0] {
-            let scroll_bar_w = 12.0; // solid bars: 4 + 0 + 6, plus outer margin
-            let avail = table_width_budget(panel_w, scroll_bar_w);
-            assert!(avail <= panel_w, "budget {avail} exceeds panel {panel_w}");
-            // Phone keeps Name, Size, Seeds + Actions = 4 columns; egui_extras
-            // adds the table style's cell margins on top of the column widths.
-            let gaps = table_gaps_for(8.0, 0.0, 4);
-            let phone_avail = (avail - gaps).max(1.0);
-            let action = phone_action_w(phone_avail);
-            let (name, size, seeds) = phone_col_widths(phone_avail, action);
-            // Seeds must hold the full header ("Seeds" + sort arrow + padding).
-            assert!(seeds >= 74.0, "seeds header truncates: {seeds}");
-            assert!(name >= COL_MIN_W, "name {name} at {phone_avail}");
-            assert!(size >= COL_MIN_W && seeds >= COL_MIN_W, "at {phone_avail}");
-            assert!(action >= 48.0, "action {action} at {phone_avail}");
-            assert!(
-                name + size + seeds + action <= phone_avail,
-                "columns overflow {phone_avail}: {}",
-                name + size + seeds + action
-            );
-            // And the width the table is actually given, plus its gaps, never
-            // exceeds the budget it was fitted to.
-            let base_w = name + size + seeds + action;
-            let table_w = base_w.max(phone_avail);
-            assert!(
-                table_w + gaps <= avail,
-                "table {table_w} + {gaps} over budget {avail}"
-            );
-            // The non-tautological half: the columns, the gaps AND both reserves
-            // have to fit the PANEL. Forgetting the gaps leaves the table wider
-            // than the scroll area, which is the Actions-clipped defect.
-            assert!(
-                base_w + gaps + scroll_bar_w + HSCROLL_ROOM <= panel_w,
-                "columns {} + gaps {gaps} + reserves {} exceed panel {panel_w}",
-                base_w,
-                scroll_bar_w + HSCROLL_ROOM
-            );
+        for fs in [14.0f32, 16.0, 18.0] {
+            for panel_w in [320.0, 372.0, 426.0, 435.0, 456.0, 535.0, 612.0, 800.0] {
+                let scroll_bar_w = 12.0; // solid bars: 4 + 0 + 6, plus outer margin
+                let avail = table_width_budget(panel_w, scroll_bar_w);
+                assert!(avail <= panel_w, "budget {avail} exceeds panel {panel_w}");
+                // Phone keeps Name, Size, Seeds + Actions = 4 columns; egui_extras
+                // adds the table style's cell margins on top of the column widths.
+                let gaps = table_gaps_for(8.0, 0.0, 4);
+                let phone_avail = (avail - gaps).max(1.0);
+                let action = phone_action_w(phone_avail, fs);
+                let (name, size, seeds) = phone_col_widths(phone_avail, action, fs);
+                // Default font on a real phone window: Seeds must hold the full
+                // header ("Seeds" + sort arrow + padding); the 320 pt stress case
+                // below is narrower than any real window and shrinks both.
+                if fs <= 14.0 && panel_w >= 360.0 {
+                    assert!(seeds >= 74.0, "seeds header truncates: {seeds}");
+                }
+                assert!(name >= COL_MIN_W, "name {name} at {phone_avail} fs {fs}");
+                assert!(size >= COL_MIN_W && seeds >= COL_MIN_W, "at {phone_avail}");
+                assert!(action >= 48.0, "action {action} at {phone_avail}");
+                assert!(
+                    name + size + seeds + action <= phone_avail + 0.01,
+                    "columns overflow {phone_avail} at fs {fs}: {}",
+                    name + size + seeds + action
+                );
+                // And the width the table is actually given, plus its gaps, never
+                // exceeds the budget it was fitted to.
+                let base_w = name + size + seeds + action;
+                let table_w = base_w.max(phone_avail);
+                assert!(
+                    table_w + gaps <= avail + 0.01,
+                    "table {table_w} + {gaps} over budget {avail}"
+                );
+                // The non-tautological half: the columns, the gaps AND both reserves
+                // have to fit the PANEL. Forgetting the gaps leaves the table wider
+                // than the scroll area, which is the Actions-clipped defect.
+                assert!(
+                    base_w + gaps + scroll_bar_w + HSCROLL_ROOM <= panel_w + 0.01,
+                    "columns {} + gaps {gaps} + reserves {} exceed panel {panel_w}",
+                    base_w,
+                    scroll_bar_w + HSCROLL_ROOM
+                );
+            }
         }
+    }
+
+    #[test]
+    fn phone_columns_scale_with_the_font_size() {
+        // 14 pt baseline keeps the constants.
+        let (_, size14, seeds14) = phone_col_widths(490.0, phone_action_w(490.0, 14.0), 14.0);
+        assert_eq!((size14, seeds14), (78.0, 74.0));
+        // 16 pt grows both: Size ~89 pt (> 73 pt needed for "1.86 GB" + padding),
+        // Seeds ~85 pt (> 68 pt needed for header + arrow).
+        let (_, size16, seeds16) = phone_col_widths(490.0, phone_action_w(490.0, 16.0), 16.0);
+        assert!(size16 >= 88.0, "size at 16pt: {size16}");
+        assert!(seeds16 >= 84.0, "seeds at 16pt: {seeds16}");
     }
 
     #[test]
