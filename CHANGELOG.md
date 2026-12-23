@@ -8,6 +8,10 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cloudflare "Access denied" pages are reported, not parsed as zero rows.** A
+  solver can win the challenge and land on Cloudflare's 1020 block page
+  (`… used Cloudflare to restrict access`); that now counts as an error.
+
 - **52bt rotating mirror resolution.** The 52bt definition's links are stale by
   design; its address page (`52btbt.icu`) computes an 8-char subdomain per
   30-minute slot in inlined JS (`CONFIG={domains,intervalMinutes,codeLength,salt}`,
