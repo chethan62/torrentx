@@ -210,6 +210,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table: when even the baseline/stored widths exceed the card (narrow
+  desktop window), the data columns and Actions now shrink proportionally
+  toward their floors (60 pt / 150 pt) so the horizontal scrollbar is gone
+  below ~1150 px; Name ellipsizes instead of hiding Actions. Stored widths are
+  restored when the window widens again.
 - Results table: when the window cannot hold the font-scaled default widths,
   the font's extra room is given back toward the unscaled 14 pt baseline
   (proportionally, unstored columns only) before Name shrinks or the table
