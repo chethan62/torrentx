@@ -298,6 +298,13 @@ impl App {
                     self.cfg.downloads_filter.clear();
                     self.ui.filter_change_at = Some(Instant::now());
                 }
+                if self.cfg.downloads_sort_col.is_some() {
+                    ui.add_space(SP2);
+                    if icon_text_btn(ui, SvgIcon::Close, "Reset sort", self.pal.sub, true) {
+                        self.cfg.downloads_sort_col = None;
+                        let _ = save_cfg(&self.cfg);
+                    }
+                }
             });
         }
 
