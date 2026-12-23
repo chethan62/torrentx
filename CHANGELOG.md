@@ -123,7 +123,9 @@ versions follow [SemVer](https://semver.org/).
   on next launch.
 - Downloads: the chosen sort column and direction are persisted to
   `config.json` (`downloads_sort_col`/`downloads_sort_desc`) and restored on
-  next launch; a click saves immediately.
+  next launch; a click saves immediately. A **Reset sort** button in the
+  filter row (shown only while a sort is active) returns the list to
+  qBittorrent's own order and clears the saved sort.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,
