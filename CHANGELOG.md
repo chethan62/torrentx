@@ -228,6 +228,12 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Titles from upstream feeds are cleaned before display: double-encoded UTF-8
+  (`PortuguÃªs`, The Pirate Bay via Jackett) is repaired and literal HTML
+  entities (`&eacute;`, `&atilde;`) are decoded, at the single `fetch_rows`
+  funnel so GUI and CLI agree; checked across apibay, knaben, cardigann and the
+  Jackett indexers (0 remaining mojibake in dune/ubuntu/português/матрица/тест/
+  café/日本語 runs).
 - Cardigann titles no longer show mojibake: responses are decoded with the
   definition's `encoding:` label (e.g. windows-1251 for BigFANGroup →
   `Дюна: Пророчество / Dune: Prophecy`), instead of lossy UTF-8; cardigann-rs

@@ -31,6 +31,122 @@ pub(crate) struct JackettIndexerStatus {
     pub(crate) error: Option<String>,
 }
 
+/// Repair double-encoded UTF-8 text emitted by upstream feeds (The Pirate Bay
+/// via Jackett sends `PortuguÃªs`). Encode as windows-1252 and accept the result
+/// only if it is valid UTF-8; correct accented Latin (Português), French
+/// (Deuxième) and Cyrillic (Дюна) fail one of those steps and pass through.
+pub(crate) fn repair_mojibake(s: &str) -> String {
+    if !s.contains(['Ã', 'Â', 'Ð', 'Ñ', 'â']) {
+        return s.to_string();
+    }
+    let (bytes, _, had_errors) = encoding_rs::WINDOWS_1252.encode(s);
+    if had_errors {
+        return s.to_string();
+    }
+    match std::str::from_utf8(&bytes) {
+        Ok(fixed) if fixed != s => fixed.to_string(),
+        _ => s.to_string(),
+    }
+}
+
+/// Latin-1 named HTML entities that turn up literal in upstream titles
+/// (The Pirate Bay sends `Portugu&eacute;s` inside the XML).
+const LATIN_ENTITIES: &[(&str, char)] = &[
+    ("amp", '&'),
+    ("lt", '<'),
+    ("gt", '>'),
+    ("quot", '"'),
+    ("apos", '\''),
+    ("eacute", 'é'),
+    ("Eacute", 'É'),
+    ("aacute", 'á'),
+    ("Aacute", 'Á'),
+    ("atilde", 'ã'),
+    ("Atilde", 'Ã'),
+    ("ccedil", 'ç'),
+    ("Ccedil", 'Ç'),
+    ("oacute", 'ó'),
+    ("Oacute", 'Ó'),
+    ("iacute", 'í'),
+    ("Iacute", 'Í'),
+    ("uacute", 'ú'),
+    ("Uacute", 'Ú'),
+    ("acirc", 'â'),
+    ("Acirc", 'Â'),
+    ("ecirc", 'ê'),
+    ("Ecirc", 'Ê'),
+    ("ocirc", 'ô'),
+    ("Ocirc", 'Ô'),
+    ("otilde", 'õ'),
+    ("Otilde", 'Õ'),
+    ("agrave", 'à'),
+    ("Agrave", 'À'),
+    ("egrave", 'è'),
+    ("Egrave", 'È'),
+    ("igrave", 'ì'),
+    ("Igrave", 'Ì'),
+    ("ntilde", 'ñ'),
+    ("Ntilde", 'Ñ'),
+    ("uuml", 'ü'),
+    ("Uuml", 'Ü'),
+    ("ouml", 'ö'),
+    ("Ouml", 'Ö'),
+    ("auml", 'ä'),
+    ("Auml", 'Ä'),
+    ("szlig", 'ß'),
+    ("ordf", 'ª'),
+    ("ordm", 'º'),
+    ("ndash", '–'),
+    ("mdash", '—'),
+    ("hellip", '…'),
+    ("lsquo", '‘'),
+    ("rsquo", '’'),
+    ("ldquo", '“'),
+    ("rdquo", '”'),
+    ("copy", '©'),
+    ("reg", '®'),
+    ("trade", '™'),
+];
+
+pub(crate) fn decode_html_entities(s: &str) -> String {
+    if !s.contains('&') {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        if let Some(j) = rest.find(';').filter(|&j| j <= 12) {
+            let ent = &rest[1..j];
+            let resolved =
+                if let Some(hex) = ent.strip_prefix("#x").or_else(|| ent.strip_prefix("#X")) {
+                    u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
+                } else if let Some(dec) = ent.strip_prefix('#') {
+                    dec.parse::<u32>().ok().and_then(char::from_u32)
+                } else {
+                    LATIN_ENTITIES
+                        .iter()
+                        .find(|(name, _)| *name == ent)
+                        .map(|(_, ch)| *ch)
+                };
+            if let Some(ch) = resolved {
+                out.push(ch);
+                rest = &rest[j + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+        rest = &rest[1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+pub(crate) fn clean_text(s: &str) -> String {
+    repair_mojibake(&decode_html_entities(s))
+}
+
 #[derive(Deserialize, Debug, Clone, Default)]
 #[serde(rename_all = "PascalCase")]
 pub(crate) struct TorrentResult {
@@ -1315,7 +1431,28 @@ pub(crate) fn catalogue_stale(url: &str, key: &str) -> bool {
 
 /// What one source returns, with no shared state touched — the fan-out appends
 /// it, and the headless CLI (`--search`) prints it.
+/// Repair every text field the UI displays once a source's rows are parsed —
+/// the single funnel for native, JSON, Prowlarr and Jackett rows, and both the
+/// GUI fan-out and `--search`.
+fn normalize_result(r: &mut TorrentResult) {
+    r.title = clean_text(&r.title);
+    if let Some(t) = &mut r.tracker {
+        *t = clean_text(t);
+    }
+    if let Some(c) = &mut r.category_desc {
+        *c = clean_text(c);
+    }
+}
+
 pub(crate) fn fetch_rows(ctx: &SearchCtx, idx: &str) -> Result<Vec<TorrentResult>, String> {
+    let mut rows = fetch_rows_raw(ctx, idx)?;
+    for r in &mut rows {
+        normalize_result(r);
+    }
+    Ok(rows)
+}
+
+fn fetch_rows_raw(ctx: &SearchCtx, idx: &str) -> Result<Vec<TorrentResult>, String> {
     // A user-defined JSON indexer: one request + a field map, no Jackett. It is
     // checked first so a definition can replace a built-in by id.
     if let Some(def) = crate::indexers::find(idx) {
@@ -2134,6 +2271,39 @@ mod tests {
             validate_url("http:///api"),
             Some("URL must include a host, e.g. http://localhost:9117")
         );
+    }
+
+    #[test]
+    fn mojibake_titles_are_repaired_without_touching_correct_text() {
+        assert_eq!(
+            super::repair_mojibake("Ubuntu em PortuguÃªs"),
+            "Ubuntu em Português"
+        );
+        assert_eq!(
+            super::repair_mojibake("Terry\\'s CafÃ© 12"),
+            "Terry\\'s Café 12"
+        );
+        for ok in [
+            "Português",
+            "Deuxième",
+            "Дюна: Пророчество",
+            "日本語",
+            "plain",
+        ] {
+            assert_eq!(super::repair_mojibake(ok), ok);
+        }
+    }
+
+    #[test]
+    fn html_entities_in_titles_are_decoded() {
+        assert_eq!(
+            super::clean_text("As M&aacute;tildes de Chico Xavier [Portugu&ecirc;s]"),
+            "As Mátildes de Chico Xavier [Português]"
+        );
+        assert_eq!(super::clean_text("M&amp;S &#233; &#x20AC;"), "M&S é €");
+        assert_eq!(super::clean_text("R&D &unknown;"), "R&D &unknown;");
+        assert_eq!(super::clean_text("Portugu&Atilde;&ordf;s"), "Português");
+        assert_eq!(super::clean_text("PORTUGU&Ecirc;S BR"), "PORTUGUÊS BR");
     }
 
     fn hashed(title: &str, tracker: &str, hash: &str, seeds: u32) -> TorrentResult {
