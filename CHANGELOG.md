@@ -189,9 +189,12 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table (phone): column widths now scale with `font_size` (Size 78 pt
+  and Seeds 74 pt at the 14 pt baseline), so the Size cell shows `1.86 GB`
+  instead of `1.86 …` at 16 pt; on narrow windows at a large font the scaled
+  data columns shrink together instead of pushing Name under its floor.
 - Results table (phone): the Seeds column is 74 pt (was 62) so the full
-  "Seeds" header + sort arrow no longer truncates to `Se…`; Size dropped 78 →
-  70 to keep the four columns fitting a 320 pt-wide phone window.
+  "Seeds" header + sort arrow no longer truncates to `Se…`.
 - UI tables: the implicit gap egui_extras reserves around every column is now
   read from the live table style (`cell_margin` + separators, `table_gaps`)
   instead of `item_spacing`, and is subtracted on the results table's phone
