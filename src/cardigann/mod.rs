@@ -623,6 +623,9 @@ fn flare_or_err(
 fn looks_like_browser_error(body: &str) -> bool {
     body.contains("class=\"neterror\"")
         || (body.contains("error-code") && body.len() < 300_000 && !body.contains("<item"))
+        // Cloudflare's own "Access denied" page (1020): the solver solved the
+        // challenge but the WAF refuses this IP — an error, not 0 rows.
+        || (body.contains("used Cloudflare to restrict access") && body.len() < 100_000)
 }
 
 fn looks_like_challenge(body: &str) -> bool {
@@ -1462,6 +1465,14 @@ search:
         let body = fs::read_to_string(dir.join("52bt-ubuntu.html")).unwrap();
         let rows = extract::extract(&def, &body, &cfg, "ubuntu", &[]);
         assert!(!rows.is_empty(), "52bt search page parsed to zero rows");
+    }
+
+    #[test]
+    fn cloudflare_access_denied_page_is_a_failure() {
+        let denied = "<title>Access denied | torrentbyte.cc used Cloudflare to restrict \
+                      access | torrentbyte.cc | Cloudflare</title>";
+        assert!(looks_like_browser_error(denied));
+        assert!(!looks_like_browser_error("<title>ubuntu - 52BT</title>"));
     }
 
     #[test]
