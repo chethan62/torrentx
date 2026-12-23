@@ -111,6 +111,9 @@ versions follow [SemVer](https://semver.org/).
   button, a `shown of total` count, and a no-match message. The text is
   saved to `config.json` (400 ms debounce, flushed on blur/quit) and restored
   on next launch.
+- Downloads: the chosen sort column and direction are persisted to
+  `config.json` (`downloads_sort_col`/`downloads_sort_desc`) and restored on
+  next launch; a click saves immediately.
 
 ### Changed
 - UI: liquid-glass treatment on top of the frosted surfaces — beveled lens rim,

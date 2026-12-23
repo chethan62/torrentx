@@ -104,6 +104,11 @@ pub(crate) struct Config {
     /// Downloads tab filter text (persisted; matches torrent name or state).
     #[serde(default)]
     pub(crate) downloads_filter: String,
+    /// Downloads table sort column + direction (persisted; `None` = server order).
+    #[serde(default)]
+    pub(crate) downloads_sort_col: Option<crate::app::DlSort>,
+    #[serde(default = "default_true")]
+    pub(crate) downloads_sort_desc: bool,
     /// Results-table columns, left to right: the single store for order,
     /// visibility and dragged width (replaces col_order + col_widths + six
     /// col_* booleans; `parse_config` migrates an old file). Missing in an old
@@ -209,6 +214,8 @@ impl Default for Config {
             filter_size: String::new(),
             filter_year: String::new(),
             downloads_filter: String::new(),
+            downloads_sort_col: None,
+            downloads_sort_desc: true,
             columns: default_columns(),
             android_inset_top: default_android_inset_top(),
             android_inset_bottom: default_android_inset_bottom(),
@@ -997,6 +1004,8 @@ mod tests {
             filter_size: "4".into(),
             filter_year: "2020".into(),
             downloads_filter: "seeding".into(),
+            downloads_sort_col: Some(crate::app::DlSort::Progress),
+            downloads_sort_desc: false,
             ..Config::default()
         };
         let j = serde_json::to_string(&c).unwrap();
@@ -1021,6 +1030,8 @@ mod tests {
         assert_eq!(back.filter_size, "4");
         assert_eq!(back.filter_year, "2020");
         assert_eq!(back.downloads_filter, "seeding");
+        assert_eq!(back.downloads_sort_col, Some(crate::app::DlSort::Progress));
+        assert!(!back.downloads_sort_desc);
         assert!(back.prowlarr_active());
         assert_eq!(back.server_creds().0, "http://localhost:9696");
         let j = Config::default();
@@ -1053,6 +1064,8 @@ mod tests {
         assert!(old.filter_size.is_empty());
         assert!(old.filter_year.is_empty());
         assert!(old.downloads_filter.is_empty());
+        assert_eq!(old.downloads_sort_col, None);
+        assert!(old.downloads_sort_desc);
         assert!(old.watches.is_empty());
         assert_eq!(old.next_watch_id, 0);
     }

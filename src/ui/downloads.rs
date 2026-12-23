@@ -364,10 +364,10 @@ impl App {
         ui.add_space(SP3);
         let pal = self.pal.clone();
         let mut rows = rows_filtered;
-        if let Some(col) = self.downloads.sort_col {
-            sort_downloads(&mut rows, col, self.downloads.sort_desc);
+        if let Some(col) = self.cfg.downloads_sort_col {
+            sort_downloads(&mut rows, col, self.cfg.downloads_sort_desc);
         }
-        let (s_col, s_dir) = (self.downloads.sort_col, self.downloads.sort_desc);
+        let (s_col, s_dir) = (self.cfg.downloads_sort_col, self.cfg.downloads_sort_desc);
         let mut new_sort: Option<DlSort> = None;
         let acting = self.downloads.acting.clone();
         let mut act: Option<(String, DownloadAct)> = None;
@@ -576,12 +576,13 @@ impl App {
                 });
         });
         if let Some(col) = new_sort {
-            if self.downloads.sort_col == Some(col) {
-                self.downloads.sort_desc = !self.downloads.sort_desc;
+            if self.cfg.downloads_sort_col == Some(col) {
+                self.cfg.downloads_sort_desc = !self.cfg.downloads_sort_desc;
             } else {
-                self.downloads.sort_col = Some(col);
-                self.downloads.sort_desc = default_desc(col);
+                self.cfg.downloads_sort_col = Some(col);
+                self.cfg.downloads_sort_desc = default_desc(col);
             }
+            let _ = save_cfg(&self.cfg);
         }
         if let Some((hash, act)) = act {
             self.spawn_download_action(hash, act);
