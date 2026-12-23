@@ -121,7 +121,12 @@ fn tokenize(expr: &str) -> Vec<Tok> {
                                 i += 4;
                             }
                         }
-                        other => s.push(other),
+                        '\\' => s.push('\\'),
+                        other => {
+                            // Regex escapes (`\s`, `\d`) must survive verbatim.
+                            s.push('\\');
+                            s.push(other);
+                        }
                     }
                 } else {
                     s.push(b[i]);
@@ -214,6 +219,15 @@ impl Parser<'_, '_> {
                     let b = self.term().as_text();
                     let eq = a.eq_ignore_ascii_case(&b);
                     Val::Bool(if w == "eq" { eq } else { !eq })
+                }
+                "re_replace" => {
+                    let val = self.term().as_text();
+                    let pat = self.term().as_text();
+                    let rep = self.term().as_text();
+                    match regex::Regex::new(&pat) {
+                        Ok(re) => Val::Str(re.replace_all(&val, rep.as_str()).into_owned()),
+                        Err(_) => Val::Str(val),
+                    }
                 }
                 "join" => {
                     let list = self.term();
@@ -410,6 +424,41 @@ mod tests {
         assert_eq!(
             render("{{ if .Keywords }}{{ .Keywords }}{{ else }}x{{ end }}", &cx),
             "dune"
+        );
+    }
+
+    #[test]
+    fn re_replace_template_function() {
+        let c = BTreeMap::new();
+        let r = BTreeMap::new();
+        let cx = Ctx {
+            config: &c,
+            keywords: "spider  man",
+            categories: &[],
+            result: &r,
+        };
+        assert_eq!(
+            render("{{ re_replace .Keywords \"\\s+\" \"-\" }}", &cx),
+            "spider-man"
+        );
+        assert_eq!(
+            render("{{ re_replace .Config.empty \"a\" \"b\" }}", &cx),
+            ""
+        );
+        let cx2 = Ctx {
+            config: &c,
+            keywords: "Ubuntu",
+            categories: &[],
+            result: &r,
+        };
+        assert_eq!(
+            render("{{ re_replace .Keywords \"(.).*\" \"$1\" }}", &cx2),
+            "U"
+        );
+        // A broken pattern leaves the value alone instead of panicking.
+        assert_eq!(
+            render("{{ re_replace .Keywords \"[\" \"x\" }}", &cx2),
+            "Ubuntu"
         );
     }
 
