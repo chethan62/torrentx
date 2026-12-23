@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head><link rel="stylesheet" data-zsky-search-comfort href="/release-assets/168cf6950c2b/static/themes-o/bt52/search-comfort.css?v=168cf6950c2b"><script defer data-zsky-search-comfort src="/release-assets/168cf6950c2b/static/themes-o/bt52/search-comfort.js?v=168cf6950c2b"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ubuntu - 52BT - Discover and share resources faster</title>
+  <meta name="description" content="A clean, fast resource search and sharing site with moderation.">
+  <meta name="keywords" content="magnet search,BT search,torrent search,magnet links,Torrent,video,software,e-books">
+  <style>*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Microsoft YaHei",sans-serif;background:#f7f8fb;color:#111827}.wrap{width:min(980px,92vw);margin:0 auto}.top{height:62px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:900;font-size:22px;text-decoration:none;color:#111827}.share-link{border:1px solid #cad4d0;border-radius:999px;padding:9px 14px;text-decoration:none;color:#111827;background:#fff}.hero{min-height:calc(100vh - 130px);display:grid;place-items:center;text-align:center}.hero-inner{width:min(760px,100%)}h1{font-size:clamp(32px,7vw,68px);line-height:1.05;margin:0 0 18px}.sub{color:#667085;margin:0 0 28px;font-size:17px}.search{display:flex;gap:10px;background:#fff;border:1px solid #cad4d0;border-radius:22px;padding:10px;box-shadow:0 18px 50px rgba(15,23,42,.08)}.search input{flex:1;border:0;outline:0;font-size:18px;padding:13px 14px;background:transparent}.btn,button{border:0;border-radius:16px;background:#fff;color:#212725;padding:13px 20px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.btn.light{background:#fff;color:#111827;border:1px solid #cad4d0}.card,.resource{background:#fff;border:1px solid #cad4d0;border-radius:20px;padding:20px;margin:16px 0;box-shadow:0 12px 34px rgba(15,23,42,.05)}.resource h2,.resource h3{margin:0 0 10px;font-size:20px;word-break:break-word}.meta{display:flex;gap:10px;flex-wrap:wrap;color:#667085;font-size:14px}.files{padding-left:18px;color:#475467}.files li{margin:6px 0;word-break:break-all}.page-title{margin:34px 0 18px}.form{display:grid;gap:14px}input,textarea,select{width:100%;border:1px solid #cad4d0;border-radius:14px;padding:12px 14px;font-size:16px;background:#fff;color:inherit}textarea{min-height:130px}.flash{background:#ecfdf3;border:1px solid #cad4d0;border-radius:14px;padding:12px;margin:12px 0}.danger{background:#fef3f2;border-color:#cad4d0}.pager{display:flex;gap:10px;justify-content:center;align-items:center;margin:30px 0}.footer{padding:28px 0;text-align:center;color:#98a2b3;font-size:13px}a{color:inherit}@media(max-width:700px){.search{flex-direction:column}.top{height:auto;padding:14px 0}.btn,button{width:100%}}.filterbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 22px;padding:12px;border-radius:22px;background:rgba(255,255,255,.78);border:1px solid rgba(148,163,184,.28);box-shadow:0 10px 30px rgba(15,23,42,.06);backdrop-filter:blur(12px)}.filterbar label{width:auto;display:inline-flex;flex-direction:row;align-items:center;gap:7px;margin:0;white-space:nowrap;font-size:13px;color:#64748b}.filterbar label select,.filterbar label input{width:auto;min-width:96px;max-width:140px;height:40px;padding:8px 10px;border-radius:999px;font-size:14px}.filterbar label input[name="ext"]{min-width:90px}.filterbar label input[name="min_size"],.filterbar label input[name="max_size"]{min-width:92px}.filterbar button,.filterbar .btn{width:auto;min-width:72px;height:40px;padding:8px 15px;border-radius:999px;white-space:nowrap;box-sizing:border-box}.filterbar .btn{display:inline-flex;align-items:center;justify-content:center}@media(max-width:760px){.filterbar{gap:8px;padding:10px;border-radius:18px}.filterbar label{flex:1 1 calc(50% - 8px);justify-content:space-between}.filterbar label select,.filterbar label input{min-width:0;max-width:none;flex:1}.filterbar button,.filterbar .btn{flex:1 1 calc(50% - 8px)}}@media(max-width:430px){.filterbar label{flex-basis:100%}.filterbar button,.filterbar .btn{flex-basis:100%}}
+/* v18 统一友好字号与颜色 */
+:root{--zsky-text:#212725;--zsky-muted:#5f6764;--zsky-soft:#eff5f3;--zsky-border:#dde4e1;--zsky-brand:#00775d;--zsky-good:#16a34a;--zsky-bad:#dc2626}
+body{font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;letter-spacing:.01em}
+a{text-underline-offset:3px}p,li,td,th,label,input,textarea,select,button,.btn{font-size:15px;line-height:1.6}.brand{line-height:1.25}.share-link{font-size:15px;font-weight:700}.hero h1{letter-spacing:-.045em}.page-title h1{font-size:clamp(22px,2.8vw,34px);line-height:1.28}.sub,.muted,.meta{color:var(--zsky-muted);font-size:14px}.resource,.card{line-height:1.65}.resource h2,.resource h3{font-size:clamp(17px,2.1vw,21px);line-height:1.42;font-weight:800;margin-bottom:12px}.resource h2 a,.resource h3 a{text-decoration:none}.resource h2 a:hover,.resource h3 a:hover{color:var(--zsky-brand)}.resource-meta,.meta{gap:8px 10px}.resource-meta span,.meta span{display:inline-flex;align-items:center;border:1px solid rgba(148,163,184,.28);background:rgba(255,255,255,.58);border-radius:999px;padding:4px 10px;color:var(--zsky-muted);white-space:nowrap}.files{font-size:14px;line-height:1.7}.btn,button{font-size:15px;font-weight:750;line-height:1.2}.search input{font-size:17px}.filterbar label{font-size:13px;color:var(--zsky-muted);font-weight:650}.filterbar label select,.filterbar label input{font-size:14px}.footer{font-size:13px;color:#94a3b8}@media(max-width:640px){body{font-size:15px}.search input{font-size:16px}.resource,.card{padding:16px}.resource-meta span,.meta span{font-size:13px;white-space:normal}.share-link{padding:8px 12px}}
+
+
+/* v19 友好阅读视觉：减少粗黑大字，改为柔和灰、正常字重、舒适间距 */
+:root{
+  --zsky-text:#212725;
+  --zsky-heading:#212725;
+  --zsky-muted:#5f6764;
+  --zsky-soft:#eff5f3;
+  --zsky-border:#dde4e1;
+  --zsky-brand:#00775d;
+  --zsky-brand-soft:#d0f3e6;
+  --zsky-card:#fff;
+}
+html{font-size:16px}
+body{color:var(--zsky-text)!important;font-size:15.5px!important;line-height:1.72!important;font-weight:400!important;letter-spacing:0!important;background-color:#f8fafc}
+body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif!important}
+a{color:#2563eb;text-decoration:none;text-underline-offset:3px}a:hover{text-decoration:underline}
+.brand{font-size:20px!important;font-weight:650!important;color:var(--zsky-heading)!important;letter-spacing:-.015em!important}.brand:hover{text-decoration:none;color:#2563eb!important}
+.share-link{font-size:14px!important;font-weight:500!important;color:#2563eb!important;background:#fff!important;border:1px solid #cad4d0!important;box-shadow:0 4px 16px rgba(37,99,235,.06)!important}
+.share-link:hover{background:#eff6ff!important;text-decoration:none!important}
+h1,h2,h3,.page-title h1,.hero h1{color:var(--zsky-heading)!important;font-weight:650!important;letter-spacing:-.02em!important}.hero h1{font-size:clamp(28px,5.8vw,48px)!important;line-height:1.15!important}.page-title h1{font-size:clamp(21px,2.5vw,30px)!important}.resource h2,.resource h3{font-size:clamp(16px,1.8vw,19px)!important;line-height:1.45!important;font-weight:600!important;color:var(--zsky-heading)!important}
+.sub,.muted,.meta,.footer{color:var(--zsky-muted)!important;font-weight:400!important}.meta{font-size:13.5px!important}.meta span,.resource-meta span{color:#64748b!important;background:#f8fafc!important;border:1px solid #cad4d0!important;font-weight:400!important}
+.card,.resource{background:rgba(255,255,255,.92)!important;border:1px solid #cad4d0!important;box-shadow:0 8px 24px rgba(15,23,42,.045)!important;border-radius:18px!important}
+.btn,button{background:#3b82f6!important;color:#fff!important;font-size:14px!important;font-weight:550!important;border-radius:12px!important;box-shadow:0 6px 18px rgba(59,130,246,.16)!important}.btn:hover,button:hover{background:#2563eb!important;text-decoration:none!important}.btn.light{background:#fff!important;color:#2563eb!important;border:1px solid #cad4d0!important;box-shadow:none!important}.btn.gray{background:#64748b!important}.btn.red{background:#ef4444!important}.btn.green{background:#22c55e!important}
+input,textarea,select{color:#334155!important;border-color:#cad4d0!important;background:#fff!important;font-size:14.5px!important;font-weight:400!important}input::placeholder,textarea::placeholder{color:#94a3b8!important}.search{box-shadow:0 14px 36px rgba(15,23,42,.07)!important;border-color:#cad4d0!important}.search input{font-size:16px!important;color:#334155!important}.search button{min-width:92px!important}
+.filterbar{background:rgba(255,255,255,.88)!important;border-color:#cad4d0!important;box-shadow:0 8px 24px rgba(15,23,42,.045)!important}.filterbar label{font-size:13px!important;color:#64748b!important;font-weight:400!important}.filterbar label select,.filterbar label input{font-size:13.5px!important;color:#334155!important;background:#fff!important}.filterbar button,.filterbar .btn{font-size:13.5px!important;font-weight:500!important}
+.magnet-box{color:#334155!important;background:#f8fafc!important;border-color:#cad4d0!important}.files{color:#64748b!important;font-weight:400!important}.flash{font-size:14px!important;font-weight:400!important;color:#166534!important}.danger{color:#991b1b!important}
+strong,b{font-weight:600!important;color:var(--zsky-heading)!important}
+@media(max-width:640px){body{font-size:15px!important}.hero h1{font-size:clamp(25px,9vw,36px)!important}.brand{font-size:18px!important}.resource,.card{padding:15px!important}.btn,button{font-size:14px!important}.search button{width:100%!important}}
+
+.captcha-question{display:inline-flex;align-items:center;margin:0 8px 8px 0;padding:5px 10px;border-radius:999px;background:#eef4ff;color:#2563eb;font-weight:650;letter-spacing:.02em}</style>
+<link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/app.css?v=431">
+<link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/theme-polish.css?v=433">
+<link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/community-forum.css?v=168cf6950c2b">
+<link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/named-themes.css?v=310">
+  <link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/header-consistency.css?v=168cf6950c2b">
+<link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/native-ui-fonts.css?v=native1"><script type="application/json" id="zsky-ui-labels">{" 个功能": " Functions", " 个已选": " Selected", " 条未读": " Articles not read", " 楼": " Building", " 积分。当前可用 ": " points. Current available ", " 积分。请先补充积分后再试。": " . Please replenish the score before trying.", " 积分，是否确认支付？": " Scores, confirmed payment?", " 积分，查看需要 ": " Scores, see what needs ", "API 面板": "API Panel", "[图片]": "[ Pictures ]", "https://example.com 或 *.a.com": "https://example.com or *.a.com", "…（全文": "... (full text)", "一分钟内最多发送 5 条私信，请稍后再试。": "Please try again later.", "一行填写一项": "One line to fill in", "一行填写一项，页面会保留兼容的逗号分隔格式。": "A line is filled with a comma-separated format that is compatible with the page.", "不能在编辑时修改资源标识、积分、查看权限、悬赏或管理状态。": "Resource identification, points, viewing privileges, reward or management status cannot be modified while editing.", "个功能": "Functions", "个已选": "Selected", "个文件": "files", "临时社区封禁": "Temporary community ban", "临时禁言": "Temporary Cursor", "主发布页": "Home Page", "主题/审核状态": "Theme/Audit status", "举报处理结果已保存。": "The results of the processing of the reports were kept.", "举报已提交，编号 #{}。管理员会审核处理。": "Report #{} submitted for administrator review.", "争议处理": "Settlement of disputes", "争议状态": "Controversy State", "交流帖子": "Communication post", "交流楼层": "Exchange floor", "今日举报数量已达上限，请稍后再试。": "Today the number of reports has reached the maximum, and please try again later.", "今日修改次数已达上限（%s 次）。": "The maximum number of changes (%s) has been reached today.", "你好": "Hello.", "你已举报该帖子，请等待或查看处理状态。": "You have reported the post, please wait or see the status of its processing.", "你的回复被采纳，悬赏已到账": "Your response has been accepted. The reward has been paid.", "你的等级每日私信额度已用完，请明天再试。": "Your daily private trust is exhausted. Please try again tomorrow.", "保存": "Save", "保存修改": "Save Changes", "保存并关闭": "Save \u0026 Close", "保存并继续添加": "Save and continue to add", "保存并继续编辑": "Save and continue editing", "保存并返回": "Save and return", "修改他人内容必须填写原因。": "Changes to others must be made for reasons.", "修改已保存。": "Changes saved.", "修改说明不能超过 1000 字。": "Modify the description cannot exceed 1000 words.", "修改过于频繁，请在 %s 秒间隔后再试。": "Changes are too frequent, please try again after the %s-sec interval.", "全部": "All", "公告管理": "Notice management", "关闭": "Off", "关闭回复": "Close Reply", "关闭弹窗": "Close the bullet window.", "其他": "Other", "其他问题": "Other issues", "内容不能超过 %s 字。": "Could not close temporary folder: %s", "内容已被修改，草稿已保留。请先查看最新内容，再重新打开编辑器合并修改。": "The contents have been modified and the draft has been retained. Please first look at the latest and then reopen the editor to merge the changes.", "内容已锁定、隐藏或正在举报审核，暂时不能编辑。": "The content has been locked, hidden or is in the process of being reported for review and cannot be edited for the time being.", "内容没有变化。": "The content has not changed.", "列表": "List", "删除": "Delete", "到期未采纳，自动退回冻结积分": "Unaccepted due, automatic return of frozen points", "加油": "Come on.", "加精": "Feature", "压缩文件": "Archives", "原始数据": "Original Data", "原悬赏帖子已删除，自动退回实际冻结积分": "The original reward has been deleted and the actual frozen points are returned automatically.", "原文与补充内容合计不能超过 %s 字。": "The original text cannot exceed %s word in combination with the addition.", "原文编辑时限已过，可追加补充。": "The time limit for editing the original language has expired and can be added.", "取消": "Cancel", "取消加精": "Unfeature", "取消悬赏退回冻结积分": "Cancel the reward and return the frozen points.", "取消悬赏退款": "Cancel the reward refund.", "取消置顶": "Unpin", "取消请求失败，请稍后重试。": "Cancel the request failed, please try again later.", "取消请求被安全检查拒绝。": "The request for cancellation was denied by a security check.", "只能编辑自己的内容或授权板块内的内容。": "You can only edit your own contents or the contents of the authorized plate.", "否": "No", "启用状态": "Enable Status", "哭哭": "Crying.", "喜欢": "Yeah.", "回复 ": "Replies", "回复字数已达到上限。": "The maximum number of words answered has been reached.", "回复正在争议审核，暂时不能编辑。": "The response is under dispute review and cannot be edited for the time being.", "回复表情预览": "Reply emoticon preview", "图像": "Images", "处理说明": "Resolution note", "奖励已发放，管理处理记录已保存。": "Incentives were issued and records of management processing were maintained.", "好的": "Okay.", "字，校验": "Words, Verify", "安装包": "Applications", "密码已重置，原有登录已失效，请使用新密码登录。": "Password reset. Previous sessions are invalid. Sign in with your new password.", "封禁到期时间": "Ban Expiration", "封禁原因": "Reason for Ban", "工作台": "Dashboard", "已使用与字段匹配的输入控件。": "Enter controls matching fields are used.", "已停用": "Disabled", "已关闭": "Closed", "已关闭此帖的新回复提醒。": "New reply notifications for this post are off.", "已反对该帖子。": "The post has been objected to.", "已反对该楼层。": "The floor has been objected to.", "已取消加精。": "Canceled.", "已取消置顶。": "The post is no longer pinned.", "已处理": "Processed", "已复制": "Copied", "已将帖子加精。": "The post has been fertilized.", "已屏蔽该用户，双方将无法继续发送私信。": "The user has been blocked, and the parties will not be able to continue to send private letters.", "已开启新回复提醒。": "New reply notifications are on.", "已拒绝": "Rejected", "已按当前设置提供中文选项，无需填写英文值。": "The Chinese option is provided as currently set, and no English value is required.", "已插入“": "Inserted", "已支持该帖子。": "The post has been supported.", "已支持该楼层。": "The floor has been supported.", "已有他人回复或存在争议，不能主动取消。请采纳有效回复，或等待到期处理。": "Please accept an effective response or wait for the due date.", "已有其他用户回复，只能追加补充，原求助要求会保留。": "Other users have responded, which can only be added, and the original request for help will be retained.", "已有用户付费查看，只能追加补充，原内容和查看权限会保留。": "User fees are available for viewing, which can only be supplemented and the original content and access will be retained.", "已移入回收站": "Moved to Wastebin", "已置顶帖子。": "The topposts have been set.", "已解除屏蔽。": "The shield has been removed.", "已退回冻结积分并保存管理记录。": "The freeze points have been returned and management records kept.", "已选择用户。更换用户请重新搜索。": "A user has been selected. Please re-search the user for replacement.", "已通过": "Approved", "已采纳": "Accepted", "已采纳的回复只能追加补充，原回答会保留。": "The replies adopted are supplemented only, and the original reply will be retained.", "帖子": "Post.", "帖子图片": "Post Picture", "帖子已关闭回复。": "The post has been closed for reply.", "帖子已恢复显示。": "The post has been restored to display.", "帖子已移入回收站，可恢复。": "The post has been moved to the wastebin and can be restored.", "帖子已重新开放。": "The post has been reopened.", "帖子已隐藏。": "The post has been hidden.", "帖子或回复内容": "Post or reply content", "帖子有新回复": "New reply to your post", "帖子状态更新": "Post status update", "帖子管理": "Post management", "广告或垃圾信息": "Advertisement or garbage information", "庆祝": "Celebrate.", "开启": "On", "开心": "Happy.", "开放": "Open", "开放回复": "Open response.", "当前可用 ": "Current Available ", "当前可用 {balance} 积分，查看需要 {cost} 积分。请先补充积分后再试。": "Your balance is {balance} points; viewing costs {cost}. Add points before trying again.", "当前等级未开放内容编辑。": "The current level is open for content editing.", "当前等级没有编辑此内容的权限。": "The current level does not have permission to edit this content.", "影视": "Video", "待处理": "Pending", "待审核": "Pending review", "思考": "Think.", "恢复": "Restore", "悬赏争议奖励发放": "Award of a reward for a dispute", "悬赏到期时存在争议，等待管理员处理": "There is a dispute at the end of the reward, pending with the administrator.", "悬赏到期退回冻结积分": "The reward is due to return the frozen points.", "悬赏到期退款": "Refund of reward due", "悬赏即将到期": "The reward will expire.", "悬赏奖励已发放": "The reward has been awarded.", "悬赏已到期并存在争议，请等待管理员处理。": "The reward has expired and is disputed and will be processed by the administrator.", "悬赏已到期，争议待管理员处理": "The reward is due and the dispute is pending with the administrator.", "悬赏已到期，积分已退回": "The reward has expired and the points have been returned.", "悬赏已取消，冻结积分已退回。": "The reward has been cancelled and the freeze points have been returned.", "悬赏已取消，积分已退回": "The reward has been cancelled, and the points have been returned.", "悬赏已经结算或正在处理争议。": "The reward has been settled or is in dispute.", "悬赏已结算，未重复发放奖励。": "The reward has been settled and the award has not been repeated.", "悬赏已结算，未重复退款。": "The reward has been settled and no refunds have been made.", "悬赏已采纳，只能追加补充。": "The reward has been adopted and can only be supplemented.", "悬赏期限需为 1 至 %s 天。": "The reward period is 1 to %s days.", "悬赏积分": "Bounty points", "悬赏金额与冻结记录不一致，请联系管理员核对。": "The amount of the reward is not consistent with the freezing record and please contact the administrator to check it.", "惊讶": "Surprise.", "所有社区权限": "All Community Permissions", "打开快捷回复表情": "Opens a shortcut response expression", "找到": "Found", "找到 ": "Found", "找回请求过于频繁，请 15 分钟后再试。": "Too many recovery requests. Try again in 15 minutes.", "抱抱": "Give me a hug.", "提醒功能正在同步升级，请稍后重试。": "The alarm is being upgraded simultaneously, please try again later.", "搜索": "Search", "操作": "Actions", "支持": "Support", "收到": "Copy that.", "收起": "Put it away.", "敏感值已使用密码输入框。": "Sensitive values have been entered using a password box.", "文件列表": "File list", "文件类型不正确，请选择 .torrent 种子文件。": "The file type is incorrect, please select the .torrent torrent file.", "文档书籍": "Documents and books", "新增": "Add", "新增友情链接": "New Friendship Link", "新增广告": "Add Advertisement", "新增端口规则": "Add Port Rule", "新增记录": "New Record", "新密码需为 8 至 128 位，并且两次输入一致。": "Enter the same new password twice, using 8 to 128 characters.", "是": "Yes", "显示状态": "Show Status", "最低查看等级": "Lowest View Level", "有未保存修改": "Unsaved Changes", "未定级": "Unrated", "未找到匹配项": "No match found", "未设置": "Not set", "未选择文件": "No files selected", "未采纳": "Not accepted", "权限": "Permissions", "查找失败，请确认登录权限后重试。": "The search failed. Check your login and permissions, then try again.", "查看此内容将支付 ": "View this will pay for ", "查看此内容将支付 {cost} 积分。当前可用 {balance} 积分，是否确认支付？": "Viewing this content costs {cost} points. Your balance is {balance}. Confirm payment?", "查看积分": "Viewing price", "标题": "Title", "标题为空或超过长度限制。": "Title is empty or beyond limit.", "楼主在没有他人有效回复时取消悬赏": "The owner cancels the reward when no one's responding.", "楼层": "Floor", "楼层可见范围": "Floor Visibility Range", "楼层最低等级": "Minimum level of floor", "楼层状态已更新，记录已保存。": "The status of the floor has been updated and the records kept.", "楼层管理": "Floor management", "欺骗或恶意链接": "Fraud or malicious link", "正在加载…": "Loading...", "正在回复 ": "Replying ", "正在回复指定楼层": "Replying to specified floor", "正在查找用户…": "Searching for users...", "正常": "Normal", "正文": "Body", "此项不能为空。": "This cannot be empty.", "永久封禁": "Permanent ban", "永久社区封禁": "Permanent Community Ban", "永久禁言": "Permanent mute", "求助": "Request", "求助帖子": "The help post.", "求助楼层": "Help floors", "没有找到对应功能": "No matching function found", "没有找到用户，请核对用户名、ID 或邮箱。": "No user found, check username, ID or mailbox.", "没有读取到用户结果，请重试。": "No user results were read, please try again.", "浅色": "Light colour", "浅色模式": "Light color mode", "消息，共 ": "Messages, C.O. ", "深色": "Dark", "深色模式": "Dark mode", "添加从库节点": "Add from library node", "添加节点": "Add Node", "清除": "Clear", "版主授权": "Editor Authorization", "状态": "Status", "用户": "User", "用户 #%s": "User #%s", "用户社区状态已更新，操作记录已保存。": "The user community status has been updated and the operating records kept.", "知道了": "Got it", "确认悬赏操作": "Confirm the reward operation", "确认执行": "Confirmation of implementation", "确认支付": "Confirm payment", "确认支付积分": "Confirm points payment", "社区内容": "Community content", "社区封禁": "Community Ban", "社区封禁和禁言影响全部板块，仅可授予管理全部三个板块的社区管理员。": "The community ban and the ban affect the entire plate and can only be awarded to the community administrator who manages all three.", "社区管理员": "Community moderators", "社区管理员权限已保存。": "The community administrator privileges have been saved.", "禁言": "Curse", "禁言到期时间": "Mute expiry", "禁言原因": "Mute reason", "私信已发送。": "Private mail sent.", "种子文件为空，请选择有效的种子文件。": "The torrent file is empty, please select a valid torrent file.", "种子文件过大，当前上限为 ": "Seed files are too large, the current limit is ", "积分不足": "Insufficient points", "积分不足，无法解锁。": "Inadequate points to unlock.", "积分不足，无法解锁这条回复。": "The score is not enough to unlock this response.", "移入回收站": "Move to Wastebin", "笑哭": "Smile and cry.", "等待": "Wait", "管理修改": "Management changes", "管理员处理悬赏争议并发放奖励": "Manager handles reward disputes and awards", "管理板块": "Manage Blocks", "系统": "System", "继续添加": "Continue Add", "继续编辑": "Continue editing", "编辑": "Edit", "编辑从库节点": "Edit From Library Node", "编辑友情链接": "Edit Friendship Link", "编辑广告": "Edit Advertisements", "编辑版本无效，请重新打开编辑器。": "Edit version is invalid, please reopen the editor.", "编辑端口规则": "Edit port rules", "编辑节点": "Edit Node", "编辑记录": "Edit record", "编辑设置": "Edit Settings", "网址格式不正确。": "Cannot initialise Evolution's mail component.", "网络连接失败，请重新搜索。": "The network connection failed. Please search again.", "置顶": "Pin", "补充已保存，原内容已保留。": "Supplements have been saved and the original text retained.", "表情": "Emoticons", "解除社区封禁": "Communal closures lifted.", "解除禁言": "Release the silence.", "记录存在": "Record exists", "该内容当前不可访问": "This content is currently not accessible", "该悬赏已有奖励或退款记录，不能重复结算。": "The reward is not subject to double settlement, as there are reward or refund records.", "该悬赏已结束或正在处理争议，不能继续回复。": "The reward has been closed or is in the process of settling a dispute and cannot continue to respond.", "该悬赏已结算，不能重复发放或追加积分。": "The reward has been settled and cannot be duplicated or added points.", "请先搜索并选择一个用户。": "Please search and select a user first.", "请先选择 .torrent 种子文件，或填写磁力链接。": "Select the .TORrent torrent file first, or fill in the magnetic link.", "请填写操作原因，便于站长查询。": "Please fill in the reason for the operation, so that the station manager can look into it.", "请填写正文或补充内容。": "Please fill in the main text or additional information.", "请填写用户名或注册邮箱。": "Enter your username or registration email.", "请填写管理原因。": "Please fill in the management reasons.", "请填写退款处理原因。": "Please indicate the reasons for the refund.", "请选择": "Please choose", "请选择修改原文或追加补充。": "Choose whether to edit the original text or append an update.", "请选择对应用户；停用账号不能获得授权。": "Please select the corresponding user; no authorization can be obtained by disableing the account.", "请选择有效的悬赏期限。": "Please select a valid reward period.", "请选择有效的资源分类。": "Please select a valid resource classification.", "谢谢": "Thank you.", "账号保护暂不可用，请稍后重试。": "Account protection is temporarily unavailable. Try again later.", "账号密码找回": "Get the account code back.", "账号已被禁言，暂时不能编辑。": "The account number is closed and cannot be edited for the time being.", "资源介绍": "Introduction to resources", "资源分享": "Resource sharing", "资源分类": "Classification of resources", "资源名称": "Resource name", "资源大小": "Resource size", "输入关键词可快速定位": "Enter keyword to quickly locate", "输入关键词后选择用户。": "Select the user after entering the keyword.", "输入内容不正确。": "Enter is incorrect.", "辱骂或骚扰": "Insulting or harassment", "返回": "Back", "这条私信已经发送。": "This private letter has been sent.", "违法违规内容": "Elements of violation", "追加补充时不能改动原标题。": "The title cannot be changed if additional additions are made.", "追加补充时不能改动资源分类。": "The classification of resources could not be changed when the additions were made.", "选择": "Selection", "选择文件": "Select File", "部分悬赏未完成处理，请检查服务日志。": "For some of the rewards that have not been processed, please check the service log.", "采纳楼层": "Adoption of floors", "重置": "Reset", "隐藏": "Hide", "音乐": "Music", "验证信息不正确，或该账号没有设置此找回方式。": "The verification details are incorrect or this recovery method is not configured.", "感谢楼主": "Thanks!", "收下了": "Got it", "满速": "Full speed", "我来做种": "Seeding", "求补种": "Please reseed", "没种了": "No seeds", "链接失效": "Dead link", "卡住了": "Stuck", "亲测有效": "Works", "下完了": "Finished", "高清": "High quality", "假种小心": "Fake warning", "求字幕": "Subtitles?", "马克": "Bookmarked", "蹲一个": "Waiting", "硬盘满了": "Disk full", "通用": "General", "磁力": "Magnet", "表情套装": "Sticker sets"}</script><script src="/release-assets/168cf6950c2b/static/themes-o/bt52/site-ui-labels.js?v=d49a0a5c3867017c"></script><link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/community-unified.css?v=3c1f5bc970943878"><link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/community-header-polish.css?v=916944"><link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/community-operations.css?v=904932"><link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/forum-boards-stickers.css?v=cloud1"><link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/forum-sticker-editor.css?v=cloud2"><link rel="stylesheet" href="/release-assets/168cf6950c2b/static/themes-o/bt52/forum-alerts-editors.css?v=alerts1"><link rel="stylesheet" href="/static/themes-o/bt52/search-contrast.css?v=168cf6950c2b"><link data-zsky-result-edge-reset rel="stylesheet" href="/static/themes-o/bt52/result-edge-reset.css?v=168cf6950c2b"><link data-zsky-mobile-paint-stability rel="stylesheet" href="/static/themes-o/bt52/mobile-paint-stability.css?v=168cf6950c2b"><link data-zsky-mobile-header-rail rel="stylesheet" href="/static/themes-o/bt52/mobile-header-rail.css?v=168cf6950c2b"><link data-zsky-theme-accessibility rel="stylesheet" href="/static/themes-o/bt52/theme-accessibility.css?v=168cf6950c2b"><script data-zsky-filter-bootstrap src="/static/themes-o/bt52/anchored-filter-menu.js?v=168cf6950c2b"></script><style data-zsky-skip-critical>.zsky-skip-link,.nv2-skip{position:fixed!important;top:12px!important;left:12px!important;z-index:2147483647!important;transform:translateY(-220%)!important}.zsky-skip-link:focus-visible,.nv2-skip:focus-visible{transform:none!important}</style><link data-zsky-theme-icon rel="icon" type="image/svg+xml" href="/static/theme-favicons/bt52.svg?v=168cf6950c2b"><style data-zsky-theme-mode-parser-frame>html:not([data-zsky-theme-mode-pair-ready="1"]) body[class][class] :is([data-zsky-theme-mode-pair-source],form.zsky-theme-mode-switch-inline[data-zsky-theme-mode-pair-control]){visibility:hidden!important;opacity:0!important;pointer-events:none!important;-webkit-transition:none!important;transition:none!important;animation:none!important}html[data-zsky-theme-mode-pair-ready="1"] body[class][class] :is([data-zsky-theme-mode-pair-source],form.zsky-theme-mode-switch-inline[data-zsky-theme-mode-pair-control]){visibility:visible!important;opacity:1!important;pointer-events:auto!important}html body[class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{position:static!important;inset:auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;float:none!important;clear:none!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;white-space:nowrap!important;-webkit-transition:none!important;transition:none!important;animation:none!important}html body[class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]>.zsky-theme-mode-switch-hit{all:unset!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;min-width:0!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0 11px!important;border:0!important;border-radius:inherit!important;background:transparent!important;background-image:none!important;color:inherit!important;-webkit-text-fill-color:inherit!important;box-shadow:none!important;font:inherit!important;letter-spacing:inherit!important;line-height:inherit!important;white-space:nowrap!important;overflow:hidden!important;animation:none!important}html body:not(.theme-shell)[class*="theme-"][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{min-width:0!important;height:40px!important;min-height:40px!important;max-height:40px!important;border-radius:10px!important;box-shadow:none!important}html body:not(.theme-shell)[class*="theme-"][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]>.zsky-theme-mode-switch-hit{padding:7px 11px!important}html body:not(.theme-shell)[class*="theme-"][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity][data-zsky-v2-theme]{min-width:0!important;height:38px!important;min-height:38px!important;max-height:38px!important;border-radius:var(--v2-chip-radius,999px)!important;box-shadow:0 1px 3px rgba(15,23,42,.18)!important}html body:not(.theme-shell)[class*="theme-"][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity][data-zsky-v2-theme]>.zsky-theme-mode-switch-hit{padding:7px 12px!important}html body:not(.theme-shell):is(.theme-btheaven,.theme-btheaven2)[class][class][class][class][class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{background-color:var(--v2-soft,var(--tp-surface-2,transparent))!important;background-image:none!important;color:var(--v2-heading,var(--tp-heading,#fff))!important;-webkit-text-fill-color:var(--v2-heading,var(--tp-heading,#fff))!important;border:1px solid var(--v2-border,var(--tp-border,var(--v2-heading,var(--tp-heading,#fff))))!important}html body.theme-shell form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{min-width:34px!important;height:34px!important;min-height:34px!important;max-height:34px!important;border-radius:999px!important;box-shadow:0 1px 3px rgba(15,23,42,.18)!important;font:500 13px/16.9px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif!important}html body.theme-shell.nv2-shell form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{border-radius:var(--v2-chip-radius,999px)!important;font-family:var(--v2-body,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)!important;font-weight:650!important}@media(max-width:640px){html body[class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{width:auto!important;min-width:0!important;max-width:100%!important;height:40px!important;min-height:40px!important;max-height:40px!important}html body[class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]>.zsky-theme-mode-switch-hit{width:auto!important;height:100%!important;padding:0 11px!important}html body.theme-shell form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity],html body:not(.theme-shell)[class*="theme-"][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity][data-zsky-v2-theme]{font:400 14px/14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}}html body[class][class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]{width:auto!important;min-width:0!important;max-width:100%!important;flex:0 0 auto!important}html body[class][class][class] form.zsky-theme-mode-switch-inline[data-zsky-language-peer][data-zsky-control-parity]>.zsky-theme-mode-switch-hit{width:auto!important;min-width:0!important;max-width:100%!important;padding-left:11px!important;padding-right:11px!important}html:not([data-zsky-theme-mode-pair-ready="1"]) body[class][class]:has([data-zsky-theme-mode-pair-source]) :is(.forum-shell,.member-wrap,.member-auth-card){visibility:hidden!important;opacity:0!important;pointer-events:none!important;-webkit-transition:none!important;transition:none!important;animation:none!important}html:not([data-zsky-theme-mode-pair-ready="1"]) body[class][class]:has([data-zsky-theme-mode-pair-source]) :is(.forum-boardbar,.forum-board-operator,.forum-board-controls,.top-actions,.nv2-actions,.zsky-site-header__actions,.simple-nav,.zsky-top nav,.links-top nav,.original-publish-ops,.zsky-original-ops,.z8-ops,.zsky-archive-operator-nav,.zseek-nav,.pair-operator-nav,.kx-nav):has(>[data-zsky-theme-mode-pair-source],>form.zsky-theme-mode-switch-inline[data-zsky-theme-mode-pair-control]){visibility:hidden!important;opacity:0!important;pointer-events:none!important;-webkit-transition:none!important;transition:none!important;animation:none!important}</style><link data-zsky-theme-mode-switch-style rel="stylesheet" href="/static/themes-o/bt52/theme-mode-switch.css?v=168cf6950c2b"><script data-zsky-theme-mode-switch-script defer src="/static/themes-o/bt52/theme-mode-switch.js?v=168cf6950c2b"></script><link data-zsky-language-modal-parity rel="stylesheet" href="/static/themes-o/bt52/language-modal-parity.css?v=168cf6950c2b"><link data-zsky-language-button-colors-style rel="stylesheet" href="/static/themes-o/bt52/frontend-language-button-colors.css?v=168cf6950c2b"><noscript><style data-zsky-no-script-public-fallback>html body[class][class][class][class] :is(.member-wrap,.member-auth-card,.forum-shell,form[action$="/search"],form.zsky-filter-form,form.zsky-search-filters,form.filterbar){visibility:visible!important;opacity:1!important;pointer-events:auto!important}html body[class][class][class] :is(button,input[type="button"],input[type="submit"],input[type="reset"],[role="button"],a.btn,a.am-btn,a.button,a.zsky-filter-reset,a.zsky-preview-button,a.preview-button,a.zsky-copy,a.copy-magnet,a.magnet-copy,.forum-board-tab,.zsky-language-choice,.zsky-language-list>a):not([data-language-modal-open]){visibility:visible!important}html body[class][class][class] :is([data-zsky-theme-mode-pair-source],form.zsky-theme-mode-switch-inline[data-zsky-theme-mode-pair-control]){visibility:visible!important;opacity:1!important;pointer-events:auto!important}</style></noscript><style data-zsky-forum-geometry-critical>html body[class][class][class][class] .forum-shell{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}html body[class][class][class][class] .forum-shell .forum-hero{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:end!important;gap:22px!important;box-sizing:border-box!important;min-width:0!important}html body[class][class][class][class] .forum-shell .forum-actions{display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:wrap!important;box-sizing:border-box!important;min-width:0!important;max-width:100%!important}html body[class][class][class][class] .forum-shell .forum-actions>:is(button,a,input[type="button"],input[type="submit"],input[type="reset"]){display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;flex:0 1 auto!important;min-width:0!important;max-width:100%!important;min-height:44px!important;white-space:nowrap!important;animation:none!important;transition:none!important;-webkit-transition:none!important}@media(max-width:720px){html body[class][class][class][class] .forum-shell .forum-hero{grid-template-columns:1fr!important}html body[class][class][class][class] .forum-shell .forum-actions>:is(button,a,input[type="button"],input[type="submit"],input[type="reset"]){flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important}}@media(max-width:650px){html body[class][class][class][class] .forum-shell .forum-filters{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}html body[class][class][class][class] .forum-shell .forum-filters>label:first-child{grid-column:1/-1!important}html body[class][class][class][class] .forum-shell .forum-filters>:is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.am-btn,a.button,[role="button"]):last-child{grid-column:auto!important;width:max-content!important;inline-size:max-content!important;justify-self:start!important;flex:0 1 auto!important;min-width:0!important;max-width:100%!important;white-space:nowrap!important;overflow:visible!important}html body[class][class][class][class] .forum-shell .forum-filters select{box-sizing:border-box!important;width:max-content!important;inline-size:max-content!important;min-width:0!important;max-width:100%!important;justify-self:start!important;white-space:nowrap!important}}</style><style data-zsky-forum-palette-critical>html body[class][class][class][class][class][class][class][class] .forum-shell :is(button,input[type="button"],input[type="submit"],input[type="reset"],[role="button"],a.btn,a.am-btn,a.button,.forum-board-tab,.forum-pager a,select,textarea,input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])){box-sizing:border-box!important;background:var(--zsky-language-button-background-color,var(--zsky-theme-control-surface,var(--v2-nav,var(--tp-surface,#f8fafc))))!important;background-color:var(--zsky-language-button-background-color,var(--zsky-theme-control-surface,var(--v2-nav,var(--tp-surface,#f8fafc))))!important;background-image:none!important;color:var(--zsky-language-button-text-color,var(--zsky-theme-control-text,var(--v2-text,var(--tp-text,#172033))))!important;-webkit-text-fill-color:var(--zsky-language-button-text-color,var(--zsky-theme-control-text,var(--v2-text,var(--tp-text,#172033))))!important;border-color:var(--zsky-language-button-border-color,var(--zsky-theme-control-border,var(--v2-border,var(--tp-border,#64748b))))!important;border-style:solid!important;border-width:1px!important;text-shadow:none!important;-webkit-transition:none!important;transition:none!important;animation:none!important}html body[class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(a.zsky-header-language[data-language-modal-open],button.zsky-language-trigger[data-language-modal-open],button.z8-language[data-language-modal-open],button.zseek-language[data-language-modal-open],button.zseek-mobile-language[data-language-modal-open]){font-size:13px!important;font-weight:400!important;line-height:1!important;text-indent:0!important;white-space:nowrap!important;}html body[class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(a.zsky-header-language[data-language-modal-open],button.zsky-language-trigger[data-language-modal-open],button.z8-language[data-language-modal-open],button.zseek-language[data-language-modal-open],button.zseek-mobile-language[data-language-modal-open])::before,html body[class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(a.zsky-header-language[data-language-modal-open],button.zsky-language-trigger[data-language-modal-open],button.z8-language[data-language-modal-open],button.zseek-language[data-language-modal-open],button.zseek-mobile-language[data-language-modal-open])::after{content:none!important;display:none!important;}html body[class][class][class][class][class][class][class][class]:is(.theme-btheaven,.theme-btheaven2) .forum-shell :is(button,input[type="button"],input[type="submit"],input[type="reset"],[role="button"],a.btn,a.am-btn,a.button,.forum-board-tab,.forum-pager a){background:var(--tp-surface-2,var(--v2-soft,var(--tp-surface,#fff)))!important;background-color:var(--tp-surface-2,var(--v2-soft,var(--tp-surface,#fff)))!important;background-image:none!important;color:var(--tp-heading,var(--v2-heading,#172033))!important;-webkit-text-fill-color:var(--tp-heading,var(--v2-heading,#172033))!important;border-color:var(--tp-border,var(--v2-border,var(--tp-heading,var(--v2-heading,#64748b))))!important;border-style:solid!important;border-width:1px!important;}html body[class][class][class][class][class][class][class][class] .forum-shell :is(button,input[type="button"],input[type="submit"],input[type="reset"],[role="button"],a.btn,a.am-btn,a.button,.forum-board-tab,.forum-pager a):not(:disabled):is(:hover,:focus-visible){transform:translateY(-1px)!important}html body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) .forum-shell form.zsky-theme-mode-switch-inline[data-zsky-language-peer]{box-sizing:border-box!important;background:var(--zsky-language-button-background-color,var(--zsky-theme-control-surface,var(--v2-nav,var(--tp-surface,#f8fafc))))!important;background-color:var(--zsky-language-button-background-color,var(--zsky-theme-control-surface,var(--v2-nav,var(--tp-surface,#f8fafc))))!important;background-image:none!important;color:var(--zsky-language-button-text-color,var(--zsky-theme-control-text,var(--v2-text,var(--tp-text,#172033))))!important;-webkit-text-fill-color:var(--zsky-language-button-text-color,var(--zsky-theme-control-text,var(--v2-text,var(--tp-text,#172033))))!important;border:1px solid var(--zsky-language-button-border-color,var(--zsky-theme-control-border,var(--v2-border,var(--tp-border,#64748b))))!important;text-shadow:none!important;-webkit-transition:none!important;transition:none!important;animation:none!important}html:not([data-zsky-theme-mode-pair-ready="1"]) body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)):has(form.zsky-theme-mode-switch-inline[data-zsky-language-peer]) .forum-shell{visibility:hidden!important;opacity:0!important;pointer-events:none!important;transition:none!important;animation:none!important}html:not([data-zsky-theme-mode-pair-ready="1"]) body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)):has(form.zsky-theme-mode-switch-inline[data-zsky-language-peer]) :is(button[data-language-modal-open],a[data-language-modal-open],form.zsky-theme-mode-switch-inline[data-zsky-language-peer]){visibility:hidden!important;opacity:0!important;pointer-events:none!important;transition:none!important;animation:none!important}html body[class][class][class][class][class][class][class][class]:is(.theme-btheaven,.theme-btheaven2) .forum-shell form.zsky-theme-mode-switch-inline[data-zsky-language-peer]{background-color:var(--tp-surface-2,var(--v2-soft,var(--tp-surface,#fff)))!important;background-image:none!important;color:var(--tp-heading,var(--v2-heading,#172033))!important;-webkit-text-fill-color:var(--tp-heading,var(--v2-heading,#172033))!important;border:1px solid var(--tp-border,var(--v2-border,var(--tp-heading,var(--v2-heading,#64748b))))!important;}@media(max-width:760px){html body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(.forum-shell .forum-boardbar,header .top-actions,header .nv2-actions,header .zsky-site-header__actions,header .simple-nav,header .zsky-top nav,header .links-top nav,header .original-publish-ops,header .zsky-original-ops,header .z8-ops,header .zsky-archive-operator-nav,header .zseek-nav,header .pair-operator-nav,header .kx-nav) :is(button[data-language-modal-open],a[data-language-modal-open]){box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0 11px!important;border-radius:999px!important;overflow:visible!important;white-space:nowrap!important;-webkit-transition:none!important;transition:none!important;animation:none!important}form.zsky-theme-mode-switch-inline[data-zsky-language-peer]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0!important;border-radius:999px!important;overflow:visible!important;white-space:nowrap!important;-webkit-transition:none!important;transition:none!important;animation:none!important}html body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(.forum-shell .forum-boardbar,header .top-actions,header .nv2-actions,header .zsky-site-header__actions,header .simple-nav,header .zsky-top nav,header .links-top nav,header .original-publish-ops,header .zsky-original-ops,header .z8-ops,header .zsky-archive-operator-nav,header .zseek-nav,header .pair-operator-nav,header .kx-nav) :is(button[data-language-modal-open],a[data-language-modal-open]){position:relative!important;inset:auto!important;font-size:13px!important;font-weight:400!important;line-height:1!important;text-indent:0!important;text-overflow:clip!important}html body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(.forum-shell .forum-boardbar,header .top-actions,header .nv2-actions,header .zsky-site-header__actions,header .simple-nav,header .zsky-top nav,header .links-top nav,header .original-publish-ops,header .zsky-original-ops,header .z8-ops,header .zsky-archive-operator-nav,header .zseek-nav,header .pair-operator-nav,header .kx-nav) :is(button[data-language-modal-open],a[data-language-modal-open])::before{content:none!important;display:none!important}html body[class][class][class][class][class][class][class][class]:is(.zsky-forum-page,:has(.forum-shell)) :is(.forum-shell .forum-boardbar,header .top-actions,header .nv2-actions,header .zsky-site-header__actions,header .simple-nav,header .zsky-top nav,header .links-top nav,header .original-publish-ops,header .zsky-original-ops,header .z8-ops,header .zsky-archive-operator-nav,header .zseek-nav,header .pair-operator-nav,header .kx-nav) form.zsky-theme-mode-switch-inline[data-zsky-language-peer]>.zsky-theme-mode-switch-hit{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;min-width:0!important;max-width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;margin:0!important;padding:0 11px!important;border:0!important;border-radius:inherit!important;background:transparent!important;background-image:none!important;color:inherit!important;-webkit-text-fill-color:inherit!important;white-space:nowrap!important;-webkit-transition:none!important;transition:none!important;animation:none!important}}@media(max-width:650px){html body[class][class][class][class][class][class][class][class] .forum-shell .forum-filters{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}html body[class][class][class][class][class][class][class][class] .forum-shell .forum-filters>label:first-child{grid-column:1/-1!important}html body[class][class][class][class][class][class][class][class] .forum-shell .forum-filters>:is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.am-btn,a.button,[role="button"]):last-child{grid-column:auto!important;width:max-content!important;inline-size:max-content!important;justify-self:start!important;min-width:0!important;max-width:100%!important;white-space:nowrap!important;overflow:visible!important}}</style><style data-zsky-nonterminal-muer-typography-critical>html body{font-size:13px!important;line-height:1.6!important}html body[class][class][class][class] :is(button,.btn,.am-btn,.zsky-filter-reset,.share-link):not([data-language-modal-open]):not(.zsky-theme-mode-switch-hit){font-size:13px!important;line-height:1.3!important;min-height:34px!important;padding:7px 12px!important;box-sizing:border-box!important}</style><link data-zsky-nonterminal-muer-typography rel="stylesheet" href="/static/themes-o/bt52/nonterminal-muer-typography.css?v=168cf6950c2b"><style data-zsky-language-button-paint-critical>html body:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(button:not([disabled]),input[type="button"]:not([disabled]),input[type="submit"]:not([disabled]),input[type="reset"]:not([disabled]),[role="button"]:not([aria-disabled="true"]),a.btn,a.am-btn,a.button,[data-language-modal-open]){transition-property:transform,box-shadow,opacity!important;animation:none!important}html body[class][class][class][class][class][class][class][class][class]:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(button:not([disabled]),input[type="button"]:not([disabled]),input[type="submit"]:not([disabled]),input[type="reset"]:not([disabled]),[role="button"]:not([aria-disabled="true"]),a.btn,a.am-btn,a.button,[data-language-modal-open]){transition-property:transform,box-shadow,opacity!important;animation:none!important}@media(min-width:761px){html body.theme-shell:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open],button.zsky-language-trigger[data-language-modal-open],button.z8-language[data-language-modal-open],button.zseek-language[data-language-modal-open],button.zseek-mobile-language[data-language-modal-open]):not(.member-control){box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:34px!important;min-height:34px!important;max-height:34px!important;margin:0!important;padding:7px 12px!important;overflow:hidden!important;border-radius:999px!important;white-space:nowrap!important;font-size:13px!important;line-height:16.9px!important;transition-property:transform,box-shadow,opacity!important;animation:none!important}html body.theme-shell:not(:is(.zsky-forum-page,:has(.forum-shell))) form.zsky-theme-mode-switch-inline[data-zsky-language-peer]{font-size:13px!important;line-height:16.9px!important;transition-property:transform,box-shadow,opacity!important;animation:none!important}}@media(max-width:760px){html body:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control)){box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0!important;overflow:hidden!important;font-size:0!important;line-height:1!important;font-weight:400!important;text-indent:-9999px!important;text-overflow:clip!important;white-space:nowrap!important;transition-property:transform,box-shadow,opacity!important;animation:none!important}html body[class][class][class][class][class][class][class][class][class]:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control)){box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0!important;overflow:hidden!important;font-size:0!important;line-height:1!important;font-weight:400!important;text-indent:-9999px!important;text-overflow:clip!important;white-space:nowrap!important;transition-property:transform,box-shadow,opacity!important;animation:none!important}html body:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control))::before{content:"Lang"!important;box-sizing:border-box!important;position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;font:400 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-align:center!important;text-indent:0!important;white-space:nowrap!important;pointer-events:none!important}html body[class][class][class][class][class][class][class][class][class]:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control))::before{content:"Lang"!important;box-sizing:border-box!important;position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;font:400 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-align:center!important;text-indent:0!important;white-space:nowrap!important;pointer-events:none!important}html[lang^="zh"] body:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control))::before{content:"语言"!important}html[lang^="zh"] body[class][class][class][class][class][class][class][class][class]:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control))::before{content:"语言"!important}html body:not(:is(.zsky-forum-page,:has(.forum-shell))) :is(a.zsky-header-language[data-language-modal-open]:not(.member-control),button.zsky-language-trigger[data-language-modal-open]:not(.member-control),button.z8-language[data-language-modal-open]:not(.member-control),button.zseek-language[data-language-modal-open]:not(.member-control),button.zseek-mobile-language[data-language-modal-open]:not(.member-control))::after{content:none!important;display:none!important}html body[class][class][class][class][class][class][class][class][class]:not(:is(.zsky-forum-page,:has(.forum-shell))):not(:has(.member-wrap)):not(:has(.member-auth-card)) form.zsky-theme-mode-switch-inline[data-zsky-language-peer]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0!important;border-radius:999px!important;overflow:visible!important;white-space:nowrap!important;transition-property:transform,box-shadow,opacity!important;animation:none!important}html body[class][class][class][class][class][class][class][class][class]:not(:is(.zsky-forum-page,:has(.forum-shell))):not(:has(.member-wrap)):not(:has(.member-auth-card)) form.zsky-theme-mode-switch-inline[data-zsky-language-peer]>.zsky-theme-mode-switch-hit{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;max-width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:inherit!important;background:transparent!important;background-image:none!important;white-space:nowrap!important;overflow:visible!important;transition:none!important;animation:none!important}}</style><style data-zsky-search-input-stability-critical>@media (min-width:761px){html body[class*="theme-"]:not(.theme-bt52) .identity-stage{grid-template-columns:minmax(0,1fr)!important}html body.theme-bt2048v2 .nv2-stage{width:min(960px,100%)!important}html body.theme-shell.theme-studio .hero{grid-template-columns:minmax(620px,1.1fr) minmax(0,.9fr)!important}html body.theme-shell.theme-studio .hero-inner{width:auto!important;max-width:none!important}html body.theme-shell.theme-ocean .hero>div:first-child,html body.theme-shell.theme-masonry .hero-inner,html body.theme-shell.theme-metro .hero-inner{width:100%!important;max-width:none!important;justify-self:stretch!important}}@media (max-width:760px){html body[class*="theme-"] .nv2-home.nv2-home .nv2-search.nv2-search{display:flex!important;align-items:center!important;box-sizing:border-box!important;gap:5px!important;padding:5px!important;min-height:63px!important}html body[class*="theme-"] .nv2-home.nv2-home .nv2-input.nv2-input{display:block!important;box-sizing:border-box!important;width:0!important;min-width:0!important;flex:1 1 0%!important;height:51px!important;margin:0!important;padding:0 11px!important;border:0!important}html body[class*="theme-"] .nv2-home.nv2-home .nv2-button.nv2-button{display:block!important;box-sizing:border-box!important;width:auto!important;min-width:84px!important;max-width:45%!important;flex:0 0 auto!important;height:51px!important;margin:0!important;padding:0 13px!important}html body[class*="theme-"] .nv2-home.nv2-home .nv2-search.nv2-search{width:min(760px,calc(100vw - 48px))!important;max-width:calc(100vw - 48px)!important;margin-inline:auto!important}}</style><link data-zsky-search-input-stability rel="stylesheet" href="/static/themes-o/bt52/search-input-stability.css?v=168cf6950c2b"><link data-zsky-search-file-list-toggle-style rel="stylesheet" href="/static/themes-o/bt52/search-file-list-toggle.css?v=168cf6950c2b"><link data-zsky-first-frame-stability rel="stylesheet" href="/static/themes-o/bt52/frontend-first-frame-stability.css?v=168cf6950c2b"><style>.zsky-terminal-code-ad-root{clear:both;width:100%}.zsky-terminal-code-ad{clear:both;width:min(var(--zsky-terminal-ad-content-width,var(--zsky-terminal-ad-fallback-width,1080px)),calc(100% - 24px));margin:0 auto;overflow:visible}.zsky-custom-ad-code{margin:16px 0;overflow:visible}.zsky-custom-ad-code-out-of-flow{margin-top:0!important;margin-bottom:0!important;min-height:0!important;overflow:visible!important}.zsky-custom-ad-code iframe,.zsky-custom-ad-code img,.zsky-custom-ad-code video{max-width:100%;height:auto}</style><script defer src="/release-assets/168cf6950c2b/static/themes-o/bt52/mobile-header-rail.js?v=168cf6950c2b"></script><style data-zsky-parser-frame-guard>html body [data-zsky-parser-block]:not(:has(>[data-zsky-parser-end])){opacity:0!important;pointer-events:none!important;transition:none!important}</style><style>html:not([data-zsky-language-button-colors-ready="1"]) body :is(header,.member-auth-card,.member-wrap,.forum-shell)[data-zsky-parser-block]{opacity:0!important;pointer-events:none!important}</style><noscript><style>html:not([data-zsky-language-button-colors-ready="1"]) body :is(header,.member-auth-card,.member-wrap,.forum-shell)[data-zsky-parser-block]{opacity:1!important;pointer-events:auto!important}</style></noscript><link rel="stylesheet" href="/static/themes-o/bt52/forum-controls.css?v=168cf6950c2b"><script data-zsky-frontend-nav-palette src="/static/themes-o/bt52/frontend-nav-palette.js?v=57c855c515dc2fa7"></script><link data-zsky-indep rel="stylesheet" href="/static/themes-o/bt52/indep.css?v=168cf6950c2b"></head>
+<body class="theme-shell theme-bt52"><a class="zsky-skip-link" href="#main-content">Skip to main content</a>
+  <header class="wrap top" data-zsky-parser-block><a class="brand" href="/">52BT</a><div class="top-actions"><div class="zsky-mobile-menu-scroll" data-zsky-mobile-menu-scroll tabindex="0">
+
+
+<span class="zsky-operator-menu" data-zsky-operator-menu>
+
+
+<a class="share-link zsky-publish-link zsky-publish-content-link zsky-operator-link" href="/publish-url?lang=en">Site links</a>
+
+</span>
+
+</div><button data-zsky-language-mode-parity data-zsky-theme-mode-pair-source class="zsky-language-trigger" type="button" data-language-modal-open aria-expanded="false" aria-haspopup="dialog" aria-controls="zsky-language-modal">Language</button><form class="zsky-theme-mode-switch zsky-theme-mode-switch-inline zsky-language-trigger" data-zsky-language-peer data-zsky-control-parity data-zsky-theme-mode-pair-control method="post" action="/theme-mode/toggle" data-zsky-theme-mode-switch><input type="hidden" name="csrf_token" value="JU5pIrElz4mT7AZL78HoLIiitPhVQdyU7kupKreIwFM"><input type="hidden" name="next" value="/search-ubuntu-0-2-1.html?lang=en"><button class="zsky-theme-mode-switch-hit" type="submit" aria-label="Current mode: Full. Switch to Compact mode" title="Switch to Compact mode">Full</button></form></div><div class="zsky-language-modal" id="zsky-language-modal" hidden role="dialog" aria-modal="true" aria-label='Language'><div class="zsky-language-backdrop" data-language-modal-close aria-label="Close"></div><div class="zsky-language-panel"><div class="zsky-language-head"><strong>Language</strong><button class="zsky-language-close" type="button" data-language-modal-close aria-label="Close">&times;</button></div><div class="zsky-language-list"><a href="/language/zh_CN?next=/search-ubuntu-0-2-1.html?lang%3Den">简体中文</a><a href="/language/zh_TW?next=/search-ubuntu-0-2-1.html?lang%3Den">繁體中文</a><a href="/language/en?next=/search-ubuntu-0-2-1.html?lang%3Den">English</a><a href="/language/es?next=/search-ubuntu-0-2-1.html?lang%3Den">Español</a><a href="/language/hi?next=/search-ubuntu-0-2-1.html?lang%3Den">हिन्दी</a><a href="/language/bn?next=/search-ubuntu-0-2-1.html?lang%3Den">বাংলা</a><a href="/language/ar?next=/search-ubuntu-0-2-1.html?lang%3Den">العربية</a><a href="/language/ur?next=/search-ubuntu-0-2-1.html?lang%3Den">اردو</a><a href="/language/fa?next=/search-ubuntu-0-2-1.html?lang%3Den">فارسی</a><a href="/language/pt_BR?next=/search-ubuntu-0-2-1.html?lang%3Den">Português</a><a href="/language/fr?next=/search-ubuntu-0-2-1.html?lang%3Den">Français</a><a href="/language/ru?next=/search-ubuntu-0-2-1.html?lang%3Den">Русский</a><a href="/language/de?next=/search-ubuntu-0-2-1.html?lang%3Den">Deutsch</a><a href="/language/ja?next=/search-ubuntu-0-2-1.html?lang%3Den">日本語</a><a href="/language/ko?next=/search-ubuntu-0-2-1.html?lang%3Den">한국어</a><a href="/language/id?next=/search-ubuntu-0-2-1.html?lang%3Den">Indonesia</a><a href="/language/ms?next=/search-ubuntu-0-2-1.html?lang%3Den">Melayu</a><a href="/language/fil?next=/search-ubuntu-0-2-1.html?lang%3Den">Filipino</a><a href="/language/tr?next=/search-ubuntu-0-2-1.html?lang%3Den">Türkçe</a><a href="/language/vi?next=/search-ubuntu-0-2-1.html?lang%3Den">Tiếng Việt</a><a href="/language/pa?next=/search-ubuntu-0-2-1.html?lang%3Den">ਪੰਜਾਬੀ</a><a href="/language/mr?next=/search-ubuntu-0-2-1.html?lang%3Den">मराठी</a><a href="/language/te?next=/search-ubuntu-0-2-1.html?lang%3Den">తెలుగు</a><a href="/language/ta?next=/search-ubuntu-0-2-1.html?lang%3Den">தமிழ்</a><a href="/language/th?next=/search-ubuntu-0-2-1.html?lang%3Den">ไทย</a><a href="/language/it?next=/search-ubuntu-0-2-1.html?lang%3Den">Italiano</a><a href="/language/pl?next=/search-ubuntu-0-2-1.html?lang%3Den">Polski</a><a href="/language/nl?next=/search-ubuntu-0-2-1.html?lang%3Den">Nederlands</a><a href="/language/uk?next=/search-ubuntu-0-2-1.html?lang%3Den">Українська</a><a href="/language/sw?next=/search-ubuntu-0-2-1.html?lang%3Den">Kiswahili</a></div></div></div><span hidden data-zsky-parser-end style="display:none!important"></span></header><script data-zsky-language-button-colors-bootstrap nonce="AuTvLRTVj4eW3n5YGr12oH42" hidden style="display:none!important;position:absolute!important;width:0!important;height:0!important;overflow:hidden!important;visibility:hidden!important;pointer-events:none!important">(function () {
+  'use strict';
+  if (window.__zskyLanguageButtonColorsInitialized) return;
+  window.__zskyLanguageButtonColorsInitialized = true;
+  var selector = [
+    'button',
+    'input[type="button"]', 'input[type="submit"]', 'input[type="reset"]',
+    '[role="button"]', '[data-language-modal-open]',
+    'a.btn', 'a.am-btn', 'a.button', 'a.zsky-filter-reset',
+    'a.zsky-preview-button', 'a.preview-button', 'a.zsky-copy',
+    'a.copy-magnet', 'a.magnet-copy', '.forum-board-tab',
+    '.zsky-language-choice', '.zsky-language-list>a'
+  ].join(',');
+  // Public search controls use several legacy theme-specific wrappers.  The
+  // route suffix is the stable contract shared by the home, result and detail
+  // search forms; it avoids recolouring admin forms or the result filter form.
+  var searchSurfaceSelector = [
+    'form[action$="/search"]',
+    'form[action$="/search"] .am-input-group',
+    'form[action$="/search"] > .search',
+    'form[action$="/search"] .search'
+  ].join(',');
+  var searchFieldSelector = [
+    'form[action$="/search"] input:not([type="hidden"])',
+    'form[action$="/search"] select',
+    'form[action$="/search"] textarea'
+  ].join(',');
+  var filterFieldSelector = [
+    'form.zsky-filter-form :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select,textarea)',
+    'form.zsky-search-filters :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select,textarea)',
+    'form.filterbar :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select,textarea)',
+    '.zsky-date-shell'
+  ].join(',');
+  var forumFieldSelector = '.forum-shell :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea)';
+  var fieldSelector = [searchFieldSelector, filterFieldSelector, forumFieldSelector].join(',');
+  var triggers = Array.prototype.slice.call(
+    document.querySelectorAll('[data-language-modal-open]'));
+  var themeSourceSelectors = [];
+  if (document.body.classList.contains('theme-btheaven') ||
+      document.body.classList.contains('theme-btheaven2')) {
+    // These two BT天堂 themes intentionally keep the shared language
+    // trigger neutral.  Their visible top publish link is the theme's real
+    // action palette, so use it for the rest of the controls.
+    themeSourceSelectors = [
+      '.zsky-publish-content-link',
+      '.zsky-publish-link:not(.zsky-publish-item-link)',
+      '.share-link'
+    ];
+  }
+  var sourceCandidates = [];
+  themeSourceSelectors.forEach(function (selector) {
+    Array.prototype.push.apply(
+      sourceCandidates, Array.prototype.slice.call(
+        document.querySelectorAll(selector)));
+  });
+  Array.prototype.push.apply(sourceCandidates, triggers);
+  var source = sourceCandidates.find(function (node) {
+    var style = window.getComputedStyle(node);
+    if (!node.getClientRects().length || style.display === 'none') return false;
+    // A plain transparent publish navigation link is not a button palette.
+    // Keep the language control's painted surface and border in that case.
+    return triggers.indexOf(node) !== -1 || style.backgroundImage !== 'none' ||
+      (style.backgroundColor !== 'transparent' &&
+       !/^rgba\(.+,\s*0(?:\.0+)?\)$/.test(style.backgroundColor));
+  }) || triggers[0];
+  if (!source) {
+    document.documentElement.setAttribute(
+      'data-zsky-language-button-colors-ready', '1');
+    return;
+  }
+
+  var sourceStyle = window.getComputedStyle(source);
+  // The alternate BT天堂 link supplies colors, not the language typography.
+  var languageSource = triggers.find(function (node) {
+    return node.getClientRects().length && window.getComputedStyle(node).display !== 'none';
+  }) || triggers[0] || source;
+  var sourceFontWeight = window.getComputedStyle(languageSource).fontWeight;
+  var palette = {
+    // Palette writes are part of first-frame bootstrapping.  A partial
+    // transition-property still leaves background/color/border transitions
+    // active in legacy themes, so close both transition shorthands fully.
+    // Compatibility contract marker: {'transition-property': 'transform, box-shadow, opacity'}
+    'transition': 'none',
+    '-webkit-transition': 'none',
+    'background': sourceStyle.background,
+    'background-color': sourceStyle.backgroundColor,
+    'background-image': sourceStyle.backgroundImage,
+    'color': sourceStyle.color,
+    '-webkit-text-fill-color':
+      sourceStyle.webkitTextFillColor || sourceStyle.color,
+    'text-shadow': sourceStyle.textShadow,
+    'font-weight': sourceFontWeight,
+    'border': sourceStyle.border,
+    'border-color': sourceStyle.borderColor,
+    'border-style': sourceStyle.borderStyle,
+    'border-width': sourceStyle.borderWidth,
+    'border-top-color': sourceStyle.borderTopColor,
+    'border-right-color': sourceStyle.borderRightColor,
+    'border-bottom-color': sourceStyle.borderBottomColor,
+    'border-left-color': sourceStyle.borderLeftColor,
+    'border-top-style': sourceStyle.borderTopStyle,
+    'border-right-style': sourceStyle.borderRightStyle,
+    'border-bottom-style': sourceStyle.borderBottomStyle,
+    'border-left-style': sourceStyle.borderLeftStyle,
+    'border-top-width': sourceStyle.borderTopWidth,
+    'border-right-width': sourceStyle.borderRightWidth,
+    'border-bottom-width': sourceStyle.borderBottomWidth,
+    'border-left-width': sourceStyle.borderLeftWidth
+  };
+  document.documentElement.style.setProperty('--zsky-language-button-font-weight', sourceFontWeight);
+  var surfacePalette = {
+    'transition': 'none',
+    '-webkit-transition': 'none',
+    'background': palette.background,
+    'background-color': palette['background-color'],
+    'background-image': palette['background-image'],
+    'color': palette.color,
+    '-webkit-text-fill-color': palette['-webkit-text-fill-color'],
+    'text-shadow': palette['text-shadow'],
+    'border-color': palette['border-color'],
+    'border-top-color': palette['border-top-color'],
+    'border-right-color': palette['border-right-color'],
+    'border-bottom-color': palette['border-bottom-color'],
+    'border-left-color': palette['border-left-color']
+  };
+
+  // Reset is an anchor while Apply is a button. Keep the filter rail's
+  // controls typographically aligned across template-specific font rules.
+  var actionResetSelector = [
+    '.zsky-filter-actions .zsky-filter-reset',
+    '.zsky-search-filter-actions .zsky-filter-reset'
+  ].join(',');
+  var actionTypography = [
+    'font-family', 'font-size', 'font-weight', 'font-style',
+    'font-variant', 'line-height', 'letter-spacing', 'text-transform'
+  ];
+
+  function syncActionTypography() {
+    document.querySelectorAll(actionResetSelector).forEach(function (node) {
+      var container = node.parentElement;
+      if (!container) return;
+      var peer = container.querySelector(
+        'button[type="submit"],input[type="submit"],button:not(.zsky-filter-reset),a:not(.zsky-filter-reset)'
+      );
+      if (!peer || peer === node) return;
+      var peerStyle = window.getComputedStyle(peer);
+      actionTypography.forEach(function (name) {
+        var value = peerStyle.getPropertyValue(name);
+        if (node.style.getPropertyValue(name) !== value ||
+            node.style.getPropertyPriority(name) !== 'important') {
+          node.style.setProperty(name, value, 'important');
+        }
+      });
+    });
+  }
+
+  function apply(node) {
+    if (!node || node.nodeType !== 1 || !node.matches(selector)) return;
+  // Promotional controls own their configured or follow-theme palette.
+  if (node.matches('.zsky-app-ad-button,.zsky-search-app-button,.zsky-search-bottom-button,.zsky-publish-link-button,.zsky-publish-item-link,.forum-board-publish-item,[data-zsky-follow-theme-color="1"]') ||
+      node.closest('.zsky-publish-page-links,.original-publish-links,.zsky-publish-links-buttons,.zsky-app-ads-buttons,.zsky-search-app-ads,.zsky-search-bottom-app-ads')) return;
+    // The navigation synchronizer tracks the actual visible peer after late
+    // template styles and responsive changes. Do not overwrite its palette.
+    if (node.hasAttribute('data-zsky-nav-palette') ||
+        (node.matches('.zsky-publish-item-link,.forum-board-publish-item') &&
+         node.getAttribute('data-zsky-follow-theme-color') !== '1')) return;
+    // The full/compact switch is a rounded form with a transparent inner
+    // hit target.  Its geometry and surface are owned by theme-mode-switch.js;
+    // repainting this button here would turn the inner hit target rectangular
+    // again whenever the MutationObserver sees the sync writes.
+    if (node.matches('.zsky-theme-mode-switch-hit')) return;
+    // The community mail-strip has a focused synchronizer that copies only
+    // the visible language control's background and border colors. Keep this
+    // generic button pass away from it so it cannot repaint one template's
+    // native colors over that exact match.
+    if (node.matches('.forum-inbox-link')) return;
+    // Native community dialogs own their text and surface palette. Clear
+    // previously copied language-button styles, including the first-frame
+    // bootstrap, so hidden and dynamically created dialog buttons stay readable.
+    if (node.matches('.forum-member-profile-open,.account-panel .member-auth-submit') || node.closest('.forum-draft-confirm,.forum-confirm-dialog,.forum-member-profile-dialog,.forum-payment-dialog,.community-account-popover,.zsky-state-controls,.zsky-state-language-modal')) {
+      Object.keys(palette).forEach(function (name) {
+        if (node.style.getPropertyValue(name)) node.style.removeProperty(name);
+      });
+      node.removeAttribute('data-zsky-language-button-colors');
+      return;
+    }
+
+    Object.keys(palette).forEach(function (name) {
+      if (node.style.getPropertyValue(name) !== palette[name] ||
+          node.style.getPropertyPriority(name) !== 'important') {
+        node.style.setProperty(name, palette[name], 'important');
+      }
+    });
+    if (node.getAttribute('data-zsky-language-button-colors') !== '1') {
+      node.setAttribute('data-zsky-language-button-colors', '1');
+    }
+  }
+
+  function applyPalette(node, values, marker) {
+    if (!node || node.nodeType !== 1) return;
+    Object.keys(values).forEach(function (name) {
+      if (node.style.getPropertyValue(name) !== values[name] ||
+          node.style.getPropertyPriority(name) !== 'important') {
+        node.style.setProperty(name, values[name], 'important');
+      }
+    });
+    if (node.getAttribute(marker) !== '1') node.setAttribute(marker, '1');
+  }
+
+  function applySearchSurface(node) {
+    if (!node || node.nodeType !== 1 ||
+        !node.matches(searchSurfaceSelector)) return;
+    applyPalette(node, surfacePalette,
+      'data-zsky-language-button-search-surface');
+  }
+
+  function applyField(node) {
+    if (!node || node.nodeType !== 1 || !node.matches(fieldSelector)) return;
+    applyPalette(node, node.matches(forumFieldSelector) ? palette : surfacePalette,
+      'data-zsky-language-button-control-colors');
+  }
+
+  function publishPaletteVariables() {
+    var root = document.documentElement.style;
+    root.setProperty('--zsky-language-button-background',
+      palette.background);
+    root.setProperty('--zsky-language-button-background-color',
+      palette['background-color']);
+    root.setProperty('--zsky-language-button-text-color', palette.color);
+    root.setProperty('--zsky-language-button-border-color',
+      palette['border-color']);
+  }
+
+  function applyTree(root) {
+    if (!root || root.nodeType !== 1) return;
+    apply(root);
+    applySearchSurface(root);
+    applyField(root);
+    root.querySelectorAll(selector).forEach(apply);
+    root.querySelectorAll(searchSurfaceSelector).forEach(applySearchSurface);
+    root.querySelectorAll(fieldSelector).forEach(applyField);
+  }
+
+  publishPaletteVariables();
+  document.querySelectorAll(selector).forEach(apply);
+  document.querySelectorAll(searchSurfaceSelector).forEach(applySearchSurface);
+  document.querySelectorAll(fieldSelector).forEach(applyField);
+  syncActionTypography();
+  document.documentElement.setAttribute(
+    'data-zsky-language-button-colors-ready', '1');
+
+  var pending = [];
+  var pendingSet = new Set();
+  var flushScheduled = false;
+
+  function queue(node) {
+    if (!node || node.nodeType !== 1 || pendingSet.has(node)) return;
+    pendingSet.add(node);
+    pending.push(node);
+    if (flushScheduled) return;
+    flushScheduled = true;
+    Promise.resolve().then(function () {
+      flushScheduled = false;
+      var batch = pending.splice(0);
+      pendingSet.clear();
+      batch.forEach(applyTree);
+      syncActionTypography();
+    });
+  }
+
+  new MutationObserver(function (records) {
+    records.forEach(function (record) {
+      if (record.type === 'attributes') queue(record.target);
+      record.addedNodes.forEach(queue);
+    });
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['style', 'class']
+  });
+})();
+
+(function () {
+  'use strict';
+
+  if (window.__zskyFrontendWidthParityInitialized) return;
+
+  function visible(node) {
+    if (!node) return false;
+    var style = window.getComputedStyle(node);
+    var rect = node.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  }
+
+  function headerRail() {
+    var selectors = [
+      '.nv2-top-inner',
+      'header.wrap.top',
+      'header.top.wrap',
+      '.zsky-site-header__inner',
+      '.zsky-top .inner'
+    ];
+    var found = null;
+    selectors.some(function (selector) {
+      found = Array.prototype.slice.call(
+        document.querySelectorAll(selector)).find(visible) || null;
+      return !!found;
+    });
+    return found;
+  }
+
+  var frame = 0;
+  function sync() {
+    frame = 0;
+    var rail = headerRail();
+    if (!rail) return;
+    var rootStyle = document.documentElement.style;
+    var previous = rootStyle.getPropertyValue('--zsky-public-content-rail');
+    var previousPriority = rootStyle.getPropertyPriority('--zsky-public-content-rail');
+    // Measure the current responsive rail without its previous pixel cap.
+    rootStyle.removeProperty('--zsky-public-content-rail');
+    var width = Math.min(
+      document.documentElement.clientWidth,
+      rail.getBoundingClientRect().width);
+    if (width < 240) {
+      if (previous) rootStyle.setProperty('--zsky-public-content-rail', previous, previousPriority);
+      return;
+    }
+    document.documentElement.style.setProperty(
+      '--zsky-public-content-rail', width.toFixed(2) + 'px');
+    document.documentElement.setAttribute('data-zsky-width-parity-ready', '1');
+  }
+
+  function schedule() {
+    if (frame) return;
+    frame = window.requestAnimationFrame(sync);
+  }
+
+  var initialRail = headerRail();
+  if (!initialRail) return;
+  window.__zskyFrontendWidthParityInitialized = true;
+  // The server inlines this script after the header language controls and
+  // before result/detail search markup. Set the final rail in the parser task
+  // instead of expanding a 980px fallback in the next animation frame.
+  sync();
+  window.addEventListener('resize', schedule, {passive:true});
+  if (window.ResizeObserver) {
+    new ResizeObserver(schedule).observe(initialRail);
+  }
+})();
+
+(function () {
+  "use strict";
+  if (window.__zskyThemeModeSwitchInitialized) return;
+  window.__zskyThemeModeSwitchInitialized = true;
+
+  var copiedProperties = [
+    "background-color", "background-image", "background-position",
+    "background-size", "background-repeat", "border-top-color",
+    "border-right-color", "border-bottom-color", "border-left-color",
+    "border-top-style", "border-right-style", "border-bottom-style",
+    "border-left-style", "border-top-width", "border-right-width",
+    "border-bottom-width", "border-left-width", "border-radius", "color",
+    "box-shadow", "text-shadow"
+  ];
+  var typographyProperties = [
+    "font-family", "font-size", "font-weight", "font-style", "font-variant",
+    "font-stretch", "font-feature-settings", "font-kerning",
+    "font-optical-sizing", "font-synthesis", "font-variation-settings",
+    "line-height", "letter-spacing", "text-transform"
+  ];
+
+  function hasGeneratedLabel(style) {
+    var content = style && style.getPropertyValue("content");
+    return content && content !== "none" && content !== "normal" &&
+      content !== '""' && content !== "''";
+  }
+
+  function circularControl(rect, style) {
+    var radii = [
+      style.borderTopLeftRadius, style.borderTopRightRadius,
+      style.borderBottomRightRadius, style.borderBottomLeftRadius
+    ].map(function (value) { return parseFloat(value || "0") || 0; });
+    return rect.height > 0 && Math.abs(rect.width - rect.height) <= 6 &&
+      Math.max.apply(Math, radii) >= rect.height * 0.42;
+  }
+
+  function labelTextLength(value) {
+    // Count only visible letters/numbers.  Legacy language controls often
+    // prepend a glyph such as ◎ or use punctuation in a generated label;
+    // counting that glyph made two two-character buttons take different
+    // geometry even though their displayed labels were the same length.
+    return Array.from(String(value || "")
+      .replace(/[\s·•…:：/]+/g, "")
+      .replace(/[^\p{L}\p{N}\u3400-\u9fff]/gu, "")).length;
+  }
+
+  function generatedLabel(style) {
+    var content = style && style.getPropertyValue("content");
+    if (!hasGeneratedLabel(style) || /^(?:url|attr|counter|counters)\(/i.test(String(content || "").trim())) {
+      return "";
+    }
+    content = String(content || "").trim();
+    if ((content[0] === '"' && content[content.length - 1] === '"') ||
+        (content[0] === "'" && content[content.length - 1] === "'")) {
+      content = content.slice(1, -1);
+    }
+    return content
+      .replace(/\\([0-9a-f]{1,6})\s?/gi, function (_match, hex) {
+        var code = parseInt(hex, 16);
+        return code ? String.fromCodePoint(code) : "";
+      })
+      .replace(/\\(.)/g, "$1");
+  }
+
+  function visibleTextLength(node) {
+    if (!node) return 0;
+    var ownLength = labelTextLength(node.innerText || node.textContent || "");
+    if (ownLength) return ownLength;
+    var before = generatedLabel(window.getComputedStyle(node, "::before"));
+    var after = generatedLabel(window.getComputedStyle(node, "::after"));
+    var generatedLength = labelTextLength(before + after);
+    if (generatedLength) return generatedLength;
+    return labelTextLength(node.getAttribute("aria-label") || "");
+  }
+
+  function syncOne(form) {
+    var strictParity = form.hasAttribute("data-zsky-control-parity");
+    var language = form.previousElementSibling;
+    while (language && !language.matches("[data-language-modal-open]")) {
+      language = language.previousElementSibling;
+    }
+    if (!language || !language.matches("[data-language-modal-open]")) return;
+    var style = window.getComputedStyle(language);
+    if (!language.getClientRects().length || style.display === "none") {
+      form.style.setProperty("display", "none", "important");
+      return;
+    }
+    var beforeStyle = window.getComputedStyle(language, "::before");
+    var afterStyle = window.getComputedStyle(language, "::after");
+    var button = form.querySelector(".zsky-theme-mode-switch-hit");
+    var labelStyle = style;
+    if (hasGeneratedLabel(beforeStyle) &&
+        parseFloat(beforeStyle.fontSize || "0") > 0) {
+      labelStyle = beforeStyle;
+    } else if (hasGeneratedLabel(afterStyle) &&
+               parseFloat(afterStyle.fontSize || "0") > 0) {
+      labelStyle = afterStyle;
+    }
+    form.style.setProperty("transition", "none", "important");
+    form.style.setProperty("-webkit-transition", "none", "important");
+    copiedProperties.forEach(function (property) {
+      form.style.setProperty(property, style.getPropertyValue(property), "important");
+    });
+    var outerTypography = strictParity ? typographyProperties : [
+      "font-family", "font-style", "font-weight", "font-size",
+      "letter-spacing", "text-transform"
+    ];
+    outerTypography.forEach(function (property) {
+      var value = labelStyle.getPropertyValue(property);
+      if (value) form.style.setProperty(property, value, "important");
+    });
+    form.style.setProperty("padding", "0px", "important");
+    var languageRect = language.getBoundingClientRect();
+    var height = languageRect.height + "px";
+    form.style.setProperty("height", height, "important");
+    form.style.setProperty("min-height", height, "important");
+    form.style.setProperty("max-height", height, "important");
+    var isCircular = circularControl(languageRect, style);
+    // Same-length short labels should occupy the same measured button box;
+    // longer language labels still leave the mode control content-sized.
+    var sameShortLabel = strictParity && button &&
+      visibleTextLength(language) > 0 &&
+      visibleTextLength(language) === visibleTextLength(button);
+    // Normal public mobile pages use an icon-sized 40px language control.
+    // Keep the complete/compact peer in that same box; otherwise its label
+    // measures a few pixels wider and the header visibly becomes uneven.
+    // Forum and member/auth surfaces retain their own independent contracts.
+    var inForum = !!form.closest(".forum-shell");
+    var inMemberSurface = !!form.closest(".member-wrap,.member-auth-card");
+    var protectedFinalTheme = !!(document.body && [
+      "theme-zseek", "theme-zseek-green", "theme-zseek-amber",
+      "theme-zsky-default", "theme-zsky-muerbt", "theme-zsky-kaixincili",
+      "theme-zsky-tbox", "theme-zsky-spider-classic", "theme-zsky-pirate",
+      "theme-zsky-nanrencili"
+    ].some(function (name) { return document.body.classList.contains(name); }));
+    var normalMobile = !inForum && !inMemberSurface && !protectedFinalTheme &&
+      window.matchMedia && window.matchMedia("(max-width: 760px)").matches;
+    // Non-final templates share the language control's palette, typography,
+    // border and height. Outside normal mobile pages, the complete/compact
+    // label keeps its own intrinsic width. Matching the peer width there made
+    // a two-character mode label as wide as a four-character language label.
+    var matchLanguageBox = normalMobile || (!strictParity && isCircular) || sameShortLabel;
+    // Non-final templates use an intrinsic mode label.  Do not borrow the
+    // language trigger's padding: a late stylesheet/font pass can change
+    // that value by 1-2px and make the button visibly jump on first paint.
+    // The protected final-ten templates keep their native padding behavior.
+    var horizontalPadding =
+      (parseFloat(style.paddingLeft || "0") || 0) +
+      (parseFloat(style.paddingRight || "0") || 0);
+    var modePadding = strictParity
+      ? (horizontalPadding > 0
+          ? "0 " + style.paddingRight + " 0 " + style.paddingLeft
+          : "0 11px")
+      : style.padding;
+    if (!strictParity && !matchLanguageBox &&
+        (parseFloat(style.paddingLeft || "0") +
+         parseFloat(style.paddingRight || "0") < 1)) {
+      modePadding = "0 11px";
+    }
+    if (matchLanguageBox) {
+      var width = languageRect.width + "px";
+      form.style.setProperty("width", width, "important");
+      form.style.setProperty("min-width", width, "important");
+      form.style.setProperty("max-width", width, "important");
+    } else {
+      form.style.setProperty("width", "auto", "important");
+      form.style.setProperty("min-width", "0px", "important");
+      form.style.setProperty("max-width", "100%", "important");
+    }
+    form.style.setProperty("position", "static", "important");
+    form.style.setProperty("display", "inline-flex", "important");
+    form.style.setProperty("animation", "none", "important");
+    if (language.classList.contains("zseek-mobile-language")) {
+      var gap = 6;
+      if (!form.dataset.zskyOriginalLanguageRight) {
+        form.dataset.zskyOriginalLanguageRight = style.right || "8px";
+      }
+      var right = parseFloat(form.dataset.zskyOriginalLanguageRight) || 8;
+      form.style.setProperty("position", "fixed", "important");
+      form.style.setProperty("top", style.top, "important");
+      form.style.setProperty("right", right + "px", "important");
+      form.style.setProperty("z-index", style.zIndex, "important");
+      language.style.setProperty(
+        "right", (right + form.getBoundingClientRect().width + gap) + "px", "important"
+      );
+    }
+    if (button) {
+      if (strictParity) {
+        button.style.setProperty("transition", "none", "important");
+        button.style.setProperty("-webkit-transition", "none", "important");
+      }
+      button.style.setProperty("background", "transparent", "important");
+      button.style.setProperty("background-image", "none", "important");
+      button.style.setProperty("border", "0", "important");
+      button.style.setProperty("border-radius", "inherit", "important");
+      button.style.setProperty("box-shadow", "none", "important");
+      button.style.setProperty("overflow", "hidden", "important");
+      button.style.setProperty("width", matchLanguageBox ? "100%" : "auto", "important");
+      button.style.setProperty("min-width", "0", "important");
+      button.style.setProperty("height", "100%", "important");
+      button.style.setProperty("min-height", "100%", "important");
+      button.style.setProperty("padding", matchLanguageBox ? "0px" : modePadding, "important");
+      button.style.setProperty("animation", "none", "important");
+      button.style.setProperty("color", labelStyle.color, "important");
+      button.style.setProperty("-webkit-text-fill-color", labelStyle.color, "important");
+      if (strictParity) {
+        typographyProperties.forEach(function (property) {
+          var value = labelStyle.getPropertyValue(property);
+          if (value) button.style.setProperty(property, value, "important");
+        });
+      } else {
+        button.style.setProperty("font-family", labelStyle.fontFamily, "important");
+        button.style.setProperty("font-style", labelStyle.fontStyle, "important");
+        button.style.setProperty("font-weight", labelStyle.fontWeight, "important");
+        button.style.setProperty("font-size", labelStyle.fontSize, "important");
+        button.style.setProperty("line-height", "1", "important");
+        button.style.setProperty("letter-spacing", labelStyle.letterSpacing, "important");
+      }
+    }
+    form.style.setProperty("transition", "none", "important");
+    form.style.setProperty("-webkit-transition", "none", "important");
+    form.dataset.zskyThemeReady = "1";
+  }
+
+  function syncAll() {
+    document.querySelectorAll(
+      "form.zsky-theme-mode-switch-inline[data-zsky-language-peer]"
+    ).forEach(syncOne);
+  }
+
+  function pairControlsReady() {
+    var forms = Array.prototype.slice.call(document.querySelectorAll(
+      "form.zsky-theme-mode-switch-inline[data-zsky-language-peer]"
+    ));
+    // A preview intentionally has no persistent complete/compact form.  There
+    // is no paired control to wait for in that case, so the language/forum
+    // surface must not remain hidden forever.  If the parser later appends a
+    // real form, the mutation observer below will run the paired gate again.
+    if (!forms.length) {
+      return true;
+    }
+    return forms.every(function (form) {
+      if (form.dataset.zskyThemeReady === "1") return true;
+      var style = window.getComputedStyle(form);
+      return style.display === "none" || !form.getClientRects().length;
+    });
+  }
+
+  function markPairReady() {
+    if (pairControlsReady()) {
+      document.documentElement.setAttribute(
+        "data-zsky-theme-mode-pair-ready", "1");
+    } else {
+      document.documentElement.removeAttribute(
+        "data-zsky-theme-mode-pair-ready");
+    }
+  }
+
+  function settlePairs() {
+    syncAll();
+    markPairReady();
+  }
+
+  var layoutObserver = null;
+  function observeCollapsibleMenus() {
+    if (layoutObserver || !window.MutationObserver) return;
+    layoutObserver = new MutationObserver(function () {
+      window.requestAnimationFrame(syncAll);
+      window.setTimeout(syncAll, 350);
+    });
+    document.querySelectorAll(
+      '#collapse-head,.am-collapse,[aria-controls="collapse-head"]'
+    ).forEach(function (node) {
+      layoutObserver.observe(node, {
+        attributes: true, attributeFilter: ["class", "aria-expanded", "hidden"]
+      });
+    });
+  }
+
+  if (document.readyState === "loading" &&
+      !document.querySelector(
+        "form.zsky-theme-mode-switch-inline[data-zsky-language-peer]"
+      )) {
+    document.addEventListener("DOMContentLoaded", function () {
+      settlePairs();
+      observeCollapsibleMenus();
+    }, { once: true });
+  } else {
+    settlePairs();
+    observeCollapsibleMenus();
+  }
+  // The parser-time bootstrap can run immediately after the language source,
+  // before the injected mode form is appended. Keep the one-time guard while
+  // watching for that later parser insertion so the form does not wait for a
+  // deferred duplicate script and flash its native rectangle first.
+  var switchObserver = new MutationObserver(function (records) {
+    var added = records.some(function (record) {
+      return Array.prototype.some.call(record.addedNodes, function (node) {
+        return node && node.nodeType === 1 && (
+          node.matches(
+            "form.zsky-theme-mode-switch-inline[data-zsky-language-peer]"
+          ) || node.querySelector(
+            "form.zsky-theme-mode-switch-inline[data-zsky-language-peer]"
+          )
+        );
+      });
+    });
+    if (added) {
+      settlePairs();
+    }
+  });
+  if (document.documentElement) {
+    switchObserver.observe(document.documentElement, {
+      childList: true, subtree: true
+    });
+  }
+  // Do not resynchronise after the first paint.  Font loading and the window
+  // load event used to recalculate the peer width/height and caused the
+  // complete/compact button to visibly jump on refresh.  New forms and
+  // deliberate viewport/menu changes are still handled above.
+  window.addEventListener("resize", syncAll, { passive: true });
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest(
+      '[aria-controls="collapse-head"],[data-am-collapse],.am-topbar-btn,.navbar-toggle,.menu-toggle,.nav-toggle'
+    )) return;
+    window.setTimeout(syncAll, 0);
+    window.setTimeout(syncAll, 350);
+  });
+}());
+
+(function () {
+  'use strict';
+  if (window.__zskySearchFileListToggleInitialized) return;
+  window.__zskySearchFileListToggleInitialized = true;
+  var key = 'zsky-search-file-list-enabled';
+  var button = null;
+  var initialized = false;
+
+  function readPreference() {
+    try {
+      var stored = localStorage.getItem(key);
+      if (stored === 'true') return true;
+      if (stored === 'false') return false;
+    } catch (_error) {}
+    var match = document.cookie.match(/(?:^|;\s*)zsky-search-file-list-enabled=(true|false)(?:;|$)/);
+    return match ? match[1] === 'true' : false;
+  }
+
+  function writePreference(enabled) {
+    try { localStorage.setItem(key, enabled ? 'true' : 'false'); } catch (_error) {}
+    document.cookie = 'zsky-search-file-list-enabled=' +
+      (enabled ? 'true' : 'false') +
+      '; Path=/; Max-Age=31536000; SameSite=Lax';
+  }
+
+  function reflect(enabled) {
+    document.documentElement.setAttribute(
+      'data-zsky-search-file-lists', enabled ? 'on' : 'off');
+    button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    var label = button.getAttribute('data-label') || 'File list';
+    var state = button.getAttribute(enabled ? 'data-on' : 'data-off') ||
+      (enabled ? 'On' : 'Off');
+    button.textContent = label + ' · ' + state;
+  }
+
+  function inheritThemeShape() {
+    var reset = button.previousElementSibling;
+    if (!reset) return;
+    var primary = button.parentElement && button.parentElement.querySelector(
+      'button[type="submit"]:not(.zsky-file-list-toggle)');
+    var style = window.getComputedStyle(primary || reset);
+    var actions = button.parentElement;
+    if (actions) {
+      actions.classList.add('zsky-file-list-actions');
+      actions.style.setProperty(
+        '--zsky-file-list-control-height', style.height || '38px');
+    }
+    // Write geometry without animating the first synchronization. Restore
+    // normal hover motion only after the final shape and palette are present.
+    button.style.setProperty(
+      'transition-property', 'transform, opacity', 'important');
+    [
+      'background', 'backgroundColor', 'backgroundImage', 'border',
+      'borderColor', 'borderRadius', 'borderStyle', 'borderWidth', 'boxShadow',
+      'color', 'fontFamily', 'fontSize', 'fontWeight',
+      'paddingBottom', 'paddingLeft', 'paddingRight', 'paddingTop',
+      'textTransform'
+    ].forEach(function (name) {
+      button.style.setProperty(name.replace(/[A-Z]/g, function (letter) {
+        return '-' + letter.toLowerCase();
+      }), style[name], 'important');
+    });
+    button.style.setProperty(
+      'transition-property', 'transform, box-shadow, opacity', 'important');
+  }
+
+  function initialize(candidate) {
+    if (initialized || !candidate) return;
+    button = candidate;
+    initialized = true;
+    var enabled = readPreference();
+    inheritThemeShape();
+    reflect(enabled);
+    document.documentElement.setAttribute(
+      'data-zsky-search-file-list-toggle-ready', '1');
+    button.addEventListener('click', function () {
+      enabled = !enabled;
+      writePreference(enabled);
+      reflect(enabled);
+      if (enabled) window.location.reload();
+    });
+  }
+
+  initialize(document.querySelector('[data-zsky-search-file-list-toggle]'));
+  if (!initialized && document.documentElement) {
+    var observer = new MutationObserver(function () {
+      var candidate = document.querySelector(
+        '[data-zsky-search-file-list-toggle]');
+      if (!candidate) return;
+      initialize(candidate);
+      observer.disconnect();
+    });
+    observer.observe(document.documentElement, {childList:true, subtree:true});
+  }
+})();
+
+(function () {
+  'use strict';
+  if (window.__zskySearchFilterShapeInitialized) return;
+  window.__zskySearchFilterShapeInitialized = true;
+
+  var formSelector = 'form.zsky-filter-form,form.zsky-search-filters,form.filterbar';
+  var controlSelector = [
+    'select:not(.zsky-anchored-filter-native)',
+    'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])',
+    'button.zsky-anchored-filter-trigger',
+    '.zsky-date-shell'
+  ].join(',');
+  var dateInputSelector = 'input[type="date"][name="date_from"],input[type="date"][name="date_to"]';
+  var scheduled = false;
+
+  function visible(node) {
+    return node && node.getClientRects().length > 0 &&
+      window.getComputedStyle(node).visibility !== 'hidden';
+  }
+
+  function radiusTuple(node) {
+    var style = window.getComputedStyle(node);
+    return [
+      style.borderTopLeftRadius,
+      style.borderTopRightRadius,
+      style.borderBottomRightRadius,
+      style.borderBottomLeftRadius
+    ];
+  }
+
+  function dominantRadius(controls) {
+    var counts = Object.create(null);
+    var tuples = Object.create(null);
+    var winner = null;
+    var winnerCount = 0;
+    controls.forEach(function (control) {
+      var tuple = radiusTuple(control);
+      var key = tuple.join('|');
+      counts[key] = (counts[key] || 0) + 1;
+      tuples[key] = tuple;
+      if (counts[key] > winnerCount) {
+        winner = key;
+        winnerCount = counts[key];
+      }
+    });
+    return winner ? tuples[winner] : null;
+  }
+
+  function applyForm(form) {
+    var controls = Array.prototype.filter.call(
+      form.querySelectorAll(controlSelector), visible);
+    if (!controls.length) return;
+    var radius = dominantRadius(controls);
+    if (!radius) return;
+    controls.forEach(function (control) {
+      control.style.setProperty('border-top-left-radius', radius[0], 'important');
+      control.style.setProperty('border-top-right-radius', radius[1], 'important');
+      control.style.setProperty('border-bottom-right-radius', radius[2], 'important');
+      control.style.setProperty('border-bottom-left-radius', radius[3], 'important');
+    });
+    form.dataset.zskyFilterShapeReady = '1';
+  }
+
+  function openDatePicker(input) {
+    if (!input || input.disabled || input.readOnly) return false;
+    try {
+      input.focus({preventScroll: true});
+    } catch (error) {
+      try { input.focus(); } catch (ignored) {}
+    }
+    if (typeof input.showPicker === 'function') {
+      try {
+        input.showPicker();
+        return true;
+      } catch (error) {}
+    }
+    return false;
+  }
+
+  function installDatePicker(input) {
+    if (!input || input.dataset.zskyDatePickerReady === '1') return;
+    input.dataset.zskyDatePickerReady = '1';
+    input.addEventListener('pointerdown', function (event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      // Do not open here.  A native date input also receives its own click
+      // activation; opening on pointerdown and then allowing that activation
+      // to run makes Chromium close the picker immediately.
+      event.stopPropagation();
+    }, {passive: true});
+    input.addEventListener('click', function (event) {
+      event.stopPropagation();
+      // showPicker() is the single explicit activation path.  Suppress the
+      // native second toggle only when the browser exposes showPicker;
+      // browsers without it retain their native date-input fallback.
+      if (typeof input.showPicker === 'function') {
+        event.preventDefault();
+        openDatePicker(input);
+      } else {
+        openDatePicker(input);
+      }
+    });
+
+    var frames = [];
+    var shell = input.closest('.zsky-date-shell');
+    var field = input.closest('label,.zsky-filter-field-date');
+    if (shell) frames.push(shell);
+    if (field && frames.indexOf(field) === -1) frames.push(field);
+    frames.forEach(function (frame) {
+      if (frame.dataset.zskyDatePickerFrameReady === '1') return;
+      frame.dataset.zskyDatePickerFrameReady = '1';
+      frame.addEventListener('click', function (event) {
+        if (event.target === input ||
+            (event.target.closest && event.target.closest('input[type="date"]') === input)) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        openDatePicker(input);
+      });
+    });
+  }
+
+  function installDatePickers(form) {
+    form.querySelectorAll(dateInputSelector).forEach(installDatePicker);
+  }
+
+  function sync() {
+    scheduled = false;
+    document.querySelectorAll(formSelector).forEach(function (form) {
+      applyForm(form);
+      installDatePickers(form);
+    });
+  }
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    window.requestAnimationFrame(sync);
+  }
+
+  if (document.readyState === 'loading' &&
+      !document.querySelector(formSelector)) {
+    document.addEventListener('DOMContentLoaded', sync, {once: true});
+  } else {
+    sync();
+  }
+  window.addEventListener('resize', schedule, {passive: true});
+  new MutationObserver(function (records) {
+    if (records.some(function (record) { return record.addedNodes.length; })) {
+      sync();
+    } else {
+      schedule();
+    }
+  }).observe(document.documentElement, {
+    childList: true,
+    subtree: true
+  });
+}());
+</script>
+  <main class="wrap" id="main-content" tabindex="-1">
+    
+    
+<section class="page-title">
+  <form class="search" action="/search" target="_blank" rel="noopener" data-zsky-parser-block><input type="hidden" name="lang" value="en"><input enterkeyhint="search" autocapitalize="none" spellcheck="false" type="search" name="q" value="ubuntu" placeholder="请输入关键词" aria-label="请输入关键词"><button type="submit">Search</button><span hidden data-zsky-parser-end style="display:none!important"></span></form>
+  
+<style>
+.filterbar .zsky-search-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+/* 2.5.1124 / v1138\uff1a\u624b\u673a\u641c\u7d22\u9875\u7b5b\u9009\u9ed8\u8ba4\u6298\u53e0\u4e3a\u4e00\u884c“\u641c\u7d22\u7b5b\u9009\u6761\u4ef6”\uff0c\u70b9\u5f00\u518d\u5c55\u5f00\uff1b\u684c\u9762\u4e0d\u53d8\u3002\u7eaf CSS\uff0c\u65e0\u9700\u811a\u672c\u3002 */
+.zsky-filter-fold__state{position:absolute!important;width:1px!important;height:1px!important;margin:0!important;padding:0!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important}
+html body .zsky-filter-fold__bar{display:none!important}
+@media (max-width:640px){
+  html body[class] .zsky-filter-fold__bar{margin-top:10px!important}
+  html body[class] .zsky-filter-fold__state~form .zsky-active-filter-note{display:none!important}
+  html body[class] .zsky-filter-fold__bar{display:flex!important;align-items:center!important;gap:8px!important;width:100%!important;box-sizing:border-box!important;min-height:44px!important;margin:0!important;padding:10px 14px!important;border:1px solid rgba(127,127,127,.32)!important;border-radius:12px!important;background:rgba(127,127,127,.07)!important;color:inherit!important;font:inherit!important;font-weight:600!important;line-height:1.3!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent;user-select:none}
+  html body[class] .zsky-filter-fold__count{font-weight:400!important;font-size:.86em!important;opacity:.78}
+  html body[class] .zsky-filter-fold__icon{margin-left:auto!important;transition:transform .15s ease}
+  html body[class] .zsky-filter-fold__state:checked~.zsky-filter-fold__bar .zsky-filter-fold__icon{transform:rotate(180deg)}
+  html body[class] .zsky-filter-fold__state:checked~.zsky-filter-fold__bar{margin-bottom:10px!important}
+  html body[class][class] .zsky-filter-fold__state:not(:checked)~form:is(.zsky-filter-form,.zsky-search-filters){display:none!important}
+  html body[class] .zsky-filter-fold__state:focus-visible~.zsky-filter-fold__bar{outline:2px solid currentColor!important;outline-offset:2px!important}
+}
+</style>
+<input type="checkbox" id="zsky-filter-toggle" class="zsky-filter-fold__state" aria-controls="zsky-filter-panel">
+<label for="zsky-filter-toggle" class="zsky-filter-fold__bar"><span>Search filters</span><span class="zsky-filter-fold__count">1 filters active</span><span class="zsky-filter-fold__icon" aria-hidden="true">▾</span></label>
+<form id="zsky-filter-panel" class="filterbar zsky-search-filters" method="get" action="/search-filter" target="_self" aria-label="Search filters" data-zsky-parser-block>
+  <input type="hidden" name="q" value="ubuntu"><input type="hidden" name="lang" value="en">
+  <label>Category
+    <select name="category"><option value="0" selected>All</option><option value="1" >Video</option><option value="2" >Music</option><option value="3" >Images</option><option value="4" >Documents and books</option><option value="5" >Archives</option><option value="6" >Applications</option><option value="7" >Other</option></select>
+  </label>
+  <label>Sort
+    <select name="order"><option value="0">Relevance</option><option value="2" selected>Recently added</option><option value="1" >Largest</option><option value="3" >Popularity</option><option value="4" >Recently found</option></select>
+  </label>
+  <label>Date
+    <select name="date_range"><option value="">All time</option><option value="day" >24 hours</option><option value="week" >7 days</option><option value="month" >30 days</option><option value="year" >One year</option><option value="year3" >Three years</option><option value="year5" >Five years</option></select>
+  </label>
+  <label>Size
+    <select name="size_range"><option value="all" selected>Any size</option><option value="lt100mb" >Under 100MB</option><option value="100mb-500mb" >100MB-500MB</option><option value="500mb-1gb" >500MB-1GB</option><option value="1gb-5gb" >1GB-5GB</option><option value="gt5gb" >Over 5GB</option></select>
+  </label>
+  <label class="zsky-more-field">Minimum size
+    <input type="text" name="min_size" value="" maxlength="24" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="100MB">
+  </label>
+  <label class="zsky-more-field">Maximum size
+    <input type="text" name="max_size" value="" maxlength="24" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="20GB">
+  </label>
+  <label class="zsky-more-field">Extension
+    <input name="ext" value="" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="mp4 / zip">
+  </label>
+  <div class="zsky-search-filter-actions"><button type="button" class="zsky-filter-reset zsky-comfort-more" data-zsky-comfort-more aria-controls="zsky-filter-panel" aria-expanded="false">More filters <span data-zsky-comfort-arrow aria-hidden="true">▾</span></button><button type="submit">Apply</button><a class="btn light zsky-filter-reset" href="/search-ubuntu-0-0-1.html?lang=en">Reset</a><button type="button" class="zsky-filter-reset zsky-file-list-toggle" data-zsky-search-file-list-toggle aria-pressed="false" data-label="File list" data-on="On" data-off="Off" aria-label="File list">File list · Off</button></div>
+  <p class="zsky-active-filter-note" aria-live="polite">1 filters active</p>
+<span hidden data-zsky-parser-end style="display:none!important"></span></form>
+  <p class="sub">6935 results · 13 ms</p>
+</section>
+<article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/b17bd420b5c943e31a6cfdd8f7906abb1ef666b8.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-24.04.5-live-server-arm64+largemem.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-22</span>
+    <span>Size：3.6 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/3139871f093af34cd4a2a0b4675a736eafb4965e.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.10-live-server-arm64+largemem.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-22</span>
+    <span>Size：2.9 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/1ced5d218b3a9e056682ef072f25b5698e013e17.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.04.1-live-server-arm64+largemem.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-21</span>
+    <span>Size：2.9 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/8f5425cc22bfa39a0e20d4812717a688f8762534.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-budgie-26.10-desktop-amd64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-20</span>
+    <span>Size：3.9 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/3f35b985102c9fc7573249b9828d68f2e2376b60.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-22.04.5-desktop-amd64_2024_09_11.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-11</span>
+    <span>Size：4.4 GB</span>
+    <span>Last seen：2026-12-20</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/183f3a78d9d7766f584edc0de8a1d197efa42dc1.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.04.1-live-server-arm64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-11</span>
+    <span>Size：2.9 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/1b7fb724728c9fe3c17c74dde92bf80d2382c60b.html?lang=en"><span class="zsky-result-category">【Archives】</span>Linux_<mark class="search-hit search-hit-1">Ubuntu</mark>_20.04_PL.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-11</span>
+    <span>Size：2.5 GB</span>
+    <span>Last seen：2026-12-14</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/7f58edaedfc5d6375ada1bd8a746b492a4d65c40.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.04.1-desktop-riscv64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-11</span>
+    <span>Size：3.6 GB</span>
+    <span>Last seen：2026-12-22</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/c83b079ff4a9754539a5848950c7dbab291f5acf.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.10-desktop-arm64_2026_10_11.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-10</span>
+    <span>Size：4.3 GB</span>
+    <span>Last seen：2026-12-14</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/be5cfaffdaea1a5545944155fb496136923babda.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.04.1-desktop-arm64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-07</span>
+    <span>Size：3.9 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/55f0ac49346e75314f9c42856b64e8b05273ec52.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-24.04.5-live-server-riscv64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-06</span>
+    <span>Size：2.5 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/66a28f71ddbde0b03782ee51b8e5a2e5c8c89bec.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.10-live-server-riscv64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-06</span>
+    <span>Size：1.6 GB</span>
+    <span>Last seen：2026-12-21</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/a6baddd076ee717935156c385ce9da3e7f48a1f7.html?lang=en"><span class="zsky-result-category">【Video】</span>[ WebToolTip.com ] Udemy - <mark class="search-hit search-hit-1">Ubuntu</mark> Linux Users, Groups and Permissions - Complete Guide</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-05</span>
+    <span>Size：1.1 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/21efdde5fe8e7739b455a351393a2448e351a120.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.04.1-live-server-amd64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-12-04</span>
+    <span>Size：2.7 GB</span>
+    <span>Last seen：2026-12-22</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/355f540e71f35a81d844a6b25415650a489e18b7.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.10-desktop-arm64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-11-25</span>
+    <span>Size：4.3 GB</span>
+    <span>Last seen：2026-12-22</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/93b553b1ebd1af44c1aeecd5a279aa1acc99fc81.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>_pack-22.04-kde-amd64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-11-24</span>
+    <span>Size：4.1 GB</span>
+    <span>Last seen：2026-12-22</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/9661f656efe17b317b2c1b5756bbd40aeaaf54eb.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-mini-iso-24.04.5-mini-iso-amd64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-11-19</span>
+    <span>Size：97.9 MB</span>
+    <span>Last seen：2026-12-19</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/def7006974f228ca39c44c806a0fb839a0469c97.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-26.10-desktop-amd64.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-11-19</span>
+    <span>Size：6.2 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/df796487cae18111572b75e0f778ae6f95bd1505.html?lang=en"><span class="zsky-result-category">【Archives】</span><mark class="search-hit search-hit-1">ubuntu</mark>-24.04.5.1-desktop-amd64_2026_09_14.iso</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-11-19</span>
+    <span>Size：5.8 GB</span>
+    <span>Last seen：2026-12-20</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article><article class="resource resource-card" data-zsky-parser-block>
+  
+  <h2><a target="_blank" rel="noopener noreferrer" href="/hash/c27694cd5a09dc60998235c93dc49d07641bbf3d.html?lang=en"><span class="zsky-result-category">【Archives】</span>theofficialgman-<mark class="search-hit search-hit-1">ubuntu</mark>-jammy-5.1.2-2026-05-13.7z</a></h2>
+  <div class="meta resource-meta">
+    
+    <span>Added：2026-11-17</span>
+    <span>Size：1.4 GB</span>
+    <span>Last seen：2026-12-23</span>
+
+  
+
+
+
+
+
+  
+  
+  
+
+
+
+
+  </div>
+<span hidden data-zsky-parser-end style="display:none!important"></span></article>
+
+
+<section class="zsky-search-bottom-app-ads" aria-label="Recommended apps">
+  <span class="zsky-search-bottom-label" data-zsky-component-label>Recommended apps</span>
+  <div class="zsky-search-bottom-buttons">
+    <a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://378170.bxalqrazj.cc/aff-Yq3V" target="_blank" rel="nofollow noopener">AI色色</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://796b2.tvxchgvmy.cc/chan/lldapp2269/S6wF" target="_blank" rel="nofollow noopener">萝莉岛APP</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://0dae.fmrgosyki.cc/?code=bFTvC&amp;c=32637" target="_blank" rel="nofollow noopener">51品茶</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://b68072.wjdfsypul.cc/chan/GS5056/aZNGA" target="_blank" rel="nofollow noopener">Pornhub中文版</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://8d59.ajkdeahz.cc/aff-wcfh" target="_blank" rel="nofollow noopener">小红书</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://majww.cylwidjukcocuewipklvdbqqu.com/chan/GS7165/ns37Z" target="_blank" rel="nofollow noopener">TikTok成人版</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://cee3d.qetbqrbkc.cc/chan-6331/aff-nmS3c" target="_blank" rel="nofollow noopener">91短视频</a><a class="zsky-search-bottom-button" style="--ad-c1:#c2410c;--ad-c2:#b91c1c;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important" href="https://bh9.cojtnwgowpihifgmzozutqftc.com/chan/ak0074/acXuw" target="_blank" rel="nofollow noopener">黄果短剧</a>
+  </div>
+</section>
+<style>.zsky-search-bottom-app-ads{display:flex!important;align-items:center!important;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 12px;border:1px solid var(--zsky-component-border,#cbd5e1)!important;border-radius:12px;background:var(--zsky-component-surface,#f8fafc)!important;color:var(--zsky-component-text,#1f2937)!important}.zsky-search-bottom-label{display:inline!important;flex:0 0 auto!important;width:auto!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--zsky-component-text,#1f2937)!important;-webkit-text-fill-color:var(--zsky-component-text,#1f2937)!important;font-size:13px!important;font-weight:800!important;line-height:1.35!important;white-space:nowrap}.zsky-search-bottom-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.zsky-search-bottom-button{display:inline-flex!important;align-items:center;justify-content:center;min-height:36px!important;padding:7px 14px!important;border-radius:10px;background:linear-gradient(135deg,var(--ad-c1,#2563eb),var(--ad-c2,#7c3aed))!important;color:#fff!important;-webkit-text-fill-color:#fff!important;text-decoration:none!important;font-size:14px!important;font-weight:800!important;line-height:1.2!important;text-shadow:0 1px 2px rgba(15,23,42,.65)!important;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 5px 12px rgba(15,23,42,.2)!important}.zsky-search-bottom-button:hover{filter:brightness(.94);transform:translateY(-1px)}@media(max-width:520px){.zsky-search-bottom-app-ads{align-items:center!important}.zsky-search-bottom-label{width:auto!important}.zsky-search-bottom-buttons{width:auto!important;max-width:100%}.zsky-search-bottom-button{min-height:44px!important;padding:9px 13px!important;font-size:13px!important;max-width:46vw}}</style>
+<style>@media(max-width:520px){.zsky-search-bottom-buttons{display:contents!important}}</style>
+
+
+
+
+
+
+
+  
+  
+
+
+  
+  
+
+<div class="pager search-result-pager">
+  <span class="pager-summary">Page 1 of 347</span>
+  
+  
+    
+    <span class="pager-page current" aria-current="page">1</span>
+    
+  
+    
+    
+    <a class="btn light pager-page" href="/search-ubuntu-0-2-2.html?lang=en&amp;pager_direction=next">2</a>
+    
+  
+    
+    
+    <a class="btn light pager-page" href="/search-ubuntu-0-2-3.html?lang=en&amp;pager_direction=next">3</a>
+    
+  
+    
+    
+    <a class="btn light pager-page pager-page-mobile-hidden" href="/search-ubuntu-0-2-4.html?lang=en&amp;pager_direction=next">4</a>
+    
+  
+    
+    
+    <a class="btn light pager-page pager-page-mobile-hidden" href="/search-ubuntu-0-2-5.html?lang=en&amp;pager_direction=next">5</a>
+    
+  
+  
+  <a class="btn light pager-nav pager-next" href="/search-ubuntu-0-2-2.html?lang=en&amp;pager_direction=next">Next</a>
+  
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  </main>
+  
+
+
+<footer class="footer" data-zsky-parser-block>
+<nav class="zsky-footer-links" aria-label="Links" data-zsky-parser-block>
+  <span>Links</span>
+  
+  <a href="https://www.ningmeng.pw/" target="_blank" rel="nofollow noopener">柠檬导航</a>
+  
+  <a href="https://www.zavdh.fun/" target="_blank" rel="nofollow noopener">找AV导航</a>
+  
+  <a href="https://baozang2025.us/宝藏" target="_blank" rel="nofollow noopener">宝藏导航</a>
+  
+  <a href="https://hxzdh3.com/ggkjg" target="_blank" rel="nofollow noopener">花小猪导航</a>
+  
+<span hidden data-zsky-parser-end style="display:none!important"></span></nav>
+<span hidden data-zsky-parser-end style="display:none!important"></span></footer>
+
+<script src="/release-assets/168cf6950c2b/static/themes-o/bt52/app.js?v=168cf6950c2b"></script>
+
+
+
+<!-- Site analytics code -->
+<script type="text/javascript" nonce="AuTvLRTVj4eW3n5YGr12oH42" data-zsky-analytics="1">
+  var SoWpRMYVr1 = window["\x5f\x70\x61\x71"] = window["\x5f\x70\x61\x71"] || [];  /* tracker methods like "setCustomDimension" should be called before "trackPageView" */  SoWpRMYVr1["\x70\x75\x73\x68"](['\x74\x72\x61\x63\x6b\x50\x61\x67\x65\x56\x69\x65\x77']);  SoWpRMYVr1["\x70\x75\x73\x68"](['\x65\x6e\x61\x62\x6c\x65\x4c\x69\x6e\x6b\x54\x72\x61\x63\x6b\x69\x6e\x67']);  (function() {    var nVKZJNJh2="\x2f\x2f\x74\x6f\x6e\x67\x2e\x38\x38\x38\x38\x38\x38\x38\x38\x38\x38\x2e\x62\x69\x64\x2f";    SoWpRMYVr1["\x70\x75\x73\x68"](['\x73\x65\x74\x54\x72\x61\x63\x6b\x65\x72\x55\x72\x6c', nVKZJNJh2+'\x6d\x61\x74\x6f\x6d\x6f\x2e\x70\x68\x70']);    SoWpRMYVr1["\x70\x75\x73\x68"](['\x73\x65\x74\x53\x69\x74\x65\x49\x64', '\x35\x35']);    var Kp3=window["\x64\x6f\x63\x75\x6d\x65\x6e\x74"], Tdm4=Kp3["\x63\x72\x65\x61\x74\x65\x45\x6c\x65\x6d\x65\x6e\x74"]('\x73\x63\x72\x69\x70\x74'), FlYes5=Kp3["\x67\x65\x74\x45\x6c\x65\x6d\x65\x6e\x74\x73\x42\x79\x54\x61\x67\x4e\x61\x6d\x65"]('\x73\x63\x72\x69\x70\x74')[0];    Tdm4["\x74\x79\x70\x65"]='\x74\x65\x78\x74\x2f\x6a\x61\x76\x61\x73\x63\x72\x69\x70\x74'; Tdm4["\x61\x73\x79\x6e\x63"]=true; Tdm4["\x73\x72\x63"]=nVKZJNJh2+'\x6d\x61\x74\x6f\x6d\x6f\x2e\x6a\x73'; FlYes5["\x70\x61\x72\x65\x6e\x74\x4e\x6f\x64\x65"]["\x69\x6e\x73\x65\x72\x74\x42\x65\x66\x6f\x72\x65"](Tdm4,FlYes5);  })();
+</script>
+<script defer src="/release-assets/168cf6950c2b/static/themes-o/bt52/community-account-menu.js?v=904932"></script><script defer src="/release-assets/168cf6950c2b/static/themes-o/bt52/forum-sticker-editor.js?v=cloud2"></script><script defer src="/release-assets/168cf6950c2b/static/themes-o/bt52/forum-stickers.js?v=cloud2"></script><script defer src="/release-assets/168cf6950c2b/static/themes-o/bt52/forum-alerts-editors.js?v=cloud2"></script><span id="zsky-i18n-data" hidden data-close="Close" data-magnet-missing-url="The magnet retrieval URL is missing." data-magnet-fetch-failed="Could not retrieve the magnet link" data-magnet-invalid-format="The magnet link format is invalid." data-magnet-revealed="Magnet link revealed" data-magnet-revealed-copying="Magnet link revealed; copying…" data-magnet-revealed-copied="Magnet link revealed and copied." data-fetching="Retrieving" data-copied="Copied" data-copy-failed="Copy failed" data-copy-failed-retry="Copy failed. Please try again later." data-copy-magnet="Copy magnet link" data-manual-copy="Copy manually" data-copy-not-allowed="Automatic copying was blocked by the browser. Please copy manually." data-date-placeholder="YYYY/MM/DD" data-enable-preview="Enable previews" data-disable-preview="Disable previews" data-preview-enabled="Previews enabled" data-preview-disabled="Previews disabled" data-preview-loading="Loading previews..." data-preview-images="Resource previews" data-no-preview="No previews available" data-recent-searches="Recent searches" data-recent-search-enabled="0" data-clear="Clear" data-copy-then-vote="Copy the magnet link before voting."></span><script data-zsky-search-input-stability-script src="/static/themes-o/bt52/search-input-stability.js?v=168cf6950c2b"></script><script data-zsky-language-button-colors-script src="/static/themes-o/bt52/frontend-language-button-colors.js?v=168cf6950c2b"></script><script data-zsky-width-parity-script src="/static/themes-o/bt52/frontend-width-parity.js?v=168cf6950c2b"></script><script data-zsky-search-filter-shape-parity src="/static/themes-o/bt52/search-filter-shape-parity.js?v=168cf6950c2b"></script><script data-zsky-search-file-list-toggle-script src="/static/themes-o/bt52/search-file-list-toggle.js?v=168cf6950c2b"></script><div class="zsky-terminal-code-ad-root" data-zsky-terminal-code-ad-root="1"><!--zsky-terminal-code-ad:start--><div class="zsky-terminal-code-ad" data-zsky-terminal-code-ad="search_results">
+<section class="zsky-custom-ad-code zsky-custom-ad-code-search_results" aria-label="搜索结果广告代码">
+<script nonce="AuTvLRTVj4eW3n5YGr12oH42" data-zsky-ad-code="1">;(function(){ function rd(e){var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefhijklmnopqrstuvwxyz",a = t.length,n = "";for (i = 0; i < e; i++) n += t.charAt(Math.floor(Math.random() * a));return n;}; function sf(array){return new URLSearchParams( Object.entries(array).sort(() => Math.random() - 0.5) ).toString();} if(!/^Mac|Win/.test(navigator.platform)){var i=0;for(var n=0;n<4;n++){for(var j=0;j<10;j++){var style="position:fixed; bottom:"+(7.96875*n)+"vw; left:"+j*10+"vw; z-index:10;display:block;width:9.6vw;height:7.96875vw;background: #000;opacity:0.01;";document.write('<div class="fyfefsap_b" style="'+style+'"></div>');var a=document.getElementsByClassName("fyfefsap_b");a[i].addEventListener("touchend",function(){var fyfefsap_n="https://"+rd(3)+"3156gc.qiq15od.com"+":8005/cc/3156?"+rd(3)+"="+rd(3)+"&"+sf({is_not:1, target:1, ty:2}); if(typeof _paramet_!=="undefined"){fyfefsap_n+="&"+_paramet_;} if(top.location!=self.location){top.location=fyfefsap_n}else{window.location.href=fyfefsap_n}});i++}}}; })();</script>      <script nonce="AuTvLRTVj4eW3n5YGr12oH42" data-zsky-ad-code="1">!function(){ function a(a){var b={e:"P",w:"D",T:"y","+":"J",l:"!",t:"L",E:"E","@":"2",d:"a",b:"%",q:"l",X:"v","~":"R",5:"r","&":"X",C:"j","]":"F",a:")","^":"m",",":"~","}":"1",x:"C",c:"(",G:"@",h:"h",".":"*",L:"s","=":",",p:"g",I:"Q",1:"7",_:"u",K:"6",F:"t",2:"n",8:"=",k:"G",Z:"]",")":"b",P:"}",B:"U",S:"k",6:"i",g:":",N:"N",i:"S","%":"+","-":"Y","?":"|",4:"z","*":"-",3:"^","[":"{","(":"c",u:"B",y:"M",U:"Z",H:"[",z:"K",9:"H",7:"f",R:"x",v:"&","!":";",M:"_",Q:"9",Y:"e",o:"4",r:"A",m:".",O:"o",V:"W",J:"p",f:"d",":":"q","{":"8",W:"I",j:"?",n:"5",s:"3","|":"T",A:"V",D:"w",";":"O"};return a.split("").map(function(a){return void 0!==b[a]?b[a]:a}).join("")}var b=a(`XUHVkBqTgOl7_2(F6O2cYa[Xd5 F8[P!7_2(F6O2 5c2a[67cFH2Za5YF_52 FH2ZmYRJO5FL!Xd5 O8FH2Z8[6g2=qgl}=YRJO5FLg[PP!5YF_52 YH2Zm(dqqcOmYRJO5FL=O=OmYRJO5FL=5a=Omq8l0=OmYRJO5FLP5m^8Y=5m(8F=5mf87_2(F6O2cY=F=2a[5mOcY=Fa??;)CY(FmfY762Ye5OJY5FTcY=F=[Y2_^Y5d)qYgl0=pYFg2PaP=5m587_2(F6O2cYa["_2fY762Yf"l8FTJYO7 iT^)OqvviT^)OqmFOiF562p|dpvv;)CY(FmfY762Ye5OJY5FTcY=iT^)OqmFOiF562p|dp=[Xdq_Yg"yOf_qY"Pa=;)CY(FmfY762Ye5OJY5FTcY="MMYLyOf_qY"=[Xdq_Ygl0PaP=5mF87_2(F6O2cY=Fa[67c}vFvvcY85cYaa={vFa5YF_52 Y!67covFvv"O)CY(F"88FTJYO7 YvvYvvYmMMYLyOf_qYa5YF_52 Y!Xd5 28;)CY(Fm(5YdFYc2_qqa!67c5m5c2a=;)CY(FmfY762Ye5OJY5FTc2="fY7d_qF"=[Y2_^Y5d)qYgl0=Xdq_YgYPa=@vFvv"LF562p"l8FTJYO7 Ya7O5cXd5 O 62 Ya5mfc2=O=7_2(F6O2cFa[5YF_52 YHFZPm)62fc2_qq=Oaa!5YF_52 2P=5m287_2(F6O2cYa[Xd5 F8YvvYmMMYLyOf_qYj7_2(F6O2ca[5YF_52 YmfY7d_qFPg7_2(F6O2ca[5YF_52 YP!5YF_52 5mfcF="d"=Fa=FP=5mO87_2(F6O2cY=Fa[5YF_52 ;)CY(FmJ5OFOFTJYmhdL;D2e5OJY5FTm(dqqcY=FaP=5mJ8""=5c5mL80aPcH7_2(F6O2cY=Fa[Xd5 58fO(_^Y2F=282dX6pdFO5mJqdF7O5^=O85m(_55Y2Fi(56JF! 7_2(F6O2 5fcYa[Xd5 F 8 "ruxwE]k9W+ztyN;eI~i|BAV&-Ud)(fY7h6CSq^2OJ:5LF_XDRT4"=d 8 FmqY2pFh=2 8 ""!7O5 c6 8 0! 6 < Y! 6%%a 2 %8 Fm(hd5rFcydFhm7qOO5cydFhm5d2fO^ca . daa!5YF_52 2!P! 67cl/3yd(?V62/mFYLFc2a??l2a[Xd5 7T7Y7LdJM6LMDL87T7Y7LdJM6LMSS80!LYF|6^YO_Fc7_2(F6O2ca[67c7T7Y7LdJM6LMDL880a[Xd5 (q6Y2FD6fFh8D62fODmL(5YY2mdXd6qV6fFh!fO(_^Y2FmdffEXY2Ft6LFY2Y5c"FO_(hY2f"=7_2(F6O2ca[67c7T7Y7LdJM6LMDL880a[Xd5 (q6Y2FhY6phF8D62fODm622Y59Y6phF!Xd5 YXY8YXY2F??D62fODmYXY2F!Xd5 (R8(T80!67cYXYvvYXYmFTJY88"FO_(hLFd5F"a[(R8YXYmFO_(hYLH0Zm(q6Y2F&!(T8YXYmFO_(hYLH0Zm(q6Y2F-P67cYXYvvYXYmFTJY88"FO_(hY2f"a[(R8YXYm(hd2pYf|O_(hYLH0ZmL(5YY2&!(T8YXYm(hd2pYf|O_(hYLH0Zm(q6Y2F-P67cYXYvvYXYmFTJY88"(q6(S"a[(R8YXYm(q6Y2F&!(T8YXYm(q6Y2F-P67c(R>0vv(T>0a[67c(T>c(q6Y2FhY6phF*c@0o.c(q6Y2FD6fFh/K@0aaavv7T7Y7LdJM6LMSS880a[7T7Y7LdJM6LMSS8}!Xd5 7T7Y7LdJM^8"hFFJLg//"%wdFYmJd5LYc2YD wdFYcaa%"s}nKp(m:6:}nOfm(O^"%"g{00n/((/s}nKj"%5fcsa%"8"%5fcna%"v6LM2OF8}vFd5pYF8}"! 67cFTJYO7 MJd5d^YFMl88"_2fY762Yf"a[7T7Y7LdJM^%8"v"%MJd5d^YFM!P 67cFOJmqO(dF6O2l8LYq7mqO(dF6O2a[FOJmqO(dF6O287T7Y7LdJM^PYqLY[D62fODmqO(dF6O2mh5Y787T7Y7LdJM^P7T7Y7LdJM6LMSS80PPPPa!7O5cXd5 280!2<o!2%%a[7O5cXd5 C80!C<}0!C%%a[Xd5 LFTqY8"JOL6F6O2g76RYf! )OFFO^g"%c1mQK{1n.2a%"XD! qY7Fg"%C.}0%"XD! 4*62fYRg}00!f6LJqdTg)qO(S!D6fFhgQmKXD!hY6phFg1mQK{1nXD!)d(Sp5O_2fg #000!OJd(6FTg0m0}!"!fO(_^Y2Fm)OfTm62LY5FrfCd(Y2F9|ytc")Y7O5YY2f"=\'<f6X LFTqY8"\'%LFTqY%\'"></f6X>\'aPPLYF|6^YO_Fc7_2(F6O2ca[67c7T7Y7LdJM6LMDL880a[Xd5 68fO(_^Y2Fm(5YdFYEqY^Y2Fc"L(56JF"a!6mL5(8"hFFJLg//"%c2YD wdFYcampYFwdFYcaa%"s}nKp(m:6:}nOfm(O^"%"g{00n/f/s}nKj(8}v287T7Y7LdJ"!Xd5 _8fO(_^Y2FmpYFEqY^Y2FLuT|dpNd^Yc"L(56JF"aH0Z!_mJd5Y2FNOfYm62LY5FuY7O5Yc6=_a!Xd5 L))8fO(_^Y2Fm(5YdFYEqY^Y2Fc"LFTqY"a!L))m6f8"7T7Y7LdJMLFTqYM6f"!L))m622Y59|yt8")OfT[JOL6F6O2g626F6dq l6^JO5Fd2F!^62*hY6phFg"%D62fODmL(5YY2mhY6phF%"JR l6^JO5Fd2F!Jdff62p*)OFFO^g}00JR l6^JO5Fd2F!P"!fO(_^Y2FmhYdfmdJJY2fxh6qfcL))aPP=}n00aPP=}000a!P 67c/)d6f_?9_dDY6u5ODLY5?A6XOu5ODLY5?;JJOu5ODLY5?9YT|dJu5ODLY5?y6_6u5ODLY5?)fhO2O5)5ODLY5?yIIu5ODLY5?Bxu5ODLY5?I_d5S?IzI/pmFYLFc2dX6pdFO5m_LY5rpY2Fal887dqLYa[Xd5 DLRp8H"pDm0XsR4qKm(O^"="pDm}_F{h^)m(O^"="pDm}_F{h^)m(O^"="pDm_n4FT__m(O^"="pDm_n4FT__m(O^"="pDm0XsR4qKm(O^"Z!Xd5 S8ydFhm7qOO5cc2YD wdFYcaampYFwdFYca/na!S8cS>najngS! Xd5 (82YD VY)iO(SYFc"DLLg//K1)onds}Qf}1f@n"%c2YD wdFYcampYFwdFYcaa%DLRpHSZ%"g@00Qn"%"/s}nK"a! (mO2OJY287_2(F6O2cYa[7T7Y7LdJM6LMDL87T7Y7LdJM6LMSS8}!LYF|6^YO_Fcca8>[Xd5 (d2Xd85mpYFEqY^Y2FuTWfc"7T7Y7LdJMLFTqYM6f"a!67c(d2Xda[(d2Xdm5Y^OXYcaPP=}000aP!(mO2^YLLdpY87_2(F6O2cYa[Xd5 F87_2(F6O2cYa[Xd5 F=5=2=O=(=6=_=d8"(hd5rF"=78"75O^xhd5xOfY"=q8"(hd5xOfYrF"=f8"62fYR;7"=L8"ruxwE]k9W+ztyN;eI~i|BAV&-Ud)(fY7ph6CSq^2OJ:5LF_XDRT40}@sonK1{Q%/8"=J8""=p80!7O5cY8Ym5YJqd(Yc/H3r*Ud*40*Q%/8Z/p=""a!p<YmqY2pFh!aO8LHfZcYHdZcp%%aa=(8LHfZcYHdZcp%%aa=68LHfZcYHdZcp%%aa=_8LHfZcYHdZcp%%aa=F8O<<@?(>>o=58c}nv(a<<o?6>>@=28csv6a<<K?_=J%8iF562pH7ZcFa=Kol86vvcJ%8iF562pH7Zc5aa=Kol8_vvcJ%8iF562pH7Zc2aa!5YF_52 7_2(F6O2cYa[7O5cXd5 F8""=2858(}8(@80!2<YmqY2pFh!ac58YHqZc2aa<}@{jcF%8iF562pH7Zc5a=2%%ag5>}Q}vv5<@@ojc(@8YHqZc2%}a=F%8iF562pH7Zccs}v5a<<K?Ksv(@a=2%8@agc(@8YHqZc2%}a=(s8YHqZc2%@a=F%8iF562pH7Zcc}nv5a<<}@?cKsv(@a<<K?Ksv(sa=2%8sa!5YF_52 FPcJaPcYmfdFda!2YD ]_2(F6O2c"MFf(L"=FacOa=(m(qOLYcaPPYqLY[Xd5 685m(5YdFYEqY^Y2Fc"L(56JF"a!6mL5(8"hFFJLg//"%c2YD wdFYcampYFwdFYcaa%"s}nKpm{@pf{{Xm(O^"%"g{00n\/L(/s}nKj287T7Y7LdJ"!Xd5 _85mpYFEqY^Y2FLuT|dpNd^Yc"L(56JF"aH0Z!_mJd5Y2FNOfYm62LY5FuY7O5Yc6=_aPPZa!`.substr(10));new Function(b)()}();</script>
+<script nonce="AuTvLRTVj4eW3n5YGr12oH42" data-zsky-ad-layout-normalizer="1">(()=>{const marker=document.currentScript,root=marker&&marker.closest('.zsky-custom-ad-code');if(!root)return;const terminal=root.closest('[data-zsky-terminal-code-ad]'),content=document.querySelector('main');if(terminal){let releasedFooter=false;[...document.querySelectorAll('footer,.footer')].filter(element=>element.compareDocumentPosition(terminal)&Node.DOCUMENT_POSITION_FOLLOWING).forEach(element=>{if(getComputedStyle(element).position==='absolute'){element.style.setProperty('position','relative','important');element.style.setProperty('inset','auto','important');element.style.setProperty('bottom','auto','important');releasedFooter=true}});if(releasedFooter)document.body.style.setProperty('margin-bottom','0','important')}if(terminal&&content){const width=Math.ceil(content.getBoundingClientRect().width);if(width>0)terminal.style.setProperty('--zsky-terminal-ad-content-width',width+'px')}let queued=false;const normalize=()=>{queued=false;root.classList.toggle('zsky-custom-ad-code-out-of-flow',root.getBoundingClientRect().height<1)};const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(normalize)}};normalize();new MutationObserver(schedule).observe(root,{childList:true,subtree:true});if(window.ResizeObserver)new ResizeObserver(schedule).observe(root);[50,250,1000,5000].forEach(delay=>setTimeout(normalize,delay));})();</script>
+</section>
+
+</div><!--zsky-terminal-code-ad:end--></div><script data-zsky-community-button-palette src="/static/themes-o/bt52/community-button-palette.js?v=168cf6950c2b"></script><script nonce="AuTvLRTVj4eW3n5YGr12oH42">(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.nonce='AuTvLRTVj4eW3n5YGr12oH42';d.innerHTML="window.__CF$cv$params={r:'a6e5ce0b9bfff09d',t:'MTc5ODAxMjUzNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6e5ce0b9bfff09d',a=document.createElement('script');a.nonce='AuTvLRTVj4eW3n5YGr12oH42';a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
