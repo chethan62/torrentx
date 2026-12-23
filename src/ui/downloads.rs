@@ -104,6 +104,37 @@ pub(crate) fn filter_downloads(
         .collect()
 }
 
+/// Downloads column widths for the current font size. Text/bar columns scale
+/// with `font_size` from the 14 pt baseline; the Actions pill column does not
+/// (its buttons use a fixed 12 pt label and 28 pt height).
+#[allow(clippy::too_many_arguments)]
+fn downloads_col_widths(
+    phone: bool,
+    compact: bool,
+    fs: f32,
+) -> (f32, f32, f32, f32, f32, f32, f32, f32) {
+    let (size, prog, bar, state, dl, up, eta) = if phone {
+        (0.0, 88.0, 44.0, 0.0, 0.0, 0.0, 0.0)
+    } else if compact {
+        (64.0, 96.0, 56.0, 96.0, 66.0, 0.0, 0.0)
+    } else {
+        (72.0, 112.0, 70.0, 96.0, 66.0, 68.0, 58.0)
+    };
+    let actions = if phone || compact { 160.0 } else { 168.0 };
+    let scale = (fs / super::results::REF_FONT_SIZE).max(1.0);
+    let s = |w: f32| (w * scale).round();
+    (
+        s(size),
+        s(prog),
+        s(bar),
+        s(state),
+        s(dl),
+        s(up),
+        s(eta),
+        actions,
+    )
+}
+
 /// Fitted Downloads-table width and the Name column floor. `exact_sum` covers
 /// the fixed columns (including Actions), `gaps` the item spacing egui_extras
 /// inserts between every column pair. Name absorbs the slack; only when the
@@ -391,13 +422,8 @@ impl App {
         } else {
             220.0
         };
-        let (size_w, prog_w, prog_bar_w, state_w, dl_w, up_w, eta_w, actions_w) = if phone {
-            (0.0, 88.0, 44.0, 0.0, 0.0, 0.0, 0.0, 160.0)
-        } else if compact {
-            (64.0, 96.0, 56.0, 96.0, 66.0, 0.0, 0.0, 160.0)
-        } else {
-            (72.0, 112.0, 70.0, 96.0, 66.0, 68.0, 58.0, 168.0)
-        };
+        let (size_w, prog_w, prog_bar_w, state_w, dl_w, up_w, eta_w, actions_w) =
+            downloads_col_widths(phone, compact, fs);
         // Fixed (non-Name) column widths in display order.
         let mut fixed: Vec<f32> = Vec::new();
         let mut heads: Vec<(Option<DlSort>, &str)> = vec![(Some(DlSort::Name), "Name")];
@@ -815,7 +841,10 @@ mod tests {
     #[test]
     fn downloads_table_fits_the_window_without_a_horizontal_bar() {
         let (bar, gaps) = (14.0, super::results::table_gaps_for(8.0, 0.0, 8));
-        let fixed = 72.0 + 112.0 + 96.0 + 66.0 + 68.0 + 58.0 + 168.0;
+        let (size_w, prog_w, _, state_w, dl_w, up_w, eta_w, actions_w) =
+            downloads_col_widths(false, false, 14.0);
+        let fixed = size_w + prog_w + state_w + dl_w + up_w + eta_w + actions_w;
+        assert_eq!(fixed, 640.0);
         // 1084 px window (959 pt inside the card, ppp 1.1), 8 columns.
         let (table_w, name_floor) = downloads_table_w(959.0, bar, gaps, fixed, 220.0);
         assert!(
@@ -856,5 +885,24 @@ mod tests {
         assert_eq!(filter_downloads(&rows, "seeding")[0].name, "Fedora.iso");
         assert_eq!(filter_downloads(&rows, "paused")[0].name, "Arch.iso");
         assert!(filter_downloads(&rows, "nope").is_empty());
+    }
+
+    #[test]
+    fn downloads_columns_scale_with_font_size() {
+        let base = downloads_col_widths(false, false, 14.0);
+        let big = downloads_col_widths(false, false, 16.0);
+        // 16 pt: Size 72 -> 82, Progress 112 -> 128, State 96 -> 110, bar 70 -> 80.
+        assert_eq!(base.0, 72.0);
+        assert_eq!((big.0, big.1, big.2, big.3), (82.0, 128.0, 80.0, 110.0));
+        // Actions pill column keeps its fixed width (12 pt pill labels).
+        assert_eq!(big.7, base.7);
+        // Smaller fonts never shrink below the baseline.
+        assert_eq!(downloads_col_widths(false, false, 12.0), base);
+        // Still fits a 1084 px window at 16 pt (Name yields to its floor, no scroll).
+        let (bar, gaps) = (14.0, super::results::table_gaps_for(8.0, 0.0, 8));
+        let fixed16 = big.0 + big.1 + big.3 + big.4 + big.5 + big.6 + big.7;
+        let (table_w, name_floor) = downloads_table_w(959.0, bar, gaps, fixed16, 220.0);
+        assert!(table_w + gaps <= 959.0 - bar - 20.0 + 0.01);
+        assert!(name_floor >= 48.0);
     }
 }
