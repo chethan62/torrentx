@@ -20,6 +20,9 @@ fn cell_rect(ui: &egui::Ui) -> egui::Rect {
 
 /// Width of the trailing Actions column (5 icon buttons + gaps).
 const ACTION_COL_W: f32 = 190.0;
+/// Narrowest the Actions column may compress to before a horizontal bar would
+/// be preferred (matches the column's own `at_least` floor).
+const ACTION_COL_W_MIN: f32 = 150.0;
 /// Phone width: the row drops Copy and Detail (a tap on the row opens the
 /// panel), so three buttons fit in this instead of five.
 const ACTION_COL_W_PHONE: f32 = 124.0;
@@ -107,6 +110,25 @@ fn shrink_scaled_extras(widths: &mut [f32], bases: &[f32], stored: &[bool], over
     }
 }
 
+/// Shrink widths toward `floors` in proportion to each column's slack so the
+/// total drops by `over`. Never goes below a floor; callers only use it when
+/// the floors (plus gaps) still fit the viewport, so no horizontal scroll is
+/// ever needed.
+fn shrink_to_floors(widths: &mut [f32], floors: &[f32], over: f32) {
+    let slack: f32 = widths
+        .iter()
+        .zip(floors)
+        .map(|(w, f)| (*w - *f).max(0.0))
+        .sum();
+    if slack <= 0.0 || over <= 0.0 {
+        return;
+    }
+    let k = ((slack - over) / slack).clamp(0.0, 1.0);
+    for (w, f) in widths.iter_mut().zip(floors) {
+        *w = *f + (*w - *f).max(0.0) * k;
+    }
+}
+
 /// Default UI font size; column default widths are defined at this size and
 /// scale linearly with `font_size`.
 pub(crate) const REF_FONT_SIZE: f32 = 14.0;
@@ -188,7 +210,7 @@ impl App {
         // subtracted here too — the table adds them on top of the widths.
         let phone_budget =
             (table_width_budget(viewport_w, scroll_bar_w) - table_gaps(ui, 4)).max(1.0);
-        let action_w = if phone {
+        let mut action_w = if phone {
             phone_action_w(phone_budget, fsz)
         } else {
             ACTION_COL_W
@@ -291,6 +313,19 @@ impl App {
                 widths[i] = (stretch_budget - other).max(min_name);
                 base_now = widths.iter().sum::<f32>() + action_w;
             }
+        }
+        // Still wider than the window (narrow desktop, stored widths, big
+        // font): shrink every data column and Actions proportionally toward
+        // their floors. The floors always fit desktop widths (NARROW_W = 760),
+        // so the table never needs a horizontal scrollbar.
+        if !phone && base_now > stretch_budget {
+            let mut wa: Vec<f32> = widths.iter().copied().chain([action_w]).collect();
+            let mut floors = vec![COL_MIN_W; cols.len()];
+            floors.push(ACTION_COL_W_MIN);
+            shrink_to_floors(&mut wa, &floors, base_now - stretch_budget);
+            widths.copy_from_slice(&wa[..cols.len()]);
+            action_w = wa[cols.len()];
+            base_now = widths.iter().sum::<f32>() + action_w;
         }
         if !phone
             && self.cfg.col_width(TableCol::Name).is_none()
@@ -398,7 +433,7 @@ impl App {
                 // Column::at_least must not exceed Column::exact, or egui_extras panics.
                 tb = tb.column(
                     Column::exact(action_w)
-                        .at_least(action_w.min(150.0))
+                        .at_least(action_w.min(ACTION_COL_W_MIN))
                         .clip(true),
                 ); // Actions
                 tb.header(30.0, |mut header| {
@@ -1184,6 +1219,25 @@ mod viewport_tests {
         let mut w2 = vec![379.0, 108.0, 93.0];
         shrink_scaled_extras(&mut w2, &bases, &stored, 200.0);
         assert_eq!(w2, vec![295.0, 108.0, 72.0]);
+    }
+
+    #[test]
+    fn desktop_columns_shrink_to_fit_before_scrolling() {
+        // 1084 px window (~985 pt viewport): stretch budget is 879.5 pt after
+        // gaps; fresh 14 pt defaults sum to 911 + 190 action = 1101.
+        let widths = [295.0, 104.0, 96.0, 84.0, 72.0, 72.0, 72.0, 116.0];
+        let mut wa: Vec<f32> = widths.iter().copied().chain([190.0]).collect();
+        let mut floors = vec![COL_MIN_W; widths.len()];
+        floors.push(ACTION_COL_W_MIN);
+        let over = 1101.0 - 879.5;
+        shrink_to_floors(&mut wa, &floors, over);
+        let total: f32 = wa.iter().sum();
+        assert!((total - 879.5).abs() < 0.01, "{total}");
+        for (w, f) in wa.iter().zip(&floors) {
+            assert!(*w >= *f - 0.001, "{w} < {f}");
+        }
+        // Floors fit the narrowest desktop width (NARROW_W 760 pt): 8*60 + 150.
+        assert!(floors.iter().sum::<f32>() <= 760.0 - 14.0 - 20.0 - 72.0);
     }
 
     #[test]
