@@ -8,6 +8,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Template `range` + `$raw` inputs.** `{{ range .Categories }}f[]={{.}}&{{end}}`
+  loops over a list with `.` as the item (used in 417 definitions; `{{ if
+  .Categories }}` empty-branch works), and a `$raw` search input is appended
+  as an already-built query fragment instead of `name=value`+encode. Audit
+  `tpl:range` block removed → **54 of 84 public definitions runnable**
+  (remaining: flaresolverr 25, certificates 2, base64decode/diacritics/login 1
+  each). Live `matrix`: 54 definitions, 38 answered, 505 rows, 27 s; the 16
+  failures are all site-side (6 × 403, 6 × TLS connect failure, 3 ×
+  unreachable host, 1 localhost).
+
 - **`re_replace` as a template function + per-path `inputs`.** `{{ re_replace
   .Keywords "\s+" "-" }}` now works in paths, selectors and text templates
   (regex args keep their backslash escapes; a bad pattern leaves the value
