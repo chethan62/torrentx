@@ -74,14 +74,25 @@ pub(crate) fn table_gaps(ui: &egui::Ui, ncols: usize) -> f32 {
 /// + 10 arrow).
 const PHONE_SIZE_W: f32 = 78.0;
 const PHONE_SEEDS_W: f32 = 74.0;
-const PHONE_REF_FONT: f32 = 14.0;
+
+/// Default (never-dragged) results column width scaled with the font size: the
+/// cell text grows with `font_size`, so the default widths follow or values
+/// like "23.23 GB" clip at larger fonts. User-dragged widths are kept as
+/// stored (explicit preference) and only clamped to the drag floor.
+fn default_col_width(base: f32, min: f32, fs: f32) -> f32 {
+    (base.max(min) * (fs / REF_FONT_SIZE).max(1.0)).round()
+}
+
+/// Default UI font size; column default widths are defined at this size and
+/// scale linearly with `font_size`.
+pub(crate) const REF_FONT_SIZE: f32 = 14.0;
 
 /// Width the action column gets at phone width. It gives up its own width
 /// before the data columns do: below ~326 pt three 32 pt buttons plus Name's
 /// floor no longer fit, and a clipped Actions header reads as a bug while a
 /// slightly tight icon row does not.
 fn phone_action_w(avail: f32, fs: f32) -> f32 {
-    let scale = (fs / PHONE_REF_FONT).max(1.0);
+    let scale = (fs / REF_FONT_SIZE).max(1.0);
     let data = (PHONE_SIZE_W + PHONE_SEEDS_W) * scale + COL_MIN_W; // size + seeds + Name's floor
     // ponytail: the 48 pt floor only engages below a ~262 pt window, and under
     // that the four widths exceed `avail` by up to 2 pt — the table clips
@@ -100,7 +111,7 @@ fn phone_action_w(avail: f32, fs: f32) -> f32 {
 /// column's `at_least` makes egui_extras panic (`min > max`) — which is exactly
 /// how the first attempt at this crashed at 412 pt.
 fn phone_col_widths(avail: f32, action_w: f32, fs: f32) -> (f32, f32, f32) {
-    let scale = (fs / PHONE_REF_FONT).max(1.0);
+    let scale = (fs / REF_FONT_SIZE).max(1.0);
     let mut size_w = (PHONE_SIZE_W * scale).round();
     let mut seeds_w = (PHONE_SEEDS_W * scale).round();
     // Narrow window at a large font: shrink the scaled data columns together
@@ -181,9 +192,11 @@ impl App {
         // built from them with `Column::exact`, and a wrapping ScrollArea scrolls
         // whatever does not fit. That is what makes a drag change one column and
         // nothing else: egui_extras' own handles would squeeze the remainder.
-        let sig = cols
-            .iter()
-            .fold(0u64, |h, c| h.wrapping_mul(31).wrapping_add(*c as u64 + 1));
+        // The font size is part of the signature: never-dragged default widths
+        // scale with it, so a font change has to rebuild `col_w`.
+        let sig = cols.iter().fold(fsz.to_bits() as u64, |h, c| {
+            h.wrapping_mul(31).wrapping_add(*c as u64 + 1)
+        });
         if self.ui.col_w_sig != Some(sig) || self.ui.col_w.len() != cols.len() {
             // Never below the floor: egui_extras builds a `min..=max` range from
             // exact+at_least and panics when a column's seed width is under it.
@@ -196,7 +209,7 @@ impl App {
                     self.cfg
                         .col_width(*c)
                         .map(|w| crate::config::clamp_col_width(c.label(), w))
-                        .unwrap_or(c.width().max(COL_MIN_W))
+                        .unwrap_or_else(|| default_col_width(c.width(), COL_MIN_W, fsz))
                 })
                 .collect();
             self.ui.col_w_sig = Some(sig);
@@ -1120,6 +1133,16 @@ mod viewport_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn desktop_default_columns_scale_with_font_size() {
+        assert_eq!(default_col_width(96.0, COL_MIN_W, 14.0), 96.0);
+        // 16 pt: Size 96 -> 110, Name 295 -> 337 ("23.23 GB" no longer clips).
+        assert_eq!(default_col_width(96.0, COL_MIN_W, 16.0), 110.0);
+        assert_eq!(default_col_width(295.0, COL_MIN_W, 16.0), 337.0);
+        // Smaller fonts keep the baseline default (never below it).
+        assert_eq!(default_col_width(96.0, COL_MIN_W, 12.0), 96.0);
     }
 
     #[test]
