@@ -214,6 +214,10 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table at compact desktop widths (< 950 pt, e.g. 850 px): shows the
+  four essential columns (Name, Size, Seeds, Actions) instead of squeezing
+  nine, so torrent titles are fully readable; 950 pt+ keeps the full column
+  set.
 - Results table (narrow desktop, e.g. 850 px): the shrink now uses per-column
   readable floors — Size 78 pt (monospace `1.86 GB` no longer clips to
   `1.86 …`), Seeds 74 pt, Tracker 56, Leech/Ratio 52, Health 64, Date 100 —
