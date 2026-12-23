@@ -712,8 +712,12 @@ impl App {
 
                 // Clamp selected index after filtering (page-local index space)
                 let page_n = self.page_slice(sorted).len();
+                let had_selection = self.ui.selected.is_some();
                 self.ui.selected = self.ui.selected.filter(|&i| i < page_n);
-                if self.ui.selected.is_none() {
+                let pick_loading = self.ui.pick.as_ref().is_some_and(|p| p.loading);
+                if self.ui.selected.is_none()
+                    && detail_needs_close(had_selection, self.ui.detail_open, pick_loading)
+                {
                     // The filter dropped the selected row: abandon its listing too.
                     self.close_detail();
                 }
@@ -1022,8 +1026,26 @@ fn queue_select_all(ui: &egui::Ui, id: egui::Id) {
     });
 }
 
+/// Whether a frame with no selected row should actually close the detail pane.
+/// Calling `close_detail` unconditionally while nothing was selected made it
+/// `wake_ui()` every frame — an idle 60 fps repaint loop.
+fn detail_needs_close(had_selection: bool, detail_open: bool, pick_loading: bool) -> bool {
+    had_selection || detail_open || pick_loading
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn idle_selection_does_not_close_detail_every_frame() {
+        // Nothing selected, pane closed, no listing: must not call close_detail
+        // (which wakes the UI and restarts the idle repaint loop).
+        assert!(!super::detail_needs_close(false, false, false));
+        // Dropped selection, open pane, or an active listing still close it.
+        assert!(super::detail_needs_close(true, false, false));
+        assert!(super::detail_needs_close(false, true, false));
+        assert!(super::detail_needs_close(false, false, true));
+    }
+
     use super::*;
 
     /// The button must never be narrower than its own label: `min_size` is a floor,
