@@ -685,10 +685,45 @@ fn flare_get(fs_url: &str, url: &str, timeout_secs: u64) -> Result<String, Strin
         .ok_or_else(|| "flaresolverr: missing solution.response".to_string())
 }
 
+/// GET the site root first so its session cookie is set, then the search URL
+/// with that cookie and a Referer — sites like vsthouse answer 403/302 to a
+/// cold search but 200 once primed.
+fn direct_get_primed(
+    prime_url: &str,
+    url: &str,
+    hdrs: &[(String, String)],
+    timeout_secs: u64,
+) -> Result<(u16, String), String> {
+    let jar = std::sync::Arc::new(reqwest::cookie::Jar::default());
+    let client = crate::client_builder()
+        .cookie_provider(jar)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let budget = std::time::Duration::from_secs(timeout_secs.clamp(1, 12));
+    let ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    let _ = client
+        .get(prime_url)
+        .timeout(budget)
+        .header("User-Agent", ua)
+        .send();
+    let mut req = client
+        .get(url)
+        .timeout(budget)
+        .header("User-Agent", ua)
+        .header("Referer", prime_url);
+    for (k, v) in hdrs {
+        req = req.header(k, v);
+    }
+    let resp = req.send().map_err(|e| e.to_string())?;
+    let status = resp.status().as_u16();
+    Ok((status, resp.text().map_err(|e| e.to_string())?))
+}
+
 fn fetch_once(
     def: &Yaml,
     id: &str,
     url: &str,
+    prime_url: &str,
     hdrs: &[(String, String)],
     timeout_secs: u64,
     fs_url: &str,
@@ -698,6 +733,13 @@ fn fetch_once(
         Ok((s, b)) => {
             let challenge = looks_like_challenge(&b);
             if !challenge && !needs_flaresolverr(def) {
+                if !prime_url.is_empty()
+                    && let Ok((ps, pb)) = direct_get_primed(prime_url, url, hdrs, timeout_secs)
+                    && (200..300).contains(&ps)
+                    && !looks_like_challenge(&pb)
+                {
+                    return Ok(pb);
+                }
                 return Err(format!("{id}: HTTP {s}"));
             }
             // A challenge page is solvable for any definition (magnetcat,
@@ -773,7 +815,8 @@ fn fetch_def(
             format!("{b}/{}", p.trim_start_matches('/'))
         };
         let url = append_inputs(def, url, &cfg, keywords, &cats, 0);
-        match fetch_once(def, id, &url, &hdrs, timeout_secs, fs_url) {
+        let prime = links.first().cloned().unwrap_or_default();
+        match fetch_once(def, id, &url, &prime, &hdrs, timeout_secs, fs_url) {
             Ok(body) => {
                 let base = if b.is_empty() {
                     links.first().cloned().unwrap_or_default()
@@ -1218,6 +1261,49 @@ search:
             "{:?}",
             rows[0].details
         );
+    }
+
+    #[test]
+    fn cold_403_is_retried_with_a_cookie_primed_session() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for c in l.incoming() {
+                let Ok(mut c) = c else { break };
+                let mut buf = [0u8; 8192];
+                let n = c.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = req.split_whitespace().nth(1).unwrap_or("").to_string();
+                if path == "/" {
+                    let _ = write!(
+                        c,
+                        "HTTP/1.1 200 OK\r\nSet-Cookie: sid=ok; Path=/\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi"
+                    );
+                } else if req.to_lowercase().contains("cookie: sid=ok") {
+                    let body = "<table><tr><td><a href=\"/t/1\">Primed Title</a></td></tr></table>";
+                    let _ = write!(
+                        c,
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                } else {
+                    let body = "<title>403 - Search from the site's pages</title>";
+                    let _ = write!(
+                        c,
+                        "HTTP/1.1 403 Forbidden\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                }
+            }
+        });
+        let def: Yaml = serde_saphyr::from_str(&format!(
+            "id: v\ntype: public\nlinks:\n  - {base}/\nsearch:\n  paths:\n    - path: search\n  inputs:\n    q: \"{{{{ .Keywords }}}}\"\n    m: load\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
+        ))
+        .unwrap();
+        let rows = fetch_def(&def, "v", "ubuntu", "All", 3, "").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Primed Title");
     }
 
     #[test]

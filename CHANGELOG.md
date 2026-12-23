@@ -8,6 +8,12 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann cookie-primed retry for cold searches.** A plain non-2xx (403 or
+  redirect to home) on a definition that is neither a Cloudflare challenge nor
+  FlareSolverr-marked is retried once with a session cookie: GET `links[0]`
+  first, then the search URL with that cookie jar and a Referer (`reqwest`
+  `cookies` feature). `vsthouse` went from `HTTP 403` to 1 row live.
+
 - **Cardigann link fallback reports the primary error.** When no link answers,
   the error is the first (primary) host's failure instead of the last mirror's
   — `1337x` without a solver now says `HTTP 403 Cloudflare challenge (set
