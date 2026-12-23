@@ -822,6 +822,13 @@ pub(crate) struct UiState {
     pub(crate) tab: crate::jackett::Tab,
     pub(crate) show_settings: bool,
     pub(crate) settings_page: SettingsPage,
+    /// (theme, accent, font_size bits) last pushed into egui's style. Pushing
+    /// the same visuals + widget theme every frame was re-registering the style
+    /// providers every repaint; skip when nothing that feeds them changed.
+    pub(crate) theme_applied: Option<(crate::themes::Theme, Option<[u8; 3]>, u32)>,
+    /// `finalize_results` (dedupe) ran for the settled search. Cleared when a
+    /// search starts/clears so the O(n) pass happens once, not every frame.
+    pub(crate) search_finalized: bool,
     /// Filters panel on a phone: `None` = auto (open on a desktop, folded away
     /// at phone width so the results table keeps the screen), `Some` = the
     /// user's own choice, kept while the window stays narrow.
@@ -934,6 +941,8 @@ impl Default for UiState {
             tab: crate::jackett::Tab::Search,
             show_settings: false,
             settings_page: SettingsPage::Connections,
+            theme_applied: None,
+            search_finalized: false,
             filters_open: None,
             key_vis: false,
             selected: None,
@@ -1389,6 +1398,7 @@ impl App {
         self.search.page = 0;
         self.ui.t_start = None;
         self.ui.t_done = None;
+        self.ui.search_finalized = false;
         self.search.epoch.fetch_add(1, Ordering::Relaxed);
         *lock_or_recover(&self.search.results) = Arc::new(vec![]);
         *lock_or_recover(&self.search.count) = 0;
@@ -1424,6 +1434,7 @@ impl App {
         self.ui.t_start = Some(Instant::now());
         self.ui.t_done = None;
         self.ui.notified = false;
+        self.ui.search_finalized = false;
         *lock_or_recover(&self.search.results) = Arc::new(vec![]);
         *lock_or_recover(&self.search.count) = 0;
         let generation = self.search.epoch.fetch_add(1, Ordering::Relaxed) + 1;
@@ -2146,7 +2157,16 @@ impl App {
         }
     }
 
-    pub(crate) fn apply_theme(&self, ctx: &egui::Context) {
+    pub(crate) fn apply_theme(&mut self, ctx: &egui::Context) {
+        let sig = (
+            self.cfg.theme.clone(),
+            self.cfg.accent,
+            self.cfg.font_size.to_bits(),
+        );
+        if self.ui.theme_applied.as_ref() == Some(&sig) {
+            return;
+        }
+        self.ui.theme_applied = Some(sig);
         load_cjk_fonts(ctx); // once (OnceLock inside)
         let p = &self.pal;
         let mut vis = if p.light {
