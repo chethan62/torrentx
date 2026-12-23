@@ -200,6 +200,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Results table: when the window cannot hold the font-scaled default widths,
+  the font's extra room is given back toward the unscaled 14 pt baseline
+  (proportionally, unstored columns only) before Name shrinks or the table
+  starts scrolling — so at 18 pt a 1300 px window keeps Actions visible with no
+  horizontal bar instead of clipping it.
 - Downloads table: the fixed column widths (Size, Progress + bar, State, ↓, ↑,
   ETA) now scale with `font_size` from the 14 pt baseline too (e.g. State 96 →
   110 pt, Progress 112 → 128 pt at 16 pt); the Actions pill column stays fixed

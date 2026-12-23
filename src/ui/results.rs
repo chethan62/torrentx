@@ -83,6 +83,30 @@ fn default_col_width(base: f32, min: f32, fs: f32) -> f32 {
     (base.max(min) * (fs / REF_FONT_SIZE).max(1.0)).round()
 }
 
+/// Give back the extra room `font_size` added to default column widths when the
+/// window cannot hold them: only the scaled part (width - base) of unstored
+/// columns yields, proportionally, so a narrow desktop window does not start
+/// scrolling and clipping Actions just because the font is larger. Stored
+/// (user-dragged) widths are never touched.
+fn shrink_scaled_extras(widths: &mut [f32], bases: &[f32], stored: &[bool], over: f32) {
+    let total_extra: f32 = widths
+        .iter()
+        .zip(bases)
+        .zip(stored)
+        .filter(|(_, stored)| !**stored)
+        .map(|((w, b), _)| (*w - *b).max(0.0))
+        .sum();
+    if total_extra <= 0.0 || over <= 0.0 {
+        return;
+    }
+    let k = ((total_extra - over) / total_extra).clamp(0.0, 1.0);
+    for ((w, b), stored) in widths.iter_mut().zip(bases).zip(stored) {
+        if !stored {
+            *w = *b + (*w - *b).max(0.0) * k;
+        }
+    }
+}
+
 /// Default UI font size; column default widths are defined at this size and
 /// scale linearly with `font_size`.
 pub(crate) const REF_FONT_SIZE: f32 = 14.0;
@@ -243,6 +267,17 @@ impl App {
         let table_extra = table_gaps(ui, cols.len() + 1); // data columns + Actions
         let stretch_budget = (budget - table_extra).max(1.0);
         let mut base_now: f32 = widths.iter().sum::<f32>() + action_w;
+        // Scaled defaults give back the font's extra room (toward the 14 pt
+        // baseline) before Name shrinks or the table starts scrolling.
+        if !phone && base_now > stretch_budget {
+            let bases: Vec<f32> = cols.iter().map(|c| c.width().max(COL_MIN_W)).collect();
+            let stored: Vec<bool> = cols
+                .iter()
+                .map(|c| self.cfg.col_width(*c).is_some())
+                .collect();
+            shrink_scaled_extras(&mut widths, &bases, &stored, base_now - stretch_budget);
+            base_now = widths.iter().sum::<f32>() + action_w;
+        }
         // Stored widths from an old config can add up to more than the window;
         // shrink Name (down to its own readable width) before letting the table
         // scroll horizontally and clip whole columns.
@@ -1133,6 +1168,22 @@ mod viewport_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn scaled_defaults_give_back_font_extra_before_overflow() {
+        let bases = [295.0, 84.0, 72.0];
+        let stored = [false, true, false];
+        // Extras: 84 (Name) + 0 (stored) + 21 = 105. Remove 40 -> 65 left.
+        let mut widths = vec![379.0, 108.0, 93.0];
+        shrink_scaled_extras(&mut widths, &bases, &stored, 40.0);
+        assert_eq!(widths[1], 108.0, "stored width must not change");
+        let extra_after = (widths[0] - 295.0) + (widths[2] - 72.0);
+        assert!((extra_after - 65.0).abs() < 0.01, "{extra_after}");
+        // More over-budget than extra: every unstored column drops to baseline.
+        let mut w2 = vec![379.0, 108.0, 93.0];
+        shrink_scaled_extras(&mut w2, &bases, &stored, 200.0);
+        assert_eq!(w2, vec![295.0, 108.0, 72.0]);
     }
 
     #[test]
