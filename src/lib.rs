@@ -515,13 +515,56 @@ pub(crate) fn svg_icon(ui: &mut egui::Ui, icon: SvgIcon, size: f32, color: Color
     ui.add(svg_image(icon, size, color));
 }
 
+/// Tinted, cached SVG bytes for `(icon, color)`: the icon's colour is baked
+/// into the SVG (hex fill/stroke, root opacity when translucent) and both the
+/// bytes and the colour-specific URI are leaked once per entry. Keeps repaint
+/// allocation-free instead of rebuilding `replace("currentColor", …)` + a new
+/// `Vec`/`Bytes` for every icon every frame; bounded by icon×colour combinations.
+fn tinted_svg(icon: SvgIcon, color: Color32) -> (&'static str, &'static [u8]) {
+    type Key = (SvgIcon, Color32);
+    type Entry = (&'static str, &'static [u8]);
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<Key, Entry>>> =
+        std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let mut map = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(entry) = map.get(&(icon, color)) {
+        return *entry;
+    }
+    let name = icon
+        .uri()
+        .strip_prefix("bytes://tx/")
+        .unwrap_or("icon")
+        .strip_suffix(".svg")
+        .unwrap_or("icon");
+    let uri: &'static str = Box::leak(
+        format!(
+            "bytes://tx/tinted/{name}-{:02x}{:02x}{:02x}{:02x}.svg",
+            color.r(),
+            color.g(),
+            color.b(),
+            color.a()
+        )
+        .into_boxed_str(),
+    );
+    let hex = format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b());
+    let mut svg = icon.svg().replace("currentColor", &hex);
+    if color.a() < 255 {
+        svg = svg.replacen(
+            "<svg ",
+            &format!("<svg opacity=\"{:.3}\" ", color.a() as f32 / 255.0),
+            1,
+        );
+    }
+    let bytes: &'static [u8] = Box::leak(svg.into_bytes().into_boxed_slice());
+    map.insert((icon, color), (uri, bytes));
+    (uri, bytes)
+}
+
 /// Returns an egui::Image widget for an SVG icon (tinted, sized). Usable
 /// inside `Button::new(...)` or `ui.add(...)`.
 pub(crate) fn svg_image(icon: SvgIcon, size: f32, color: Color32) -> egui::Image<'static> {
-    let svg_white = icon.svg().replace("currentColor", "#fff");
-    egui::Image::from_bytes(icon.uri(), svg_white.into_bytes())
-        .tint(color)
-        .fit_to_exact_size(egui::vec2(size, size))
+    let (uri, bytes) = tinted_svg(icon, color);
+    egui::Image::from_bytes(uri, bytes).fit_to_exact_size(egui::vec2(size, size))
 }
 
 /// A high-quality vector checkbox — drawn with the Painter (rounded rect +
@@ -1726,6 +1769,30 @@ mod tests {
         csv_esc, csv_safe, desktop_entry, next_visible, panic_report, safe_scheme,
         should_start_hidden, viewport_for,
     };
+
+    #[test]
+    fn tinted_icon_cache_is_stable_and_colour_specific() {
+        use super::{SvgIcon, tinted_svg};
+        use eframe::egui::Color32;
+        let (u1, b1) = tinted_svg(SvgIcon::Magnet, Color32::from_rgb(0x11, 0x22, 0x33));
+        let (u2, b2) = tinted_svg(SvgIcon::Magnet, Color32::from_rgb(0x11, 0x22, 0x33));
+        assert!(
+            std::ptr::eq(u1, u2),
+            "repeated tinted icon reuses cached URI"
+        );
+        assert!(
+            std::ptr::eq(b1, b2),
+            "repeated tinted icon reuses cached bytes"
+        );
+        let (u3, b3) = tinted_svg(
+            SvgIcon::Magnet,
+            Color32::from_rgba_unmultiplied(0x11, 0x22, 0x33, 128),
+        );
+        assert_ne!(u1, u3, "alpha variant has its own URI");
+        let s1 = std::str::from_utf8(b1).unwrap();
+        assert!(s1.contains("#112233") && !s1.contains("currentColor"));
+        assert!(std::str::from_utf8(b3).unwrap().contains("opacity="));
+    }
 
     #[test]
     fn csv_esc_quotes_and_doubles_embedded_quotes() {
