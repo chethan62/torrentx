@@ -18,11 +18,13 @@ fn cell_rect(ui: &egui::Ui) -> egui::Rect {
     r
 }
 
-/// Width of the trailing Actions column (5 icon buttons + gaps).
-const ACTION_COL_W: f32 = 190.0;
+/// Width of the trailing Actions column: 5 × 32 pt buttons + 4 × 8 pt gaps +
+/// 10 pt pad on each side (was 190, which clipped the Info button into the
+/// column separator).
+const ACTION_COL_W: f32 = 210.0;
 /// Narrowest the Actions column may compress to before a horizontal bar would
 /// be preferred (matches the column's own `at_least` floor).
-const ACTION_COL_W_MIN: f32 = 150.0;
+const ACTION_COL_W_MIN: f32 = 202.0;
 /// Phone width: the row drops Copy and Detail (a tap on the row opens the
 /// panel), so three buttons fit in this instead of five.
 const ACTION_COL_W_PHONE: f32 = 124.0;
@@ -1311,6 +1313,16 @@ mod viewport_tests {
     }
 
     #[test]
+    fn action_column_fits_all_five_buttons_with_padding() {
+        let needed = 5.0 * 32.0 + 4.0 * crate::ui::SP3 + crate::ui::CELL_PAD_X;
+        let wide = std::hint::black_box(ACTION_COL_W);
+        let min = std::hint::black_box(ACTION_COL_W_MIN);
+        assert!(wide >= needed, "wide {wide} < {needed}");
+        assert!(min >= needed, "min {min} < {needed}");
+        assert!(wide >= min);
+    }
+
+    #[test]
     fn fullscreen_stretches_stored_widths_to_fill() {
         // 1920 px window with the user's stored widths (font 16): the row used
         // to stop at ~1045 pt, leaving a third of the screen empty.
@@ -1398,20 +1410,21 @@ mod viewport_tests {
     #[test]
     fn desktop_columns_shrink_to_fit_before_scrolling() {
         // 1084 px window (~985 pt viewport): stretch budget is 879.5 pt after
-        // gaps; fresh 14 pt defaults sum to 911 + 190 action = 1101.
+        // gaps; fresh 14 pt defaults sum to 911 + 210 action = 1121.
         let widths = [295.0, 104.0, 96.0, 84.0, 72.0, 72.0, 72.0, 116.0];
-        let mut wa: Vec<f32> = widths.iter().copied().chain([190.0]).collect();
+        let mut wa: Vec<f32> = widths.iter().copied().chain([ACTION_COL_W]).collect();
         let mut floors = vec![COL_MIN_W; widths.len()];
         floors.push(ACTION_COL_W_MIN);
-        let over = 1101.0 - 879.5;
+        let over = 1121.0 - 879.5;
         shrink_to_floors(&mut wa, &floors, over);
         let total: f32 = wa.iter().sum();
         assert!((total - 879.5).abs() < 0.01, "{total}");
         for (w, f) in wa.iter().zip(&floors) {
             assert!(*w >= *f - 0.001, "{w} < {f}");
         }
-        // Floors fit the narrowest desktop width (NARROW_W 760 pt): 8*60 + 150.
-        assert!(floors.iter().sum::<f32>() <= 760.0 - 14.0 - 20.0 - 72.0);
+        // Floors fit at the compact/desktop threshold (950 pt); below that the
+        // table switches to the 4-column compact layout.
+        assert!(floors.iter().sum::<f32>() <= 950.0 - 14.0 - 20.0 - 72.0);
     }
 
     #[test]

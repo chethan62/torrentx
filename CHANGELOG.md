@@ -228,6 +228,9 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Actions column width raised 190 → 210 pt (desktop) and its floor 150 → 202
+  pt: five 32 pt buttons + gaps + padding now fit, so the leftmost Info/details
+  button no longer overlaps the column separator line at fullscreen/any width.
 - Titles from upstream feeds are cleaned before display: double-encoded UTF-8
   (`PortuguÃªs`, The Pirate Bay via Jackett) is repaired and literal HTML
   entities (`&eacute;`, `&atilde;`) are decoded, at the single `fetch_rows`
