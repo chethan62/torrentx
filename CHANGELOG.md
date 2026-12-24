@@ -228,6 +228,13 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Row text pass: cell labels now reuse cached `Arc<Galley>`s keyed by
+  (text, font, colour, width, wrap, alignment, ppp) instead of rebuilding
+  `RichText` + `LayoutJob` (a `String` allocation per label per frame);
+  numeric/size/date/tracker/ratio text formats into a 128-byte stack buffer,
+  and Tracker/Ratio tooltips format only while hovered. Controlled 50-step
+  scroll benchmark on the debug build: 23.1 → 12.3 → **7.6 ticks/step**
+  (~67% below baseline; ~38% below the icon cache alone).
 - Scroll/repaint cost cut ~47% in a controlled 50-step scroll benchmark
   (23.1 → 12.3 CPU ticks/step, debug build): SVG icons are tinted once into a
   `(icon, color)` cache with colour-baked static SVG bytes/URIs, instead of

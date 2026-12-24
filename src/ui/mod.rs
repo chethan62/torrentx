@@ -135,7 +135,9 @@ pub(crate) const PANEL_MARGIN_X: i8 = 12;
 
 // Re-export the shared cell renderer so `search.rs` (and any submodule) can
 // reach it via `use super::*;`.
-pub(crate) use widgets::{band_inner, draw_cell_content, segment, switch, switch_row};
+pub(crate) use widgets::{
+    band_inner, cached_label, draw_cell_content, segment, switch, switch_row,
+};
 
 // ─── The frame: `eframe::App::ui` ─────────────────────────────────────────
 use std::sync::atomic::Ordering;
