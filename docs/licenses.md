@@ -16,6 +16,14 @@ Paths below are relative to the repo root, and to the same directory inside the 
 | `NotoSansCJK*-subset.otf` (modified Noto CJK subsets) | OFL-1.1 | `NotoSansCJKjp-subset.LICENSE.txt` |
 | `icons/*.svg` (Lucide 1.61.0) | ISC | `Lucide.ISC.LICENSE.txt` |
 
+## Runtime-fetched definitions (not bundled)
+
+The Cardigann indexer YAMLs are GPL-2.0 content from
+[Jackett](https://github.com/Jackett/Jackett). TorrentX never ships or redistributes them — they are
+downloaded on demand to the user's cache directory (`~/.local/share/cardigann/definitions` or
+`CARDIGANN_DIR`), where they remain GPL-2.0. The MIT/Apache-2.0 grant above covers only TorrentX's
+own code.
+
 ## Bundled icons
 
 `assets/icons/*.svg` are [Lucide](https://lucide.dev) glyphs (ISC licence, © Lucide Contributors),
