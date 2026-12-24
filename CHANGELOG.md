@@ -228,6 +228,11 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- Scroll/repaint cost cut ~47% in a controlled 50-step scroll benchmark
+  (23.1 → 12.3 CPU ticks/step, debug build): SVG icons are tinted once into a
+  `(icon, color)` cache with colour-baked static SVG bytes/URIs, instead of
+  rebuilding `replace("currentColor", …)` + `Bytes` allocations for every icon
+  on every frame.
 - Actions column width raised 190 → 210 pt (desktop) and its floor 150 → 202
   pt: five 32 pt buttons + gaps + padding now fit, so the leftmost Info/details
   button no longer overlaps the column separator line at fullscreen/any width.
