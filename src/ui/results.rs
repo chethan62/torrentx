@@ -941,28 +941,24 @@ impl App {
                                         }
                                         ui.add_space(SP2);
                                     }
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(&r.title)
-                                                .font(FontId::proportional(fsz))
-                                                .color(if is_sel { pal.accent } else { pal.text }),
-                                        )
-                                        .truncate(),
+                                    cached_label(
+                                        ui,
+                                        &r.title,
+                                        FontId::proportional(fsz),
+                                        if is_sel { pal.accent } else { pal.text },
+                                        false,
+                                        true,
                                     );
                                 });
                                 if rh >= 40.0 {
                                     let cat = r.category_desc.as_deref().unwrap_or("Other");
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(cat)
-                                                // Category sub-label: fs - 2.5 put it
-                                                // at 11.5 px at the default size, the
-                                                // smallest text on the screen for a
-                                                // value people actually read.
-                                                .font(FontId::proportional(fsz - 1.5))
-                                                .color(cat_col(cat)),
-                                        )
-                                        .truncate(),
+                                    cached_label(
+                                        ui,
+                                        cat,
+                                        FontId::proportional(fsz - 1.5),
+                                        cat_col(cat),
+                                        false,
+                                        true,
                                     );
                                 }
                             }

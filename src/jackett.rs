@@ -305,7 +305,7 @@ pub(crate) fn fmt_size(b: u64) -> String {
     }
 }
 
-pub(crate) fn time_ago(s: &str) -> String {
+pub(crate) fn time_ago_into(s: &str, out: &mut impl std::fmt::Write) {
     if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s)
         // Jackett's torznab pubDate is RFC 2822 ("Tue, 07 May 2024 10:20:30
         // +0000"); without this the RSS list printed the chopped "Tue, 07 Ma".
@@ -316,17 +316,24 @@ pub(crate) fn time_ago(s: &str) -> String {
             .signed_duration_since(dt.with_timezone(&chrono::Utc))
             .num_seconds()
             .max(0);
-        return if secs < 3600 {
-            format!("{}m ago", secs / 60)
+        if secs < 3600 {
+            let _ = write!(out, "{}m ago", secs / 60);
         } else if secs < 86400 {
-            format!("{}h ago", secs / 3600)
+            let _ = write!(out, "{}h ago", secs / 3600);
         } else if secs < 604800 {
-            format!("{}d ago", secs / 86400)
+            let _ = write!(out, "{}d ago", secs / 86400);
         } else {
-            dt.format("%Y-%m-%d").to_string()
-        };
+            let _ = write!(out, "{}", dt.format("%Y-%m-%d"));
+        }
+        return;
     }
-    s.get(..10).unwrap_or("?").to_string()
+    let _ = out.write_str(s.get(..10).unwrap_or("?"));
+}
+
+pub(crate) fn time_ago(s: &str) -> String {
+    let mut out = String::new();
+    time_ago_into(s, &mut out);
+    out
 }
 
 pub(crate) fn pub_year(s: &str) -> u32 {
