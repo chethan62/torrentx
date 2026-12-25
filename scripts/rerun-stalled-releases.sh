@@ -5,13 +5,16 @@
 #
 # `check-release` already refuses to call such a release done, and `bump-cask`
 # waits for it — so the only missing piece is somebody pressing the button. This
-# presses it once, automatically.
+# does it automatically, attempt after attempt, until a runner lands (up to 10
+# attempts, capped per run).
 #
 # Scope is deliberately narrow:
 #   * only release.yml runs,
 #   * only a job that was CANCELLED WITH ZERO STEPS (a real build failure is not
 #     a flake and must not be retried into looking green),
-#   * only the run's first attempt, so a flake on the retry stops here and shouts
+#   * attempts up to 10 (the same cap as the CI macOS retry): a runner-less
+#     cancellation repeats every 15-minute queue window, so keep pressing until
+#     a runner lands; attempt 10 is the last one and then it stops and shouts
 #     instead of looping,
 #   * only runs from the last two days, so history is not churned.
 #
@@ -24,7 +27,7 @@ dry="${DRY_RUN:-0}"
 
 runs=$(gh api "repos/$repo/actions/workflows/$workflow/runs?per_page=20")
 
-# Candidates: finished, not green, first attempt, recent.
+# Candidates: finished, not green, attempt < 10, recent.
 candidates=$(printf '%s' "$runs" | python3 -c '
 import json, sys
 from datetime import datetime, timedelta, timezone
@@ -35,7 +38,7 @@ for r in json.load(sys.stdin)["workflow_runs"]:
         continue
     if r["conclusion"] not in ("failure", "cancelled"):
         continue
-    if r["run_attempt"] != 1:
+    if r["run_attempt"] >= 10:
         continue
     created = datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
     if created < cutoff:

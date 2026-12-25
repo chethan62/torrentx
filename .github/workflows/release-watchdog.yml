@@ -2,9 +2,9 @@ name: release watchdog
 
 # A release run can lose a runner to the queue: the job is assigned, no step runs,
 # and the job is cancelled at 15 minutes. `check-release` catches the resulting
-# incomplete release, but a human still has to press re-run. This presses it once
-# (the script refuses anything past its first attempt, so a repeat flake shouts
-# instead of looping).
+# incomplete release, but a human still has to press re-run. This presses it
+# until a runner lands (up to 10 attempts, like the CI macOS retry; past that
+# cap it stops and shouts instead of looping).
 #
 # Two triggers, one script:
 #   * `workflow_run` — the instant path. The same job cannot live inside the

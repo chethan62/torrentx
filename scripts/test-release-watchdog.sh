@@ -9,9 +9,10 @@
 #
 #   ok1  cancelled, attempt 1, a job with ZERO steps      -> re-run
 #   ok2  cancelled, attempt 1, one of two jobs stalled    -> re-run
+#   ok3  cancelled, attempt 2 (still under the cap of 10) -> re-run
 #   no1  cancelled, but the cancelled job DID run steps   -> no
 #   no2  failure with steps (a real build error)          -> no
-#   no3  cancelled, attempt 2 (already retried once)      -> no
+#   no3  cancelled, attempt 10 (cap reached)              -> no
 #   no4  success                                          -> no
 #   no5  right shape but 5 days old                       -> no
 #   no6  still running                                    -> no
@@ -38,6 +39,7 @@ RUNS = [
     {"id": 2003, "status": "completed", "conclusion": "cancelled", "run_attempt": 2, "created_at": recent},
     {"id": 2004, "status": "completed", "conclusion": "success",   "run_attempt": 1, "created_at": recent},
     {"id": 2005, "status": "completed", "conclusion": "cancelled", "run_attempt": 1, "created_at": old},
+    {"id": 2006, "status": "completed", "conclusion": "failure",   "run_attempt": 10, "created_at": recent},
     {"id": 3001, "status": "in_progress", "conclusion": None,      "run_attempt": 1, "created_at": recent},
 ]
 STALLED = {"name": "macOS app + .dmg", "conclusion": "cancelled", "steps": []}
@@ -50,6 +52,7 @@ JOBS = {
     2003: [STALLED],
     2004: [{"name": "build", "conclusion": "success", "steps": [{"name": "cargo build"}]}],
     2005: [STALLED],
+    2006: [STALLED],
 }
 
 # FIXTURE=quiet: nothing stalled at all, one real failure and one success.
@@ -71,22 +74,24 @@ chmod +x "$STUB/gh"
 
 run() { PATH="$STUB:$PATH" "$@"; }
 
-# 1. Dry run lists the two stalled runs and nothing else.
+# 1. Dry run lists the three stalled runs and nothing else.
 out=$(run env DRY_RUN=1 ./scripts/rerun-stalled-releases.sh)
-[ "$(printf '%s\n' "$out" | grep -c 'would re-run')" = 2 ] \
-    || { echo "watchdog: dry run found $(printf '%s\n' "$out" | grep -c 'would re-run') candidates, expected 2" >&2; echo "$out" >&2; exit 1; }
+[ "$(printf '%s\n' "$out" | grep -c 'would re-run')" = 3 ] \
+    || { echo "watchdog: dry run found $(printf '%s\n' "$out" | grep -c 'would re-run') candidates, expected 3" >&2; echo "$out" >&2; exit 1; }
 printf '%s\n' "$out" | grep -q 'would re-run 1001' \
     || { echo "watchdog: 1001 (cancelled, zero steps) not chosen" >&2; exit 1; }
 printf '%s\n' "$out" | grep -q 'would re-run 1002' \
     || { echo "watchdog: 1002 (one stalled job of two) not chosen" >&2; exit 1; }
-for id in 2001 2002 2003 2004 2005 3001; do
+printf '%s\n' "$out" | grep -q 'would re-run 2003' \
+    || { echo "watchdog: 2003 (stalled retry under the cap) not chosen" >&2; exit 1; }
+for id in 2001 2002 2004 2005 2006 3001; do
     ! printf '%s\n' "$out" | grep -q "would re-run $id" \
         || { echo "watchdog: $id must not be re-run" >&2; exit 1; }
 done
 
 # 2. The real path re-runs exactly those two, in order.
 out=$(run ./scripts/rerun-stalled-releases.sh)
-[ "$(printf '%s\n' "$out" | grep '^RERUN' | tr '\n' ' ')" = "RERUN 1001 RERUN 1002 " ] \
+[ "$(printf '%s\n' "$out" | grep '^RERUN' | tr '\n' ' ')" = "RERUN 1001 RERUN 1002 RERUN 2003 " ] \
     || { echo "watchdog: unexpected re-runs: $(printf '%s\n' "$out" | grep '^RERUN' | tr '\n' ' ')" >&2; exit 1; }
 
 # 3. A quiet day says so instead of succeeding silently.
@@ -96,4 +101,4 @@ printf '%s\n' "$out" | grep -q 'nothing stalled' \
 ! printf '%s\n' "$out" | grep -q '^RERUN' \
     || { echo "watchdog: re-ran something on a quiet day" >&2; exit 1; }
 
-echo "watchdog: ok — 2 of 8 stalling shapes re-run, a real failure never is"
+echo "watchdog: ok — 3 of 9 stalling shapes re-run, a real failure or attempt-10 run never is"
