@@ -8,6 +8,15 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Cardigann results stream in per definition.** The `cardigann` source now
+  drives `cardigann_search_stream` through the C ABI: each definition's rows
+  are appended and the UI woken as they land (fast sites paint immediately
+  instead of waiting for the slow FlareSolverr-backed ones), and a failed
+  definition is listed by name (`cardigann/<id>`) while the rest of the source
+  still succeeds. The `cardigann-rs` pin moves to `ca874af`, which also brings
+  structural `:has()` row selectors (rutor), `.Query.Q` in search templates
+  and solver fallback on direct fetch errors.
+
 - **Cardigann adapter drives the C ABI.** `src/cardigann.rs` now calls the
   `cardigann-rs` `extern "C"` surface (`cardigann_client_new`/`search`/
   `search_all`/`audit`/`sync`/`add_link`/`string_free`, JSON rows) instead of

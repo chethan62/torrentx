@@ -1542,7 +1542,38 @@ fn fetch_into(
     idx: &str,
     results: &Arc<Mutex<Arc<Vec<TorrentResult>>>>,
     count: &Arc<Mutex<usize>>,
+    failed: &Arc<Mutex<Vec<(String, String)>>>,
 ) -> Result<usize, String> {
+    // The Cardigann source streams per definition: each site's rows append as
+    // soon as they land (the slow solver-backed sites no longer hold back the
+    // fast ones), and a failed definition is reported by name while the rest
+    // of the source still succeeds.
+    if idx == "cardigann" {
+        let (total, defs_failed) = crate::cardigann::search_all_stream(
+            &ctx.query,
+            &ctx.cat,
+            ctx.timeout,
+            &mut |mut rows| {
+                for r in &mut rows {
+                    normalize_result(r);
+                }
+                append_results(results, count, rows, ctx.dedupe);
+                crate::wake_ui();
+            },
+        )?;
+        let first_err = defs_failed.first().map(|(d, w)| format!("{d}: {w}"));
+        for (def, why) in &defs_failed {
+            let name = format!("cardigann/{def}");
+            let mut f = lock_or_recover(failed);
+            if !f.iter().any(|(i, _)| i == &name) {
+                f.push((name, scrub_indexer_error(why)));
+            }
+        }
+        if total == 0 && !defs_failed.is_empty() {
+            return Err(first_err.unwrap_or_else(|| "cardigann: every definition failed".into()));
+        }
+        return Ok(total);
+    }
     let rows = fetch_rows(ctx, idx)?;
     let n = rows.len();
     append_results(results, count, rows, ctx.dedupe);
@@ -1635,7 +1666,7 @@ pub(crate) fn start_search(
         if targets.len() <= 1 {
             let idx = targets.first().map(String::as_str).unwrap_or("all");
             let t0 = std::time::Instant::now();
-            let r = fetch_into(&ctx, idx, &results, &count);
+            let r = fetch_into(&ctx, idx, &results, &count, &failed);
             record_source(
                 &per_source,
                 &to_disable,
@@ -1689,9 +1720,10 @@ pub(crate) fn start_search(
             let results = Arc::clone(&results);
             let count = Arc::clone(&count);
             let answered = Arc::clone(&answered);
+            let failed = Arc::clone(&failed);
             handles.push(thread::spawn(move || {
                 let t0 = std::time::Instant::now();
-                let r = fetch_into(&ctx, &idx, &results, &count);
+                let r = fetch_into(&ctx, &idx, &results, &count, &failed);
                 let ms = t0.elapsed().as_millis() as u64;
                 answered.fetch_add(1, Ordering::Relaxed);
                 crate::wake_ui();
@@ -2623,7 +2655,8 @@ mod tests {
         };
         let results = Arc::new(Mutex::new(Arc::new(vec![])));
         let count = Arc::new(Mutex::new(0usize));
-        let err = fetch_into(&ctx, "alpha", &results, &count).unwrap_err();
+        let failed = Arc::new(Mutex::new(vec![]));
+        let err = fetch_into(&ctx, "alpha", &results, &count, &failed).unwrap_err();
 
         assert!(err.contains("Unexpected response from Jackett"), "{err}");
         assert!(!err.contains("SECRETKEY123"), "the API key leaked: {err}");
@@ -2750,8 +2783,9 @@ mod tests {
         };
         let results = Arc::new(Mutex::new(Arc::new(vec![])));
         let count = Arc::new(Mutex::new(0usize));
-        fetch_into(&ctx, "alpha", &results, &count).unwrap();
-        fetch_into(&ctx, "beta", &results, &count).unwrap();
+        let failed = Arc::new(Mutex::new(vec![]));
+        fetch_into(&ctx, "alpha", &results, &count, &failed).unwrap();
+        fetch_into(&ctx, "beta", &results, &count, &failed).unwrap();
 
         let rows = (**lock_or_recover(&results)).clone();
         assert_eq!(rows.len(), 1, "one torrent → one row");
