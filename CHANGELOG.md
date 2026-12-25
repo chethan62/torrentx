@@ -4,7 +4,7 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [18.17.0] — 2026-12-25
 
 ### Added
 
@@ -1872,6 +1872,7 @@ versions follow [SemVer](https://semver.org/).
 - First public release: Jackett/Torznab search, 19 themes, filters, sorting,
   favorites, RSS feeds, batch magnets, CSV export, tray, update checker
 
+[18.17.0]: https://github.com/chethan62/torrentx/releases/tag/v18.17.0
 [18.16.0]: https://github.com/chethan62/torrentx/releases/tag/v18.16.0
 [18.15.0]: https://github.com/chethan62/torrentx/releases/tag/v18.15.0
 [18.14.0]: https://github.com/chethan62/torrentx/releases/tag/v18.14.0

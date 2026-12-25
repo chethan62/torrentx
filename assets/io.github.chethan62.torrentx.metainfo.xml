@@ -45,6 +45,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.17.0" date="2026-12-25">
+      <description>
+        <p>New Settings → Cardigann page: every public definition&#x27;s settings are editable inside TorrentX (text, password, checkbox, select inputs with per-field and whole-definition reset), saved as per-definition overrides in config.json.</p>
+        <p>Per-definition enable/disable for the cardigann source, and a custom definition YAML editor: validate and save your own Cardigann definitions (id must match the file id, type: public) without touching the engine&#x27;s definitions directory by hand.</p>
+      </description>
+    </release>
     <release version="18.16.0" date="2026-12-25">
       <description>
         <p>Cardigann search now streams: the cardigann source appends each site's rows as they land instead of waiting for the slowest definition, and lists failed definitions by name (cardigann/&lt;id&gt;) while the rest of the source succeeds.</p>

@@ -1,3 +1,12 @@
+- semver: 18.17.0-1
+  date: 2026-12-25T00:00:00Z
+  packager: "chethan62 <chethan62@users.noreply.github.com>"
+  deb:
+    urgency: medium
+    distributions: [unstable]
+  changes:
+    - note: "**Per-definition enable/disable and custom YAML definitions** in\nSettings → Cardigann: an `Enabled` checkbox per definition (excluded\nids live in `config.json` `cardigann_disabled` and go to the engine\nvia the new `cardigann_set_disabled` ABI; single-id search still runs\nthem), and a custom-definition editor that validates (`id:` must match\nthe file id, `type: public`) and saves YAML under\n`~/.config/torrentx/custom-definitions/<id>.yml`, copied into the\nengine's definitions dir on every client build. `cardigann-rs` pin →\n`07ab0c3`."
+    - note: "**Settings → Cardigann page.** Every public definition's `settings:`\ninputs are editable inside TorrentX (text, password, checkbox, select,\ninfo) and saved as per-definition overrides in `config.json`\n(`cardigann_config`, `def_id -> key -> value`); extra base links for a\ndefinition are editable on the same page (`cardigann_links`). The page\nloads the catalogue from the engine's new `cardigann_definitions` ABI\ncall and passes overrides with `cardigann_set_config`; the\n`cardigann-rs` pin moves to `3a966ba` (per-definition settings\noverrides + definitions metadata)."
 - semver: 18.16.0-1
   date: 2026-12-25T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
