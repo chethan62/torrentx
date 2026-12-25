@@ -46,6 +46,20 @@ fn label_w(ctx: &egui::Context, fs: f32, s: &str) -> f32 {
     })
 }
 
+/// Where the Indexers popup launches: anchored directly below the chip that
+/// opened it, clamped inside the window and given the remaining height so it
+/// scrolls instead of covering the app header/title or running off-screen.
+/// Returns `(position, width, max_height)`.
+fn indexer_popup_place(anchor: egui::Rect, screen: egui::Rect) -> (egui::Pos2, f32, f32) {
+    let width = 360.0_f32.min((screen.width() - 2.0 * SP4).max(260.0));
+    let min_x = screen.left() + SP4;
+    let max_x = (screen.right() - width - SP4).max(min_x);
+    let x = anchor.left().clamp(min_x, max_x);
+    let y = (anchor.bottom() + SP2).min((screen.bottom() - 160.0).max(screen.top() + SP4));
+    let max_h = (screen.bottom() - y - SP4).max(180.0);
+    (egui::pos2(x, y), width, max_h)
+}
+
 impl App {
     pub(crate) fn draw_search(
         &mut self,
@@ -400,13 +414,11 @@ impl App {
                 ))
                 .corner_radius(R_MD)
                 .min_size(Vec2::new(0.0, ROW2_H));
-            if ui
-                .add(btn)
-                .on_hover_text(
-                    "Enable or disable indexers, add one in Jackett, browse the catalogue",
-                )
-                .clicked()
-            {
+            let resp = ui.add(btn).on_hover_text(
+                "Enable or disable indexers, add one in Jackett, browse the catalogue",
+            );
+            let anchor = resp.rect;
+            if resp.clicked() {
                 self.net.idx_open = !self.net.idx_open;
                 // A picker that shows yesterday's indexers is worse than a slow
                 // one: re-ask when the cached list is older than the tolerance
@@ -421,12 +433,16 @@ impl App {
             let mut open = self.net.idx_open;
             let mut esc = false;
             if open {
+                let (pos, popup_w, max_h) = indexer_popup_place(anchor, ui.ctx().content_rect());
                 egui::Window::new("Indexers")
                     .id(egui::Id::unique("idx_win"))
                     .open(&mut open)
                     .collapsible(false)
                     .resizable(false)
-                    .default_width(260.0)
+                    .fixed_pos(pos)
+                    .default_width(popup_w)
+                    .max_height(max_h)
+                    .scroll([false, true])
                     .show(ui.ctx(), |ui| {
                         // Esc closes this before it reaches "clear search":
                         // it is the topmost surface while it is open.
@@ -1035,6 +1051,23 @@ fn detail_needs_close(had_selection: bool, detail_open: bool, pick_loading: bool
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn indexers_popup_opens_below_its_button_and_stays_on_screen() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(850.0, 1052.0));
+        let anchor = egui::Rect::from_min_size(egui::pos2(410.0, 165.0), egui::vec2(110.0, 32.0));
+        let (pos, w, h) = super::indexer_popup_place(anchor, screen);
+        assert_eq!(pos.y, anchor.bottom() + super::SP2);
+        assert!(pos.x >= screen.left() + super::SP4);
+        assert!(pos.x + w <= screen.right() - super::SP4 + 0.01);
+        assert!((260.0..=360.0).contains(&w));
+        assert!(pos.y + h <= screen.bottom() + 0.01 && h >= 180.0);
+        // A chip near the right edge pulls the popup left instead of clipping.
+        let right_anchor =
+            egui::Rect::from_min_size(egui::pos2(780.0, 165.0), egui::vec2(40.0, 32.0));
+        let (rp, rw, _) = super::indexer_popup_place(right_anchor, screen);
+        assert!(rp.x + rw <= screen.right() - super::SP4 + 0.01);
+    }
+
     #[test]
     fn idle_selection_does_not_close_detail_every_frame() {
         // Nothing selected, pane closed, no listing: must not call close_detail
