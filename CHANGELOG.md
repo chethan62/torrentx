@@ -237,6 +237,12 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- **Indexers popup anchors below its button:** the chip's window now launches
+  directly under the `Indexers n/m` chip, clamped inside the window (width
+  260–360 pt, remaining height with vertical scroll) instead of opening at
+  egui's default top-left and covering the app header/version; verified at
+  850×1052 Light theme.
+
 - **Accessibility (UI UX Pro Max checklist):** text and semantic colours now
   clear WCAG AA 4.5:1 on every surface they are painted on (window bg, panel,
   input/surface2, striped rows) instead of only on `bg`; fixed seed-band and
