@@ -25,6 +25,13 @@ versions follow [SemVer](https://semver.org/).
   `cardigann_set_config`; the `cardigann-rs` pin moves to `3a966ba`
   (per-definition settings overrides + definitions metadata).
 
+### Fixed
+
+- Custom-YAML materialization only touches TorrentX's own definitions dir, so
+  an explicit engine dir (tests/embedders) is left untouched — this race made
+  the streaming test flake in CI (`failed` picked up a concurrently saved
+  custom definition).
+
 ## [18.16.0] — 2026-12-25
 
 ### Added

@@ -150,8 +150,15 @@ pub(crate) fn delete_custom(id: &str) -> Result<(), String> {
 impl Handle {
     fn new(timeout_secs: u64, dir: Option<PathBuf>) -> Result<Self, String> {
         let cfg_file = crate::config::load_cfg();
-        let dir = dir.unwrap_or_else(defs_dir);
-        materialize_custom(&dir)?;
+        // Custom YAMLs belong to TorrentX's own definitions dir; an explicit
+        // dir (tests/embedders) is used as-is.
+        let (dir, own_dir) = match dir {
+            Some(d) => (d, false),
+            None => (defs_dir(), true),
+        };
+        if own_dir {
+            materialize_custom(&dir)?;
+        }
         let cdir = cstr(&dir.to_string_lossy())?;
         let fs_url = FS_OVERRIDE
             .get()
@@ -520,7 +527,11 @@ mod tests {
                 batches.push(rows);
             })
             .unwrap();
-        assert_eq!((total, failed.len()), (1, 0));
+        assert!(
+            failed.is_empty(),
+            "unexpected definition failures: {failed:?}"
+        );
+        assert_eq!(total, 1);
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0][0].title, "Mock Ubuntu ISO");
         let _ = std::fs::remove_dir_all(&base);
