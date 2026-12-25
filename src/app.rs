@@ -876,6 +876,11 @@ pub(crate) struct UiState {
     pub(crate) cardigann_defs: Option<Result<Vec<crate::cardigann::DefInfo>, String>>,
     pub(crate) cardigann_filter: String,
     pub(crate) cardigann_sel: Option<String>,
+    /// Settings → Cardigann custom-YAML editor: id, YAML text, last result
+    /// message (text, ok?).
+    pub(crate) cg_custom_id: String,
+    pub(crate) cg_custom_yaml: String,
+    pub(crate) cg_custom_msg: Option<(String, bool)>,
     /// Signature of everything that decides which torrent sits at which row.
     /// When it changes, row-indexed selection state is dropped (see
     /// `view_signature` / `clear_row_selection`).
@@ -950,6 +955,9 @@ impl Default for UiState {
             cardigann_defs: None,
             cardigann_filter: String::new(),
             cardigann_sel: None,
+            cg_custom_id: String::new(),
+            cg_custom_yaml: String::new(),
+            cg_custom_msg: None,
             theme_applied: None,
             search_finalized: false,
             filters_open: None,
