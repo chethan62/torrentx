@@ -7,7 +7,7 @@
 
 use eframe::egui::Color32;
 
-use crate::themes::rgb;
+use crate::themes::{Pal, readable, rgb};
 
 pub(crate) fn seed_col(s: u32) -> Color32 {
     if s > 500 {
@@ -36,10 +36,46 @@ pub(crate) fn cat_col(cat: &str) -> Color32 {
     }
 }
 
+/// Seed-band colour lifted to AA contrast on the active theme's surfaces.
+pub(crate) fn seed_col_on(s: u32, pal: &Pal) -> Color32 {
+    readable(pal, seed_col(s))
+}
+
+/// Category colour lifted to AA contrast on the active theme's surfaces.
+pub(crate) fn cat_col_on(cat: &str, pal: &Pal) -> Color32 {
+    readable(pal, cat_col(cat))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::jackett::hlth_lbl;
+
+    #[test]
+    fn status_and_category_colours_clear_aa_on_light_surfaces() {
+        for t in crate::themes::Theme::all() {
+            let pal = crate::themes::Pal::from(t, None);
+            for c in [
+                seed_col_on(0, &pal),
+                seed_col_on(5, &pal),
+                seed_col_on(20, &pal),
+                seed_col_on(200, &pal),
+                seed_col_on(900, &pal),
+                cat_col_on("Movies", &pal),
+                cat_col_on("TV", &pal),
+                cat_col_on("Books", &pal),
+                cat_col_on("Unknown", &pal),
+            ] {
+                for bg in [pal.bg, pal.surface, pal.surface2] {
+                    assert!(
+                        crate::themes::contrast(bg, c) >= 4.5,
+                        "{t:?}: {c:?} on {bg:?} is {:.2}:1",
+                        crate::themes::contrast(bg, c)
+                    );
+                }
+            }
+        }
+    }
 
     /// The colour must follow the same bands as `hlth_lbl`, or a row's badge and
     /// its dot disagree about the same seed count: DEAD is 0 alone, DYING 1–10,

@@ -158,7 +158,12 @@ impl App {
                                     lbl(ui, &format!("·  {}", fmt_size(s)), self.pal.dim, fs - 1.5);
                                 }
                                 if let Some(s) = fav.seeders {
-                                    lbl(ui, &format!("·  {} seeds", s), seed_col(s), fs - 1.5);
+                                    lbl(
+                                        ui,
+                                        &format!("·  {} seeds", s),
+                                        seed_col_on(s, &self.pal),
+                                        fs - 1.5,
+                                    );
                                 }
                                 if !fav.saved_at.is_empty() {
                                     lbl(

@@ -42,7 +42,7 @@ pub(crate) use crate::jackett::{
 };
 pub(crate) use crate::rss::{FeedStatus, RssFeedConfig, RssFeedState, RssItem};
 pub(crate) use crate::themes::{Pal, Theme, rgb, rgba, tint};
-pub(crate) use crate::ui::format::{cat_col, seed_col};
+pub(crate) use crate::ui::format::{cat_col_on, seed_col_on};
 pub(crate) use crate::{
     CATS, MARGIN_DEFAULT, SvgIcon, act_btn, action_icon_btn, grid_row, icon_text_btn,
     icon_text_tab, labeled_input, lbl, outline_btn, outline_icon_btn, safe_open, status_icon_pill,

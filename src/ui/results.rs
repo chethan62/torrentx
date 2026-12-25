@@ -956,7 +956,7 @@ impl App {
                                         ui,
                                         cat,
                                         FontId::proportional(fsz - 1.5),
-                                        cat_col(cat),
+                                        cat_col_on(cat, pal),
                                         false,
                                         true,
                                     );
