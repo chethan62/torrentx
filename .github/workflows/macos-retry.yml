@@ -3,8 +3,9 @@ name: Retry macOS CI job
 # The macOS job is sometimes queued for GitHub's 15-minute macOS-runner window
 # and then cancelled before a runner is ever assigned (`steps` empty,
 # `runner_name` empty). A manual `gh run rerun --failed` gets a runner at once.
-# Retry that case automatically (max 3 attempts), skipping superseded PR runs
-# whose cancellation is intentional.
+# Retry that case automatically until a runner is allocated (max 10 attempts,
+# ~2.5 h of queue windows), skipping superseded PR runs whose cancellation is
+# intentional.
 
 on:
   workflow_run:
@@ -29,7 +30,7 @@ jobs:
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'failure' &&
-       github.event.workflow_run.run_attempt < 3)
+       github.event.workflow_run.run_attempt < 10)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
