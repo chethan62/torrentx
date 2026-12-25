@@ -653,7 +653,7 @@ dependencies = [
 [[package]]
 name = "cardigann-rs"
 version = "0.2.0"
-source = "git+https://github.com/chethan62/cardigann-rs?rev=634efdd541339bca5527e47947ee2db48bdf5813#634efdd541339bca5527e47947ee2db48bdf5813"
+source = "git+https://github.com/chethan62/cardigann-rs?rev=ca874afce931ca46d44bac708425039e5bd19dbc#ca874afce931ca46d44bac708425039e5bd19dbc"
 dependencies = [
  "chrono",
  "dirs",
@@ -666,6 +666,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+ "webpki-root-certs",
 ]
 
 [[package]]

@@ -131,6 +131,113 @@ pub fn search_all(
     Ok(rows.into_iter().map(map).collect())
 }
 
+enum StreamMsg {
+    Rows(Vec<cardigann::Torrent>),
+    Fail(String, String),
+    End,
+}
+
+/// Worker-thread callback for `cardigann_search_stream`: forwards each
+/// definition's rows / error into the channel behind `user_data`.
+unsafe extern "C" fn stream_cb(
+    def_id: *const c_char,
+    rows_json: *const c_char,
+    error: *const c_char,
+    done: std::ffi::c_int,
+    user_data: *mut std::ffi::c_void,
+) {
+    // SAFETY: user_data is a leaked Box<Sender> that outlives request_free,
+    // which joins this worker before it is reclaimed.
+    let tx = unsafe { &*(user_data as *const std::sync::mpsc::Sender<StreamMsg>) };
+    if done != 0 {
+        let _ = tx.send(StreamMsg::End);
+        return;
+    }
+    // SAFETY: the ABI passes NUL-terminated thread-local strings for the call.
+    let id = if def_id.is_null() {
+        "?".to_string()
+    } else {
+        unsafe { CStr::from_ptr(def_id) }
+            .to_string_lossy()
+            .into_owned()
+    };
+    if !rows_json.is_null() {
+        let text = unsafe { CStr::from_ptr(rows_json) }.to_string_lossy();
+        match serde_json::from_str::<Vec<cardigann::Torrent>>(&text) {
+            Ok(rows) => {
+                let _ = tx.send(StreamMsg::Rows(rows));
+            }
+            Err(e) => {
+                let _ = tx.send(StreamMsg::Fail(id, format!("cardigann: JSON: {e}")));
+            }
+        }
+    } else if !error.is_null() {
+        let why = unsafe { CStr::from_ptr(error) }
+            .to_string_lossy()
+            .into_owned();
+        let _ = tx.send(StreamMsg::Fail(id, why));
+    }
+}
+
+/// Streaming form of [`search_all`]: `on_rows` fires per definition as soon as
+/// its rows land (the table fills progressively instead of waiting for the
+/// slowest site), and per-definition failures are returned rather than
+/// discarding the whole source.
+pub fn search_all_stream(
+    keywords: &str,
+    cat: &str,
+    timeout_secs: u64,
+    on_rows: &mut dyn FnMut(Vec<TorrentResult>),
+) -> Result<(usize, Vec<(String, String)>), String> {
+    search_all_stream_in(None, keywords, cat, timeout_secs, on_rows)
+}
+
+fn search_all_stream_in(
+    dir: Option<PathBuf>,
+    keywords: &str,
+    cat: &str,
+    timeout_secs: u64,
+    on_rows: &mut dyn FnMut(Vec<TorrentResult>),
+) -> Result<(usize, Vec<(String, String)>), String> {
+    let h = Handle::new(timeout_secs, dir)?;
+    let (cq, cc) = (cstr(keywords)?, cstr(cat)?);
+    let (tx, rx) = std::sync::mpsc::channel::<StreamMsg>();
+    let user = Box::into_raw(Box::new(tx.clone()));
+    let req = ffi::cardigann_search_stream(
+        h.0,
+        std::ptr::null(),
+        cq.as_ptr(),
+        cc.as_ptr(),
+        Some(stream_cb),
+        user.cast(),
+    );
+    if req.is_null() {
+        // SAFETY: the worker was never started, nothing else holds `user`.
+        drop(unsafe { Box::from_raw(user) });
+        return Err(last_error());
+    }
+    let mut total = 0usize;
+    let mut failed: Vec<(String, String)> = Vec::new();
+    for msg in rx {
+        match msg {
+            StreamMsg::Rows(rows) => {
+                if rows.is_empty() {
+                    continue;
+                }
+                total += rows.len();
+                on_rows(rows.into_iter().map(map).collect());
+            }
+            StreamMsg::Fail(id, why) => failed.push((id, why)),
+            StreamMsg::End => break,
+        }
+    }
+    ffi::cardigann_request_free(req);
+    // SAFETY: request_free joined the worker, so the callback can no longer
+    // touch the boxed Sender; our own clones go with `tx` / `rx`.
+    drop(unsafe { Box::from_raw(user) });
+    Ok((total, failed))
+}
+
 /// `--audit`: coverage report over the definitions directory.
 pub fn run_audit(refresh: bool, json: bool, dir: Option<PathBuf>) -> Result<(), String> {
     let h = Handle::new(20, dir.clone())?;
@@ -217,5 +324,59 @@ mod tests {
         let err = bad.expect_err("null client must fail");
         assert!(err.contains("null client"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `search_all_stream` reaches the UI through the C callback: rows arrive
+    /// per definition in batches, failures come back separately.
+    #[test]
+    fn stream_yields_rows_and_collects_failures() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut s = stream.unwrap();
+                let mut buf = [0u8; 2048];
+                let _ = s.read(&mut buf);
+                let body = "<table><tr><td><a href=\"magnet:?xt=urn:btih:abc\">Mock Ubuntu ISO</a></td></tr></table>";
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = s.write_all(resp.as_bytes());
+            }
+        });
+        let base = std::env::temp_dir().join(format!("tx-cg-stream-{}", std::process::id()));
+        let dir = base.join("definitions");
+        std::fs::create_dir_all(&dir).unwrap();
+        // Fresh `fetched_at` beside `definitions/` so the client does not try
+        // to sync the whole Jackett catalogue into the temp dir.
+        std::fs::write(
+            base.join("fetched_at"),
+            std::time::UNIX_EPOCH
+                .elapsed()
+                .map(|d| d.as_secs())
+                .unwrap_or(0)
+                .to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("mock.yml"),
+            format!(
+                "id: mock\ntype: public\nlinks:\n  - http://127.0.0.1:{port}/\nsearch:\n  paths:\n    - path: s?q={{{{ .Keywords }}}}\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n    magnet:\n      selector: a\n      attribute: href\n"
+            ),
+        )
+        .unwrap();
+        let mut batches: Vec<Vec<TorrentResult>> = Vec::new();
+        let (total, failed) =
+            search_all_stream_in(Some(dir.clone()), "ubuntu", "All", 5, &mut |rows| {
+                batches.push(rows);
+            })
+            .unwrap();
+        assert_eq!((total, failed.len()), (1, 0));
+        assert_eq!(batches.len(), 1);
+        assert_eq!(batches[0][0].title, "Mock Ubuntu ISO");
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
