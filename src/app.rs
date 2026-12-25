@@ -816,6 +816,7 @@ pub(crate) enum SettingsPage {
     Connections,
     Display,
     Columns,
+    Cardigann,
 }
 
 pub(crate) struct UiState {
@@ -870,6 +871,11 @@ pub(crate) struct UiState {
     /// into the widget, so typing "10" landed on 50 and "100" on 120.
     pub(crate) timeout_buf: String,
     pub(crate) rss_secs_buf: String,
+    /// Settings → Cardigann: catalog loaded once (lazy), the filter box text
+    /// and the selected definition id.
+    pub(crate) cardigann_defs: Option<Result<Vec<crate::cardigann::DefInfo>, String>>,
+    pub(crate) cardigann_filter: String,
+    pub(crate) cardigann_sel: Option<String>,
     /// Signature of everything that decides which torrent sits at which row.
     /// When it changes, row-indexed selection state is dropped (see
     /// `view_signature` / `clear_row_selection`).
@@ -941,6 +947,9 @@ impl Default for UiState {
             tab: crate::jackett::Tab::Search,
             show_settings: false,
             settings_page: SettingsPage::Connections,
+            cardigann_defs: None,
+            cardigann_filter: String::new(),
+            cardigann_sel: None,
             theme_applied: None,
             search_finalized: false,
             filters_open: None,

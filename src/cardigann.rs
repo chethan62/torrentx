@@ -74,8 +74,51 @@ impl Handle {
                 }
             }
         }
+        for (id, kv) in &cfg_file.cardigann_config {
+            for (key, val) in kv {
+                let (cid, ckey, cval) = (cstr(id)?, cstr(key)?, cstr(val)?);
+                if ffi::cardigann_set_config(handle.0, cid.as_ptr(), ckey.as_ptr(), cval.as_ptr())
+                    != 0
+                {
+                    return Err(last_error());
+                }
+            }
+        }
         Ok(handle)
     }
+}
+
+/// One edit-ready `settings:` input from a definition's YAML.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub(crate) struct SettingMeta {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub label: String,
+    pub default: Option<String>,
+    #[serde(default)]
+    pub options: BTreeMap<String, String>,
+}
+
+/// Catalogue row for the Settings → Cardigann editor.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub(crate) struct DefInfo {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub language: String,
+    #[serde(default)]
+    pub categories: Vec<String>,
+    #[serde(default)]
+    pub settings: Vec<SettingMeta>,
+}
+
+/// Every public definition with its editable settings inputs (JSON from the ABI).
+pub(crate) fn definitions() -> Result<Vec<DefInfo>, String> {
+    let h = Handle::new(15, None)?;
+    json_call(ffi::cardigann_definitions(h.0))
 }
 
 /// Copy a JSON string returned by the ABI and free the C allocation.

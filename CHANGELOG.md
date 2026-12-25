@@ -4,6 +4,19 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Settings → Cardigann page.** Every public definition's `settings:` inputs
+  are editable inside TorrentX (text, password, checkbox, select, info) and
+  saved as per-definition overrides in `config.json` (`cardigann_config`,
+  `def_id -> key -> value`); extra base links for a definition are editable on
+  the same page (`cardigann_links`). The page loads the catalogue from the
+  engine's new `cardigann_definitions` ABI call and passes overrides with
+  `cardigann_set_config`; the `cardigann-rs` pin moves to `3a966ba`
+  (per-definition settings overrides + definitions metadata).
+
 ## [18.16.0] — 2026-12-25
 
 ### Added
