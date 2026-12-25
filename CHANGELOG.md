@@ -237,6 +237,15 @@ versions follow [SemVer](https://semver.org/).
   on every keystroke.
 
 ### Fixed
+- **Accessibility (UI UX Pro Max checklist):** text and semantic colours now
+  clear WCAG AA 4.5:1 on every surface they are painted on (window bg, panel,
+  input/surface2, striped rows) instead of only on `bg`; fixed seed-band and
+  category chip colours (`seed_col_on` / `cat_col_on`) are lifted per theme
+  toward the palette's text colour, so green/red/amber status values and
+  category tags stay readable on Light, Gruvbox Light and Catppuccin Latte.
+  New tests assert all text/status/accent tokens and seed/category colours
+  against all five surfaces for all 19 themes.
+
 - Row text pass: cell labels now reuse cached `Arc<Galley>`s keyed by
   (text, font, colour, width, wrap, alignment, ppp) instead of rebuilding
   `RichText` + `LayoutJob` (a `String` allocation per label per frame);

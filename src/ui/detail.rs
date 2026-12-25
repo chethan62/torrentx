@@ -73,14 +73,14 @@ impl App {
 
         let cat = r.category_desc.as_deref().unwrap_or("Unknown");
         egui::Frame::NONE
-            .fill(tint(cat_col(cat), 25))
+            .fill(tint(cat_col_on(cat, &self.pal), 25))
             .corner_radius(PANEL_RADIUS)
             .inner_margin(margin(SP3, SP1))
             .show(ui, |ui| {
                 ui.label(
                     RichText::new(cat)
                         .font(FontId::proportional(fs - 1.0))
-                        .color(cat_col(cat)),
+                        .color(cat_col_on(cat, &self.pal)),
                 );
             });
         ui.add_space(SP4);
@@ -116,7 +116,7 @@ impl App {
                     ui,
                     "Seeders",
                     &seed.to_string(),
-                    seed_col(seed),
+                    seed_col_on(seed, &self.pal),
                     &self.pal,
                     fs,
                 );
@@ -135,7 +135,7 @@ impl App {
                 };
                 grid_row(ui, "Ratio", &ratio, self.pal.sub, &self.pal, fs);
                 let (hlth, hcol) = match r.seeders {
-                    Some(s) => (hlth_lbl(s), seed_col(s)),
+                    Some(s) => (hlth_lbl(s), seed_col_on(s, &self.pal)),
                     None => ("—", self.pal.dim),
                 };
                 grid_row(ui, "Health", hlth, hcol, &self.pal, fs);
@@ -168,7 +168,8 @@ impl App {
                 ui.painter().rect_filled(rect, 4.0, self.pal.border);
                 let mut filled = rect;
                 filled.max.x = rect.min.x + rect.width() * pct;
-                ui.painter().rect_filled(filled, 4.0, seed_col(seed));
+                ui.painter()
+                    .rect_filled(filled, 4.0, seed_col_on(seed, &self.pal));
             });
             ui.add_space(SP1);
             lbl(

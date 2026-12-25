@@ -12,7 +12,7 @@ use crate::jackett::{
 use crate::lock_or_recover;
 use crate::rss::{FeedStatus, RssFeedConfig, RssItem, start_rss_fetch};
 use crate::themes::{Pal, Theme, VisualTokens, tint};
-use crate::ui::format::cat_col;
+use crate::ui::format::cat_col_on;
 use crate::{csv_esc, csv_safe, jackett::Tab};
 
 use eframe::egui::{self, Color32, Stroke, Visuals};
@@ -2053,7 +2053,7 @@ impl App {
         &v[s..e]
     }
 
-    pub(crate) fn cat_chips(results: &[TorrentResult]) -> Vec<(String, usize, Color32)> {
+    pub(crate) fn cat_chips(results: &[TorrentResult], pal: &Pal) -> Vec<(String, usize, Color32)> {
         let mut map: std::collections::BTreeMap<String, usize> = Default::default();
         for r in results {
             let c = r
@@ -2068,7 +2068,7 @@ impl App {
         let mut v: Vec<_> = map
             .into_iter()
             .map(|(k, n)| {
-                let col = cat_col(&k);
+                let col = cat_col_on(&k, pal);
                 (k, n, col)
             })
             .collect();

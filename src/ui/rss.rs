@@ -617,7 +617,7 @@ impl App {
                                     ui.label(
                                         RichText::new(s.to_string())
                                             .font(FontId::monospace(fs - 0.5))
-                                            .color(seed_col(s))
+                                            .color(seed_col_on(s, &pal))
                                             .strong(),
                                     );
                                 });
@@ -785,7 +785,14 @@ impl App {
                             grid_row(ui, "Size", &fmt_size(s), pal.text, &pal, fs);
                         }
                         if let Some(s) = item.seeders {
-                            grid_row(ui, "Seeders", &s.to_string(), seed_col(s), &pal, fs);
+                            grid_row(
+                                ui,
+                                "Seeders",
+                                &s.to_string(),
+                                seed_col_on(s, &pal),
+                                &pal,
+                                fs,
+                            );
                         }
                         if let Some(l) = item.leechers {
                             grid_row(ui, "Leechers", &l.to_string(), pal.red, &pal, fs);

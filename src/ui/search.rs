@@ -788,7 +788,7 @@ impl App {
 
                 // Category chips
                 if self.cfg.show_cat_bar {
-                    let chips = App::cat_chips(sorted);
+                    let chips = App::cat_chips(sorted, &self.pal);
                     if !chips.is_empty() {
                         ui.add_space(SP2);
                         // Phone: one scrollable row instead of a wrapped

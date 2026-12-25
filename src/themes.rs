@@ -220,9 +220,9 @@ pub(crate) fn contrast(a: Color32, b: Color32) -> f32 {
 }
 
 /// Blend `c` toward `toward` in 2 % steps until it reaches `min` contrast on
-/// `bg`. Returns `c` unchanged when it already passes (most themes).
-fn ensure_contrast(bg: Color32, c: Color32, toward: Color32, min: f32) -> Color32 {
-    if contrast(bg, c) >= min {
+/// every background in `bgs`. Returns `c` unchanged when it already passes.
+fn ensure_contrast_on(bgs: &[Color32], c: Color32, toward: Color32, min: f32) -> Color32 {
+    if bgs.iter().all(|&bg| contrast(bg, c) >= min) {
         return c;
     }
     let mix = |k: f32| {
@@ -234,11 +234,26 @@ fn ensure_contrast(bg: Color32, c: Color32, toward: Color32, min: f32) -> Color3
     };
     for step in 1..=50 {
         let m = mix(step as f32 / 50.0);
-        if contrast(bg, m) >= min {
+        if bgs.iter().all(|&bg| contrast(bg, m) >= min) {
             return m;
         }
     }
     toward
+}
+
+/// Lift an arbitrary semantic colour (seed band, category chip, accent) until it
+/// clears 4.5:1 on every surface of `p`, using the palette's text colour as the
+/// blend target. Used for the fixed pastel band colours that are not part of
+/// the theme table (they still must pass the same contrast bar).
+pub(crate) fn readable(p: &Pal, c: Color32) -> Color32 {
+    let bgs = [
+        p.bg,
+        p.surface,
+        p.surface2,
+        Color32::from_rgb(p.row_odd.r(), p.row_odd.g(), p.row_odd.b()),
+        Color32::from_rgb(p.row_even.r(), p.row_even.g(), p.row_even.b()),
+    ];
+    ensure_contrast_on(&bgs, c, p.text, 4.5)
 }
 
 impl Pal {
@@ -278,10 +293,30 @@ impl Pal {
             p.row_sel = tint(ac, if p.light { 40 } else { 55 });
             p.row_hov = tint(ac, if p.light { 10 } else { 18 });
         }
-        // Security/legibility: secondary and tertiary text must stay readable on
-        // every theme. Measured before this existed: dim was 1.9-3.4:1.
-        p.dim = ensure_contrast(p.bg, p.dim, p.text, 4.5);
-        p.sub = ensure_contrast(p.bg, p.sub, p.text, 4.5);
+        // Security/legibility: text/status colours must stay readable on every
+        // surface they are actually painted on (bg, panel, input, striped rows),
+        // not just on the window background. Status colours also triple as
+        // small labels (Seeds/Leech/Health/Ratio), so they need 4.5:1 text
+        // contrast — the WCAG 3:1 floor is only for pure UI graphics.
+        let bgs = [
+            p.bg,
+            p.surface,
+            p.surface2,
+            Color32::from_rgb(p.row_odd.r(), p.row_odd.g(), p.row_odd.b()),
+            Color32::from_rgb(p.row_even.r(), p.row_even.g(), p.row_even.b()),
+        ];
+        let extreme = if p.light {
+            Color32::from_rgb(0, 0, 0)
+        } else {
+            Color32::from_rgb(255, 255, 255)
+        };
+        p.text = ensure_contrast_on(&bgs, p.text, extreme, 4.5);
+        p.dim = ensure_contrast_on(&bgs, p.dim, p.text, 4.5);
+        p.sub = ensure_contrast_on(&bgs, p.sub, p.text, 4.5);
+        p.accent = ensure_contrast_on(&bgs, p.accent, p.text, 4.5);
+        p.green = ensure_contrast_on(&bgs, p.green, p.text, 4.5);
+        p.red = ensure_contrast_on(&bgs, p.red, p.text, 4.5);
+        p.yellow = ensure_contrast_on(&bgs, p.yellow, p.text, 4.5);
         let a = |c: Color32, alpha: u8| rgba(c.r(), c.g(), c.b(), alpha);
         // Lift the surface toward white before making it translucent: frosted
         // glass reads as a lighter milky layer over the backdrop, not just a
@@ -315,25 +350,54 @@ impl Pal {
 mod contrast_tests {
     use super::*;
 
+    fn surfaces(p: &Pal) -> [(&'static str, Color32); 5] {
+        [
+            ("bg", p.bg),
+            ("surface", p.surface),
+            ("surface2", p.surface2),
+            (
+                "row_odd",
+                Color32::from_rgb(p.row_odd.r(), p.row_odd.g(), p.row_odd.b()),
+            ),
+            (
+                "row_even",
+                Color32::from_rgb(p.row_even.r(), p.row_even.g(), p.row_even.b()),
+            ),
+        ]
+    }
+
     #[test]
-    fn every_theme_passes_aa_for_all_three_text_tiers() {
+    fn every_theme_passes_aa_for_all_text_and_status_tiers_on_every_surface() {
         for t in Theme::all() {
             let p = Pal::from(t, None);
-            for (name, c) in [("text", p.text), ("sub", p.sub), ("dim", p.dim)] {
-                let r = contrast(p.bg, c);
-                assert!(r >= 4.5, "{t:?} {name} is {r:.2}:1 (needs 4.5:1)");
+            for (name, c) in [
+                ("text", p.text),
+                ("sub", p.sub),
+                ("dim", p.dim),
+                ("accent", p.accent),
+                ("green", p.green),
+                ("red", p.red),
+                ("yellow", p.yellow),
+            ] {
+                for (sname, s) in surfaces(&p) {
+                    let r = contrast(s, c);
+                    assert!(
+                        r >= 4.5,
+                        "{t:?} {name} on {sname} is {r:.2}:1 (needs 4.5:1)"
+                    );
+                }
             }
         }
     }
 
     #[test]
-    fn accent_stays_visible_on_every_background() {
+    fn custom_accent_also_passes_aa_on_every_surface() {
         for t in Theme::all() {
-            let p = Pal::from(t, None);
-            let r = contrast(p.bg, p.accent);
+            let p = Pal::from(t, Some([255, 0, 255]));
             assert!(
-                r >= 3.0,
-                "{t:?} accent is {r:.2}:1 (needs 3:1 for UI graphics)"
+                contrast(p.bg, p.accent) >= 4.5,
+                "{t:?} custom accent on bg is {:.2}:1",
+                contrast(p.bg, p.accent)
             );
         }
     }

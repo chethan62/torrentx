@@ -307,7 +307,7 @@ fn draw_cell_inner(
                     ui,
                     buf.as_str(),
                     FontId::monospace(fsz - 0.5),
-                    seed_col(s),
+                    seed_col_on(s, pal),
                     true,
                     false,
                 );
@@ -338,7 +338,7 @@ fn draw_cell_inner(
             let mut buf = FmtBuf::new();
             let known = write_ratio(&mut buf, r.seeders, r.peers);
             let (text, col) = if known.is_some() {
-                (buf.as_str(), seed_col(seed))
+                (buf.as_str(), seed_col_on(seed, pal))
             } else {
                 ("—", pal.dim)
             };
@@ -368,12 +368,12 @@ fn draw_cell_inner(
             };
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;
-                svg_icon(ui, dot, ICON_XS, seed_col(seed));
+                svg_icon(ui, dot, ICON_XS, seed_col_on(seed, pal));
                 cached_label(
                     ui,
                     hlth_lbl(seed),
                     FontId::proportional(fsz - 1.0),
-                    seed_col(seed),
+                    seed_col_on(seed, pal),
                     true,
                     false,
                 );
