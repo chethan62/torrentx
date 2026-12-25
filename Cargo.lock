@@ -4725,7 +4725,7 @@ dependencies = [
 
 [[package]]
 name = "torrentx"
-version = "18.15.0"
+version = "18.16.0"
 dependencies = [
  "ab_glyph",
  "android_logger",

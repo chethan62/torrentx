@@ -45,6 +45,13 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.16.0" date="2026-12-25">
+      <description>
+        <p>Cardigann search now streams: the cardigann source appends each site's rows as they land instead of waiting for the slowest definition, and lists failed definitions by name (cardigann/&lt;id&gt;) while the rest of the source succeeds.</p>
+        <p>The Cardigann engine moved to its own MIT crate (cardigann-rs) driven through a stable C ABI, with structural :has() row selectors, .Query.Q search templates, solver fallback on direct fetch errors, 52bt rotating-mirror resolution, cookie-primed retries for cold searches, and definition-encoding decoding.</p>
+        <p>Results table fixes: column widths fit narrow and wide windows without clipping, Actions stay readable, titles repair double-encoded UTF-8 and HTML entities from feeds.</p>
+      </description>
+    </release>
     <release version="18.15.0" date="2026-12-18">
       <description>
         <p>TorrServer playback backend: Play streams through an existing TorrServer with optional HTTP auth, a live peers/state line, mpv resume via IPC, and M3U playlists.</p>
