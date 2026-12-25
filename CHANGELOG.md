@@ -8,6 +8,14 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Per-definition enable/disable and custom YAML definitions** in Settings →
+  Cardigann: an `Enabled` checkbox per definition (excluded ids live in
+  `config.json` `cardigann_disabled` and go to the engine via the new
+  `cardigann_set_disabled` ABI; single-id search still runs them), and a
+  custom-definition editor that validates (`id:` must match the file id,
+  `type: public`) and saves YAML under
+  `~/.config/torrentx/custom-definitions/<id>.yml`, copied into the engine's
+  definitions dir on every client build. `cardigann-rs` pin → `07ab0c3`.
 - **Settings → Cardigann page.** Every public definition's `settings:` inputs
   are editable inside TorrentX (text, password, checkbox, select, info) and
   saved as per-definition overrides in `config.json` (`cardigann_config`,

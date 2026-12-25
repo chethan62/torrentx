@@ -147,6 +147,10 @@ pub(crate) struct Config {
     /// to back that local DHT definition with a running bitmagnet.
     #[serde(default)]
     pub(crate) cardigann_links: std::collections::BTreeMap<String, Vec<String>>,
+    /// Cardigann definition ids excluded from the `cardigann` source
+    /// (per-definition enable/disable in Settings → Cardigann).
+    #[serde(default)]
+    pub(crate) cardigann_disabled: Vec<String>,
     /// Per-definition `settings:` overrides for Cardigann definitions
     /// (`def_id -> setting name -> value`), edited in Settings → Cardigann.
     #[serde(default)]
@@ -239,6 +243,7 @@ impl Default for Config {
             torrserver_url: String::new(),
             flaresolverr_url: String::new(),
             cardigann_links: Default::default(),
+            cardigann_disabled: Vec::new(),
             cardigann_config: Default::default(),
             torrserver_user: String::new(),
             torrserver_pass: String::new(),

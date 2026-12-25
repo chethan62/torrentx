@@ -51,10 +51,107 @@ impl Drop for Handle {
     }
 }
 
+/// User-authored definition YAMLs (Settings → Cardigann). Materialized into the
+/// engine's definitions directory on every client build so they survive the
+/// catalogue refresh (a custom file with a catalogue id wins until the next
+/// refresh overwrites that id's file).
+pub(crate) fn custom_dir() -> PathBuf {
+    dirs::config_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("torrentx")
+        .join("custom-definitions")
+}
+
+/// Ids of the saved custom definitions, sorted.
+pub(crate) fn custom_ids() -> Vec<String> {
+    let mut ids: Vec<String> = std::fs::read_dir(custom_dir())
+        .map(|it| {
+            it.filter_map(|e| e.ok())
+                .filter_map(|e| {
+                    let n = e.file_name().to_string_lossy().into_owned();
+                    n.strip_suffix(".yml").map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort();
+    ids
+}
+
+/// The saved YAML for a custom definition id.
+pub(crate) fn custom_yaml(id: &str) -> Option<String> {
+    std::fs::read_to_string(custom_dir().join(format!("{id}.yml"))).ok()
+}
+
+fn valid_custom_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+/// Copy every custom definition into `dir` (the engine's definitions dir).
+pub(crate) fn materialize_custom(dir: &std::path::Path) -> Result<(), String> {
+    let cdir = custom_dir();
+    let Ok(it) = std::fs::read_dir(&cdir) else {
+        return Ok(());
+    };
+    for e in it.filter_map(|e| e.ok()) {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.ends_with(".yml") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(e.path()) else {
+            continue;
+        };
+        let dest = dir.join(&name);
+        if std::fs::read_to_string(&dest).ok().as_deref() != Some(text.as_str()) {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            std::fs::write(&dest, text).map_err(|e| format!("{}: {e}", dest.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Validate and store a custom definition YAML (`id:` must match, `type:
+/// public`), then materialize it into the definitions dir.
+pub(crate) fn save_custom(id: &str, yaml: &str) -> Result<(), String> {
+    if !valid_custom_id(id) {
+        return Err("id: use letters, digits, '-', '_' or '.'".into());
+    }
+    let parsed: serde_json::Value =
+        serde_saphyr::from_str(yaml).map_err(|e| format!("YAML: {e}"))?;
+    match parsed.get("id").and_then(|v| v.as_str()) {
+        Some(v) if v == id => {}
+        Some(v) => return Err(format!("YAML id '{v}' must equal the file id '{id}'")),
+        None => return Err("YAML needs an `id:` field".into()),
+    }
+    if parsed.get("type").and_then(|v| v.as_str()) != Some("public") {
+        return Err("YAML needs `type: public`".into());
+    }
+    let cdir = custom_dir();
+    std::fs::create_dir_all(&cdir).map_err(|e| format!("{}: {e}", cdir.display()))?;
+    let path = cdir.join(format!("{id}.yml"));
+    std::fs::write(&path, yaml).map_err(|e| format!("{}: {e}", path.display()))?;
+    materialize_custom(&defs_dir())
+}
+
+/// Remove a custom definition (its config copy and the definitions-dir copy).
+pub(crate) fn delete_custom(id: &str) -> Result<(), String> {
+    if !valid_custom_id(id) {
+        return Err("bad id".into());
+    }
+    let _ = std::fs::remove_file(custom_dir().join(format!("{id}.yml")));
+    let _ = std::fs::remove_file(defs_dir().join(format!("{id}.yml")));
+    Ok(())
+}
+
 impl Handle {
     fn new(timeout_secs: u64, dir: Option<PathBuf>) -> Result<Self, String> {
         let cfg_file = crate::config::load_cfg();
         let dir = dir.unwrap_or_else(defs_dir);
+        materialize_custom(&dir)?;
         let cdir = cstr(&dir.to_string_lossy())?;
         let fs_url = FS_OVERRIDE
             .get()
@@ -72,6 +169,12 @@ impl Handle {
                 if ffi::cardigann_add_link(handle.0, cid.as_ptr(), curl.as_ptr()) != 0 {
                     return Err(last_error());
                 }
+            }
+        }
+        for id in &cfg_file.cardigann_disabled {
+            let cid = cstr(id)?;
+            if ffi::cardigann_set_disabled(handle.0, cid.as_ptr(), 1) != 0 {
+                return Err(last_error());
             }
         }
         for (id, kv) in &cfg_file.cardigann_config {
@@ -421,5 +524,30 @@ mod tests {
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0][0].title, "Mock Ubuntu ISO");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn custom_yaml_save_validate_delete_roundtrip() {
+        let id = format!("cgtest-{}", std::process::id());
+        assert!(
+            save_custom(&id, "id: other\ntype: public\n")
+                .unwrap_err()
+                .contains("must equal")
+        );
+        assert!(save_custom(&id, "id: x\n").is_err());
+        let yaml = format!(
+            "id: {id}\ntype: public\nlinks:\n  - https://example.org/\nsearch:\n  paths:\n    - path: \"s?q={{{{ .Keywords }}}}\"\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
+        );
+        save_custom(&id, &yaml).unwrap();
+        assert_eq!(custom_yaml(&id).as_deref(), Some(yaml.as_str()));
+        assert!(custom_ids().contains(&id));
+        let materialized = defs_dir().join(format!("{id}.yml"));
+        assert!(
+            materialized.exists(),
+            "custom YAML copied into the defs dir"
+        );
+        delete_custom(&id).unwrap();
+        assert!(!custom_ids().contains(&id));
+        assert!(!materialized.exists());
     }
 }

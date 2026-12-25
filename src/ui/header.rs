@@ -471,7 +471,24 @@ impl App {
             return;
         };
         ui.separator();
-        lbl(ui, &format!("{name} ({sel})"), self.pal.text, 13.0);
+        ui.horizontal_wrapped(|ui| {
+            lbl(ui, &format!("{name} ({sel})"), self.pal.text, 13.0);
+            let mut enabled = !self.cfg.cardigann_disabled.iter().any(|i| i == &sel);
+            if ui
+                .checkbox(&mut enabled, "Enabled")
+                .on_hover_text(
+                    "Include this definition when the cardigann source searches all definitions",
+                )
+                .changed()
+            {
+                if enabled {
+                    self.cfg.cardigann_disabled.retain(|i| i != &sel);
+                } else if !self.cfg.cardigann_disabled.iter().any(|i| i == &sel) {
+                    self.cfg.cardigann_disabled.push(sel.clone());
+                    self.cfg.cardigann_disabled.sort();
+                }
+            }
+        });
         if !meta.is_empty() {
             lbl(ui, &meta, self.pal.dim, 11.5);
         }
@@ -616,6 +633,104 @@ impl App {
         {
             self.cfg.cardigann_config.remove(&sel);
         }
+        ui.add_space(SP4);
+        ui.separator();
+        ui.add_space(SP2);
+        lbl(ui, "CUSTOM DEFINITION YAML", self.pal.sub, 12.0);
+        ui.add_space(SP1);
+        lbl(
+            ui,
+            "Saved under ~/.config/torrentx/custom-definitions/<id>.yml and copied into the engine's definitions dir (id: must match the file id, type: public).",
+            self.pal.sub,
+            11.5,
+        );
+        let ids = crate::cardigann::custom_ids();
+        if !ids.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                lbl(ui, "Saved:", self.pal.sub, 12.0);
+                for id in &ids {
+                    if ui
+                        .small_button(id)
+                        .on_hover_text("Load this custom definition into the editor")
+                        .clicked()
+                    {
+                        self.ui.cg_custom_id = id.clone();
+                        self.ui.cg_custom_yaml =
+                            crate::cardigann::custom_yaml(id).unwrap_or_default();
+                        self.ui.cg_custom_msg = None;
+                    }
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            lbl(ui, "id", self.pal.sub, 12.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.ui.cg_custom_id)
+                    .desired_width(200.0)
+                    .hint_text("myindexer"),
+            );
+        });
+        ui.add(
+            egui::TextEdit::multiline(&mut self.ui.cg_custom_yaml)
+                .desired_width(ui.available_width().min(620.0))
+                .desired_rows(6)
+                .font(FontId::monospace(11.5))
+                .hint_text(
+                    "id: myindexer\ntype: public\nlinks:\n  - https://example.org/\nsearch:\n  ...",
+                ),
+        );
+        ui.add_space(SP2);
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add(egui::Button::new(
+                    RichText::new("Save custom YAML").size(11.5),
+                ))
+                .on_hover_text("Validate and save this definition, then refresh the catalogue")
+                .clicked()
+            {
+                let id = self.ui.cg_custom_id.trim().to_string();
+                match crate::cardigann::save_custom(&id, &self.ui.cg_custom_yaml) {
+                    Ok(()) => {
+                        self.ui.cg_custom_msg =
+                            Some((format!("saved custom definition '{id}'"), true));
+                        self.ui.cardigann_defs = None;
+                        self.ui.cardigann_filter.clear();
+                        self.ui.cardigann_sel = Some(id);
+                    }
+                    Err(e) => self.ui.cg_custom_msg = Some((e, false)),
+                }
+            }
+            let can_del = !self.ui.cg_custom_id.trim().is_empty()
+                && crate::cardigann::custom_ids()
+                    .iter()
+                    .any(|i| i == self.ui.cg_custom_id.trim());
+            if ui
+                .add_enabled(
+                    can_del,
+                    egui::Button::new(RichText::new("Delete custom YAML").size(11.5)),
+                )
+                .on_hover_text("Remove this custom definition from disk")
+                .clicked()
+            {
+                let id = self.ui.cg_custom_id.trim().to_string();
+                match crate::cardigann::delete_custom(&id) {
+                    Ok(()) => {
+                        self.ui.cg_custom_msg =
+                            Some((format!("deleted custom definition '{id}'"), true));
+                        self.ui.cardigann_defs = None;
+                        if self.ui.cardigann_sel.as_deref() == Some(id.as_str()) {
+                            self.ui.cardigann_sel = None;
+                        }
+                        self.cfg.cardigann_disabled.retain(|i| i != &id);
+                    }
+                    Err(e) => self.ui.cg_custom_msg = Some((e, false)),
+                }
+            }
+            if let Some((msg, ok)) = &self.ui.cg_custom_msg {
+                let col = if *ok { self.pal.green } else { self.pal.red };
+                lbl(ui, msg, col, 11.5);
+            }
+        });
     }
 
     /// One row-level "Test" button + inline result (green pass / red error).
