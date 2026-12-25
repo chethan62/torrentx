@@ -299,6 +299,11 @@ impl App {
                     crate::app::SettingsPage::Columns,
                     "Visible result columns and their order",
                 ),
+                (
+                    "Cardigann",
+                    crate::app::SettingsPage::Cardigann,
+                    "Per-definition Cardigann settings and extra links",
+                ),
             ] {
                 let on = self.ui.settings_page == page;
                 let mut b = egui::Button::new(
@@ -316,7 +321,12 @@ impl App {
                 ui.add_space(SP1);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                lbl(ui, "Servers, display & columns", self.pal.sub, 11.5);
+                lbl(
+                    ui,
+                    "Servers, display, columns & Cardigann",
+                    self.pal.sub,
+                    11.5,
+                );
             });
         });
         ui.add_space(SP4);
@@ -346,6 +356,265 @@ impl App {
                     self.settings_columns(ui);
                 });
             }
+            crate::app::SettingsPage::Cardigann => {
+                glass_card_frame(&self.pal).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.settings_cardigann(ui);
+                });
+            }
+        }
+    }
+
+    /// Settings → Cardigann: per-definition `settings:` overrides and extra
+    /// base links, saved in the same config as everything else on Save. The
+    /// catalogue is loaded lazily from the engine's `cardigann_definitions`
+    /// ABI call so the window stays cheap to open.
+    fn settings_cardigann(&mut self, ui: &mut egui::Ui) {
+        lbl(ui, "CARDIGANN DEFINITIONS", self.pal.sub, 12.0);
+        ui.add_space(SP2);
+        lbl(
+            ui,
+            "Each definition's settings: fields, saved as overrides (config.json cardigann_config). Empty keeps the definition default; Reset removes the override. Extra links are tried before the definition's own links.",
+            self.pal.sub,
+            11.5,
+        );
+        ui.add_space(SP2);
+        if self.ui.cardigann_defs.is_none() {
+            self.ui.cardigann_defs = Some(crate::cardigann::definitions());
+        }
+        if let Some(Err(e)) = self.ui.cardigann_defs.as_ref() {
+            lbl(
+                ui,
+                &format!("Could not load definitions: {e}"),
+                self.pal.red,
+                12.0,
+            );
+            return;
+        }
+        let mut filter = self.ui.cardigann_filter.clone();
+        ui.horizontal_wrapped(|ui| {
+            lbl(ui, "Find", self.pal.sub, 12.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut filter)
+                    .desired_width(240.0)
+                    .hint_text("id or name"),
+            );
+        });
+        if filter != self.ui.cardigann_filter {
+            self.ui.cardigann_filter = filter;
+        }
+        let f = self.ui.cardigann_filter.to_lowercase();
+        let matches: Vec<(String, String)> = match self.ui.cardigann_defs.as_ref() {
+            Some(Ok(defs)) => defs
+                .iter()
+                .filter(|d| {
+                    f.is_empty()
+                        || d.id.to_lowercase().contains(&f)
+                        || d.name.to_lowercase().contains(&f)
+                })
+                .take(200)
+                .map(|d| (d.id.clone(), d.name.clone()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        let sel = self.ui.cardigann_sel.clone();
+        let mut new_sel: Option<String> = None;
+        egui::ScrollArea::vertical()
+            .id_salt("cg_defs")
+            .max_height(150.0)
+            .show(ui, |ui| {
+                for (id, name) in &matches {
+                    let on = sel.as_deref() == Some(id.as_str());
+                    if ui.selectable_label(on, format!("{id} — {name}")).clicked() {
+                        new_sel = Some(id.clone());
+                    }
+                }
+                if matches.is_empty() {
+                    lbl(ui, "No definition matches.", self.pal.sub, 12.0);
+                }
+            });
+        if let Some(id) = new_sel {
+            self.ui.cardigann_sel = Some(id);
+        }
+        let Some(sel) = self.ui.cardigann_sel.clone() else {
+            lbl(
+                ui,
+                "Pick a definition above to edit its settings.",
+                self.pal.sub,
+                12.0,
+            );
+            return;
+        };
+        let Some((name, desc, settings, meta)) = self
+            .ui
+            .cardigann_defs
+            .as_ref()
+            .and_then(|r| r.as_ref().ok())
+            .and_then(|defs| {
+                defs.iter().find(|d| d.id == sel).map(|d| {
+                    let mut meta = Vec::new();
+                    if !d.language.is_empty() {
+                        meta.push(d.language.clone());
+                    }
+                    if !d.categories.is_empty() {
+                        meta.push(d.categories.join(", "));
+                    }
+                    (
+                        d.name.clone(),
+                        d.description.clone(),
+                        d.settings.clone(),
+                        meta.join(" · "),
+                    )
+                })
+            })
+        else {
+            return;
+        };
+        ui.separator();
+        lbl(ui, &format!("{name} ({sel})"), self.pal.text, 13.0);
+        if !meta.is_empty() {
+            lbl(ui, &meta, self.pal.dim, 11.5);
+        }
+        if !desc.is_empty() {
+            lbl(ui, &strip_html(&desc), self.pal.sub, 11.5);
+        }
+        ui.add_space(SP2);
+        if settings.is_empty() {
+            lbl(ui, "This definition has no settings.", self.pal.sub, 12.0);
+        }
+        for s in &settings {
+            if s.kind == "info" {
+                let info = strip_html(s.default.as_deref().unwrap_or(""));
+                if !info.is_empty() {
+                    lbl(ui, &format!("{}: {}", s.label, info), self.pal.sub, 11.5);
+                }
+                continue;
+            }
+            let cur = self
+                .cfg
+                .cardigann_config
+                .get(&sel)
+                .and_then(|m| m.get(&s.name))
+                .cloned();
+            let has_override = cur.is_some();
+            let mut val = cur
+                .clone()
+                .unwrap_or_else(|| s.default.clone().unwrap_or_default());
+            let mut set: Option<String> = None;
+            let mut clear = false;
+            ui.horizontal_wrapped(|ui| {
+                lbl(ui, &s.label, self.pal.sub, 12.0);
+                match s.kind.as_str() {
+                    "checkbox" => {
+                        let mut b = val == "true";
+                        if ui.checkbox(&mut b, "").changed() {
+                            val = b.to_string();
+                            set = Some(val.clone());
+                        }
+                    }
+                    "select" => {
+                        let text = s.options.get(&val).cloned().unwrap_or_else(|| val.clone());
+                        egui::ComboBox::from_id_salt(format!("cg_{}_{}", sel, s.name))
+                            .selected_text(text)
+                            .show_ui(ui, |ui| {
+                                for (k, lab) in &s.options {
+                                    if ui.selectable_label(val == *k, lab).clicked() && val != *k {
+                                        val = k.clone();
+                                        set = Some(val.clone());
+                                    }
+                                }
+                            });
+                    }
+                    kind => {
+                        let hint = s.default.clone().unwrap_or_default();
+                        let resp = if kind == "password" {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut val)
+                                    .password(true)
+                                    .desired_width(260.0)
+                                    .hint_text(hint),
+                            )
+                        } else {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut val)
+                                    .desired_width(260.0)
+                                    .hint_text(hint),
+                            )
+                        };
+                        if resp.changed() {
+                            set = Some(val.clone());
+                        }
+                    }
+                }
+                if has_override
+                    && ui
+                        .small_button("Reset")
+                        .on_hover_text("Fall back to the definition default")
+                        .clicked()
+                {
+                    clear = true;
+                }
+            });
+            if clear {
+                if let Some(m) = self.cfg.cardigann_config.get_mut(&sel) {
+                    m.remove(&s.name);
+                    if m.is_empty() {
+                        self.cfg.cardigann_config.remove(&sel);
+                    }
+                }
+            } else if let Some(v) = set {
+                self.cfg
+                    .cardigann_config
+                    .entry(sel.clone())
+                    .or_default()
+                    .insert(s.name.clone(), v);
+            }
+        }
+        ui.add_space(SP3);
+        lbl(
+            ui,
+            "EXTRA LINKS (one per line, tried before the definition's own links)",
+            self.pal.sub,
+            12.0,
+        );
+        let mut links_text = self
+            .cfg
+            .cardigann_links
+            .get(&sel)
+            .map(|v| v.join("\n"))
+            .unwrap_or_default();
+        if ui
+            .add(
+                egui::TextEdit::multiline(&mut links_text)
+                    .desired_width(ui.available_width().min(520.0))
+                    .desired_rows(2)
+                    .font(FontId::monospace(12.0))
+                    .hint_text("http://127.0.0.1:3333/torznab"),
+            )
+            .changed()
+        {
+            let list: Vec<String> = links_text
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            if list.is_empty() {
+                self.cfg.cardigann_links.remove(&sel);
+            } else {
+                self.cfg.cardigann_links.insert(sel.clone(), list);
+            }
+        }
+        ui.add_space(SP2);
+        let has_any = self.cfg.cardigann_config.contains_key(&sel);
+        if ui
+            .add_enabled(
+                has_any,
+                egui::Button::new(RichText::new("Reset settings to defaults").size(11.5)),
+            )
+            .on_hover_text("Remove every settings override for this definition")
+            .clicked()
+        {
+            self.cfg.cardigann_config.remove(&sel);
         }
     }
 
@@ -1065,3 +1334,19 @@ impl App {
 // ─── Search tab ────────────────────────────────────────────────────────────
 
 impl App {}
+
+/// Crude tag stripper for Cardigann `description`/`info:` text (definitions
+/// embed `<a href>`/`<b>` markup); not an HTML parser.
+fn strip_html(s: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for ch in s.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
