@@ -1,3 +1,13 @@
+- semver: 18.17.1-1
+  date: 2026-12-27T00:00:00Z
+  packager: "chethan62 <chethan62@users.noreply.github.com>"
+  deb:
+    urgency: medium
+    distributions: [unstable]
+  changes:
+    - note: "**Android:** the Cardigann definitions and custom-definition\ndirectories now resolve to the app's private storage (like\n`config.json`) instead of the unwritable `/torrentx/...` cwd fallback,\nso Settings → Cardigann lists the synced definitions and custom YAML\nsaves on a phone; the empty catalogue says \"No definitions synced yet\"\ninstead of \"No definition matches\"."
+    - note: "Settings tab row no longer overlays its right-hand hint text on the\nchips (which swallowed taps) in a narrow window."
+    - note: "`cargo update -p zbus@6.3.0` -> 6.9.0 for notify-rust\n(RUSTSEC-2026-0724: a message with an unknown D-Bus header field could\ncut a client off the bus). zbus 5.19.0 remains via accesskit -> atspi\nand tray-icon -> ksni 0.3.9, which do not accept zbus 6 yet, and is\nscoped out in `deny.toml` with that reason."
 - semver: 18.17.0-1
   date: 2026-12-25T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"

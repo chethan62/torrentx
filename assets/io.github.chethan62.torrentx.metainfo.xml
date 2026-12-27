@@ -45,6 +45,13 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="18.17.1" date="2026-12-27">
+      <description>
+        <p>Android: the Cardigann definitions and custom-definition directories resolve to the app&#x27;s private storage, so Settings → Cardigann lists the synced definitions and custom YAML saves on a phone.</p>
+        <p>Settings tab row no longer overlays its right-hand hint text on the chips (which swallowed taps) in a narrow window; empty Cardigann catalogue explains itself.</p>
+        <p>Security: notify-rust&#x27;s zbus updated to 6.9.0 for RUSTSEC-2026-0724.</p>
+      </description>
+    </release>
     <release version="18.17.0" date="2026-12-25">
       <description>
         <p>New Settings → Cardigann page: every public definition&#x27;s settings are editable inside TorrentX (text, password, checkbox, select inputs with per-field and whole-definition reset), saved as per-definition overrides in config.json.</p>
