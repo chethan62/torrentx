@@ -6,6 +6,16 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Android:** the Cardigann definitions and custom-definition directories now
+  resolve to the app's private storage (like `config.json`) instead of the
+  unwritable `/torrentx/...` cwd fallback, so Settings → Cardigann lists the
+  synced definitions and custom YAML saves on a phone; the empty catalogue
+  says "No definitions synced yet" instead of "No definition matches".
+- Settings tab row no longer overlays its right-hand hint text on the chips
+  (which swallowed taps) in a narrow window.
+
 ### Security
 
 - `cargo update -p zbus@6.3.0` -> 6.9.0 for notify-rust (RUSTSEC-2026-0724: a

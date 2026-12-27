@@ -92,4 +92,7 @@ The window reflows under 720 px wide — header, pickers, filters and the detail
 
 Installed and launched on a CPH2691 (Android 16, SDK 36): `am start -W` returned `Status: ok`,
 `topResumedActivity` was the activity, the process stayed alive, and the UI rendered at phone width.
-Interactive flows (typing a query, opening Settings on the device) have not been driven by hand.
+Settings → Cardigann was verified on the same device (18.17.0): the 1337x entry lists its
+settings fields (text, select, checkbox), extra links, and the custom-YAML editor. On a phone
+with a large system font scale the default `ui_scale` crowds the Settings tabs — 0.7 gives a
+clean layout.
