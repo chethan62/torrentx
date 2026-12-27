@@ -4,6 +4,15 @@ All notable changes to TorrentX are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- `cargo update -p zbus@6.3.0` -> 6.9.0 for notify-rust (RUSTSEC-2026-0724: a
+  message with an unknown D-Bus header field could cut a client off the bus).
+  zbus 5.19.0 remains via accesskit -> atspi and tray-icon -> ksni 0.3.9, which
+  do not accept zbus 6 yet, and is scoped out in `deny.toml` with that reason.
+
 ## [18.17.0] — 2026-12-25
 
 ### Added
