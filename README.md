@@ -55,7 +55,8 @@ and hovering names them.
 **Search**
 
 - All Jackett indexers at once (100+ trackers), or one picked from the Indexer menu
-- Two built-in sources, `apibay` and `knaben` — Jackett is a source, not a requirement
+- Three built-in sources, `apibay`, `knaben` and `cardigann` (the public Jackett Cardigann definitions) — Jackett is a source, not a requirement
+- **Cardigann customisation** in Settings → Cardigann: per-definition `settings:` overrides, enable/disable, extra base links, and your own definition YAML ([details](#cardigann-definitions-settings-enabledisable-custom-yaml))
 - Your own indexers as files: one JSON definition per site in `~/.config/torrentx/indexers/`
 - Results stream in per tracker; the status bar names any tracker that failed
 - **Same torrent on several trackers is one row** — grouped by infohash, best-seeded copy shown, `Tracker +2` names the rest

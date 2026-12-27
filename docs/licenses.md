@@ -20,9 +20,10 @@ Paths below are relative to the repo root, and to the same directory inside the 
 
 The Cardigann indexer YAMLs are GPL-2.0 content from
 [Jackett](https://github.com/Jackett/Jackett). TorrentX never ships or redistributes them — they are
-downloaded on demand to the user's cache directory (`~/.local/share/cardigann/definitions` or
-`CARDIGANN_DIR`), where they remain GPL-2.0. The MIT/Apache-2.0 grant above covers only TorrentX's
-own code.
+downloaded on demand to TorrentX's cache directory (`~/.local/share/torrentx/cardigann/definitions/`),
+where they remain GPL-2.0. Custom definitions you write in Settings → Cardigann
+(`~/.config/torrentx/custom-definitions/`) are your own files and are not redistributed either. The
+MIT/Apache-2.0 grant above covers only TorrentX's own code.
 
 ## Bundled icons
 
