@@ -26,6 +26,16 @@ versions follow [SemVer](https://semver.org/).
   (per-definition settings overrides + definitions metadata).
 
 ### Fixed
+- **Details panel floats below 950 pt:** on compact desktop widths (and phones)
+  the detail view is an opaque inset sheet over the content area instead of a
+  right side panel that squeezed the 4-column table and filters to a sliver;
+  header/version stays visible and the sheet scrolls independently. Wide
+  desktop keeps the resizable side panel.
+- **Focus + input contrast polish:** every theme's contrast guard now includes
+  the input/header background (`hdr`) so placeholder/secondary text clears
+  4.5:1 there too; custom SVG action buttons draw an accent focus ring when
+  tabbed to and activate on Enter/Space.
+
 
 - Custom-YAML materialization only touches TorrentX's own definitions dir, so
   an explicit engine dir (tests/embedders) is left untouched — this race made

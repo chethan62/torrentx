@@ -35,7 +35,7 @@ const COL_MAX_W: f32 = 900.0;
 /// columns (Name, Size, Seeds, Actions) so the title stays readable instead of
 /// squeezing nine columns; at 950 pt+ the full set still fits (1084 px window
 /// is ~985 pt).
-const RESULTS_COMPACT_W: f32 = 950.0;
+pub(crate) const RESULTS_COMPACT_W: f32 = 950.0;
 /// Half-width of a column separator's grab band.
 const COL_GRAB_W: f32 = 4.0;
 /// Height reserved under the table for the horizontal scrollbar.

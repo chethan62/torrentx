@@ -987,23 +987,36 @@ impl App {
             return;
         };
         // Wide: a frame-level right panel — it reserves space, so the table
-        // shrinks beside it instead of being covered.
+        // shrinks beside it instead of being covered. Below the compact
+        // desktop threshold (950 pt, same tier where the table drops columns)
+        // a side panel squeezed the table/filters to a sliver, so float the
+        // same overlay the phone uses instead.
         let room = ui.available_width();
         let frame = glass_panel_frame(&self.pal).inner_margin(margin(PANEL_MARGIN_X as f32, SP3));
-        if narrow(room) {
-            // Phone: an overlay window over the content area instead of a side
-            // panel. A right panel in a 327 pt window is either a sliver (it
-            // kept a 61 pt width that ignored every size passed in) or wider
-            // than the screen; the overlay is the phone pattern anyway — the
-            // table waits behind it and the header's X closes it.
-            let rect = ui.available_rect_before_wrap();
+        if detail_is_overlay(room) {
+            // Phone + compact desktop: a sheet over the content area instead of
+            // a side panel (a right panel at 850 px squeezed the table/filters
+            // to a sliver). Opaque surface: the translucent glass let the search
+            // fields and table rows bleed through the detail text.
+            let overlay_frame = egui::Frame::NONE
+                .fill(self.pal.surface)
+                .corner_radius(egui::CornerRadius::same(R_LG as u8))
+                .stroke(Stroke::new(1.0_f32, self.pal.border))
+                .shadow(egui::epaint::Shadow {
+                    offset: [0, 10],
+                    blur: 32,
+                    spread: 0,
+                    color: rgba(0, 0, 0, if self.pal.light { 40 } else { 120 }),
+                })
+                .inner_margin(margin(PANEL_MARGIN_X as f32, SP3));
+            let rect = ui.available_rect_before_wrap().shrink(SP4);
             egui::Window::new("detail_overlay")
                 .id(egui::Id::unique("detail_overlay"))
                 .title_bar(false)
                 .collapsible(false)
                 .resizable(false)
                 .fixed_rect(rect)
-                .frame(frame)
+                .frame(overlay_frame)
                 .show(ui.ctx(), |ui| self.detail_panel_body(ui, &r));
         } else {
             egui::Panel::right("detail_pnl")
@@ -1024,6 +1037,13 @@ impl App {
         ui.add_space((1.0 - eased) * 8.0); // slight downward settle
         egui::ScrollArea::vertical().show(ui, |ui| self.draw_detail(ui, r));
     }
+}
+
+/// Details floats as an overlay instead of reserving a right column on phones
+/// and below the compact-desktop threshold (950 pt), where a side panel would
+/// squeeze the table and filters.
+fn detail_is_overlay(room: f32) -> bool {
+    narrow(room) || room < crate::ui::results::RESULTS_COMPACT_W
 }
 
 /// Push the queued Ctrl+A into this frame's input *before* the field draws: an
@@ -1051,6 +1071,15 @@ fn detail_needs_close(had_selection: bool, detail_open: bool, pick_loading: bool
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn detail_panel_overlays_phone_and_compact_widths() {
+        assert!(super::detail_is_overlay(327.0));
+        assert!(super::detail_is_overlay(773.0)); // 850 px window
+        assert!(super::detail_is_overlay(949.0));
+        assert!(!super::detail_is_overlay(950.0));
+        assert!(!super::detail_is_overlay(1200.0));
+    }
+
     #[test]
     fn indexers_popup_opens_below_its_button_and_stays_on_screen() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(850.0, 1052.0));
