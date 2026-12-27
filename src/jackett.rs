@@ -1169,9 +1169,19 @@ pub(crate) struct SearchCtx {
     dedupe: bool,
     /// (base URL, API key) when Prowlarr replaces Jackett for searches.
     prowlarr: Option<(String, String)>,
+    /// Search epoch + this search's generation. When the epoch moves on a newer
+    /// search has started, so long Cardigann fan-outs should stop instead of
+    /// burning through the remaining definitions.
+    epoch_cancel: Option<(Arc<AtomicU64>, u64)>,
 }
 
 impl SearchCtx {
+    fn cancelled(&self) -> bool {
+        self.epoch_cancel
+            .as_ref()
+            .is_some_and(|(epoch, generation)| epoch.load(Ordering::Relaxed) != *generation)
+    }
+
     /// Connection parameters for one search. The fan-out builds this from the
     /// app's settings; the CLI builds it from its own flags.
     pub(crate) fn new(
@@ -1190,6 +1200,7 @@ impl SearchCtx {
             timeout,
             dedupe,
             prowlarr: None,
+            epoch_cancel: None,
         }
     }
 
@@ -1549,10 +1560,11 @@ fn fetch_into(
     // fast ones), and a failed definition is reported by name while the rest
     // of the source still succeeds.
     if idx == "cardigann" {
-        let (total, defs_failed) = crate::cardigann::search_all_stream(
+        let (total, defs_failed) = crate::cardigann::search_all_stream_cancellable(
             &ctx.query,
             &ctx.cat,
             ctx.timeout,
+            &|| ctx.cancelled(),
             &mut |mut rows| {
                 for r in &mut rows {
                     normalize_result(r);
@@ -1660,6 +1672,7 @@ pub(crate) fn start_search(
             timeout,
             dedupe,
             prowlarr,
+            epoch_cancel: Some((Arc::clone(&epoch), generation)),
         };
 
         // One indexer: the plain request, same as before.
@@ -2095,7 +2108,9 @@ pub(crate) fn stop_local() {
 
 #[cfg(test)]
 mod deadline_tests {
-    use super::indexer_timeout;
+    use super::{SearchCtx, indexer_timeout};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     /// Measured: one indexer took 12-18 s while the rest answered in <=1.2 s, and
     /// the fan-out waits for all of them. The cap is what bounds the search.
@@ -2104,6 +2119,16 @@ mod deadline_tests {
         assert_eq!(indexer_timeout(120), 20);
         assert_eq!(indexer_timeout(45), 20);
         assert_eq!(indexer_timeout(5), 5, "a smaller timeout is still honoured");
+    }
+
+    #[test]
+    fn search_ctx_cancels_once_a_newer_generation_starts() {
+        let epoch = Arc::new(AtomicU64::new(1));
+        let mut ctx = SearchCtx::new("http://127.0.0.1:1", "key", "q", "All", 20, false);
+        ctx.epoch_cancel = Some((Arc::clone(&epoch), 1));
+        assert!(!ctx.cancelled());
+        epoch.store(2, Ordering::Relaxed);
+        assert!(ctx.cancelled(), "new search must cancel the old fan-out");
     }
 }
 
@@ -2652,6 +2677,7 @@ mod tests {
             timeout: 5,
             dedupe: false,
             prowlarr: None,
+            epoch_cancel: None,
         };
         let results = Arc::new(Mutex::new(Arc::new(vec![])));
         let count = Arc::new(Mutex::new(0usize));
@@ -2780,6 +2806,7 @@ mod tests {
             timeout: 5,
             dedupe: true,
             prowlarr: None,
+            epoch_cancel: None,
         };
         let results = Arc::new(Mutex::new(Arc::new(vec![])));
         let count = Arc::new(Mutex::new(0usize));
