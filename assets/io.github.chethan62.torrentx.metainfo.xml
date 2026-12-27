@@ -45,8 +45,10 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="18.17.1" date="2026-12-27">
+    <release version="18.18.0" date="2026-12-27">
       <description>
+        <p>Search tail cut from 30–45 s to about 10 s: Cardigann definitions get one 8 s wall-clock budget across mirror links, workers pull from a shared queue, and an abandoned fan-out cancels when a newer search starts.</p>
+        <p>Details floats as an opaque inset sheet below 950 pt instead of squeezing the table; theme contrast includes input surfaces; SVG action buttons get a focus ring and Enter/Space activation.</p>
         <p>Android: the Cardigann definitions and custom-definition directories resolve to the app&#x27;s private storage, so Settings → Cardigann lists the synced definitions and custom YAML saves on a phone.</p>
         <p>Settings tab row no longer overlays its right-hand hint text on the chips (which swallowed taps) in a narrow window; empty Cardigann catalogue explains itself.</p>
         <p>Security: notify-rust&#x27;s zbus updated to 6.9.0 for RUSTSEC-2026-0724.</p>
