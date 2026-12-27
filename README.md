@@ -334,6 +334,29 @@ array, and each field is a dotted path inside a row. `magnet` may be omitted whe
 only `hash`; `headers` adds fixed headers and reads `${VAR}` from the environment at request time —
 where an API key goes. `assets/indexers/eztv.json` is a working example.
 
+### Cardigann definitions: settings, enable/disable, custom YAML
+
+The `cardigann` source runs the public Jackett Cardigann definitions (synced to
+`~/.local/share/torrentx/cardigann/definitions/`). **Settings → Cardigann** edits them
+without touching files by hand:
+
+- **Settings** — pick a definition (the list filters by id or name) and edit its
+  `settings:` inputs: text, password, checkbox and select fields, with `info:` hints as help
+  text. Changes are saved as overrides in `config.json` under `cardigann_config`
+  (`definition id → setting → value`); an empty value masks the definition's default,
+  **Reset** falls back to the default, and **Reset settings to defaults** clears every
+  override for that definition.
+- **Enabled** — uncheck a definition to leave it out of the multi-definition `cardigann`
+  search (ids are stored in `cardigann_disabled`). Searching a single definition by id still
+  runs it.
+- **Extra links** — one base URL per line, tried before the definition's own `links:`
+  (`config.json` `cardigann_links`, e.g. `magnetissimo=http://127.0.0.1:3333/torznab` for a
+  local bitmagnet Torznab endpoint).
+- **Custom definition YAML** — write your own definition right in Settings: an `id`, then
+  YAML (`id:` must match the file id, `type: public`). It is validated, saved to
+  `~/.config/torrentx/custom-definitions/<id>.yml`, and copied into the definitions directory
+  on every start; saved ones appear as chips for reloading or deletion.
+
 ## Build from source
 
 ```bash
