@@ -21,11 +21,13 @@ pub fn set_flaresolverr_override(url: &str) {
 /// Same directory the in-tree module used, so already-synced definitions stay
 /// valid.
 fn defs_dir() -> PathBuf {
-    dirs::data_local_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("torrentx")
-        .join("cardigann")
-        .join("definitions")
+    // Android has no XDG dirs and the process cwd is "/" (unwritable), so the
+    // definitions live in the app's private storage like config.json does.
+    #[cfg(target_os = "android")]
+    let base = crate::android_data_dir().unwrap_or_else(|| PathBuf::from("."));
+    #[cfg(not(target_os = "android"))]
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+    base.join("torrentx").join("cardigann").join("definitions")
 }
 
 fn cstr(s: &str) -> Result<CString, String> {
@@ -56,10 +58,11 @@ impl Drop for Handle {
 /// catalogue refresh (a custom file with a catalogue id wins until the next
 /// refresh overwrites that id's file).
 pub(crate) fn custom_dir() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("torrentx")
-        .join("custom-definitions")
+    #[cfg(target_os = "android")]
+    let base = crate::android_data_dir().unwrap_or_else(|| PathBuf::from("."));
+    #[cfg(not(target_os = "android"))]
+    let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+    base.join("torrentx").join("custom-definitions")
 }
 
 /// Ids of the saved custom definitions, sorted.

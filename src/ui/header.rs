@@ -320,14 +320,19 @@ impl App {
                 }
                 ui.add_space(SP1);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                lbl(
-                    ui,
-                    "Servers, display, columns & Cardigann",
-                    self.pal.sub,
-                    11.5,
-                );
-            });
+            // On a narrow window (phone) the hint would be laid over the chips by
+            // the wrapped layout and steal their clicks, so only draw it when
+            // there is room left on the row.
+            if ui.ctx().content_rect().width() > 900.0 {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    lbl(
+                        ui,
+                        "Servers, display, columns & Cardigann",
+                        self.pal.sub,
+                        11.5,
+                    );
+                });
+            }
         });
         ui.add_space(SP4);
         match self.ui.settings_page {
@@ -430,7 +435,18 @@ impl App {
                     }
                 }
                 if matches.is_empty() {
-                    lbl(ui, "No definition matches.", self.pal.sub, 12.0);
+                    let none_yet =
+                        matches!(self.ui.cardigann_defs.as_ref(), Some(Ok(d)) if d.is_empty());
+                    lbl(
+                        ui,
+                        if none_yet {
+                            "No definitions synced yet — run a search to fetch them."
+                        } else {
+                            "No definition matches."
+                        },
+                        self.pal.sub,
+                        12.0,
+                    );
                 }
             });
         if let Some(id) = new_sel {
