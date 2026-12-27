@@ -21,6 +21,12 @@ ignore = [
     # is a migration to jiff or time, not a bump; until then this is a warning
     # we accept rather than a gate we churn.
     "RUSTSEC-2026-0543", # chrono
+    # zbus 5.19.0 (accesskit -> atspi and tray-icon -> ksni): the D-Bus unknown
+    # header-field fix ships only in zbus >= 6.9.0, and neither accesskit_unix
+    # 0.24.2 nor ksni 0.3.9 (latest on tray-icon 0.29) accepts zbus 6 yet.
+    # notify-rust's zbus 6 is already on 6.9.0; drop this ignore once the
+    # egui/accesskit or tray-icon bump moves the rest over.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 remains via accesskit -> atspi and tray-icon -> ksni 0.3.9 (neither accepts zbus 6 yet); notify-rust is on zbus 6.9.0" },
 ]
 yanked = "deny"
 
