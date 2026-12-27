@@ -332,17 +332,30 @@ unsafe extern "C" fn stream_cb(
     }
 }
 
+/// Cap on one definition's HTTP deadline in the streaming fan-out: 12
+/// definitions run at once, so a dead/Cloudflare-walled site holding the full
+/// 12 s HTTP cap made the search tail 30–50 s long. Healthy sites answer well
+/// inside 8 s; slower ones fail fast and are named in the status bar.
+const PER_DEF_TIMEOUT_SECS: u64 = 8;
+
+fn per_def_timeout(requested: u64) -> u64 {
+    requested.clamp(1, PER_DEF_TIMEOUT_SECS)
+}
+
 /// Streaming form of [`search_all`]: `on_rows` fires per definition as soon as
 /// its rows land (the table fills progressively instead of waiting for the
 /// slowest site), and per-definition failures are returned rather than
-/// discarding the whole source.
-pub fn search_all_stream(
+/// discarding the whole source. Stops before the next definition and cancels
+/// the worker as soon as `cancelled()` turns true (a newer search started);
+/// rows/failures from the abandoned fan-out are not delivered.
+pub fn search_all_stream_cancellable(
     keywords: &str,
     cat: &str,
     timeout_secs: u64,
+    cancelled: &dyn Fn() -> bool,
     on_rows: &mut dyn FnMut(Vec<TorrentResult>),
 ) -> Result<(usize, Vec<(String, String)>), String> {
-    search_all_stream_in(None, keywords, cat, timeout_secs, on_rows)
+    search_all_stream_in(None, keywords, cat, timeout_secs, cancelled, on_rows)
 }
 
 fn search_all_stream_in(
@@ -350,9 +363,10 @@ fn search_all_stream_in(
     keywords: &str,
     cat: &str,
     timeout_secs: u64,
+    cancelled: &dyn Fn() -> bool,
     on_rows: &mut dyn FnMut(Vec<TorrentResult>),
 ) -> Result<(usize, Vec<(String, String)>), String> {
-    let h = Handle::new(timeout_secs, dir)?;
+    let h = Handle::new(per_def_timeout(timeout_secs), dir)?;
     let (cq, cc) = (cstr(keywords)?, cstr(cat)?);
     let (tx, rx) = std::sync::mpsc::channel::<StreamMsg>();
     let user = Box::into_raw(Box::new(tx.clone()));
@@ -371,17 +385,24 @@ fn search_all_stream_in(
     }
     let mut total = 0usize;
     let mut failed: Vec<(String, String)> = Vec::new();
-    for msg in rx {
-        match msg {
-            StreamMsg::Rows(rows) => {
+    loop {
+        if cancelled() {
+            ffi::cardigann_request_cancel(req);
+            failed.clear();
+            break;
+        }
+        match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+            Ok(StreamMsg::Rows(rows)) => {
                 if rows.is_empty() {
                     continue;
                 }
                 total += rows.len();
                 on_rows(rows.into_iter().map(map).collect());
             }
-            StreamMsg::Fail(id, why) => failed.push((id, why)),
-            StreamMsg::End => break,
+            Ok(StreamMsg::Fail(id, why)) => failed.push((id, why)),
+            Ok(StreamMsg::End) => break,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
     ffi::cardigann_request_free(req);
@@ -444,6 +465,17 @@ pub fn run_audit(refresh: bool, json: bool, dir: Option<PathBuf>) -> Result<(), 
 
 fn int_bool(b: bool) -> std::ffi::c_int {
     if b { 1 } else { 0 }
+}
+
+#[cfg(test)]
+mod timeout_tests {
+    #[test]
+    fn per_definition_timeout_is_capped_but_keeps_small_values() {
+        assert_eq!(super::per_def_timeout(45), 8);
+        assert_eq!(super::per_def_timeout(20), 8);
+        assert_eq!(super::per_def_timeout(5), 5);
+        assert_eq!(super::per_def_timeout(0), 1);
+    }
 }
 
 #[cfg(test)]
@@ -522,11 +554,17 @@ mod tests {
         )
         .unwrap();
         let mut batches: Vec<Vec<TorrentResult>> = Vec::new();
-        let (total, failed) =
-            search_all_stream_in(Some(dir.clone()), "ubuntu", "All", 5, &mut |rows| {
+        let (total, failed) = search_all_stream_in(
+            Some(dir.clone()),
+            "ubuntu",
+            "All",
+            5,
+            &|| false,
+            &mut |rows| {
                 batches.push(rows);
-            })
-            .unwrap();
+            },
+        )
+        .unwrap();
         assert!(
             failed.is_empty(),
             "unexpected definition failures: {failed:?}"

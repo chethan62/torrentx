@@ -26,6 +26,14 @@ versions follow [SemVer](https://semver.org/).
   (per-definition settings overrides + definitions metadata).
 
 ### Fixed
+- **Search tail cut to ~10 s (was 30–45 s):** the Cardigann streaming fan-out
+  now gives each definition one 8 s wall-clock deadline across all its mirror
+  links (not 8 s per link), runs 48 workers pulling from a shared queue so a
+  slow definition never blocks a chunk of others, and cancels the abandoned
+  fan-out as soon as a newer search starts. Measured `matrix`: CLI wall 29.6 s
+  → 10.7 s, GUI worker threads settle 12.5 s instead of >30 s, with the same
+  result count; re-searching `dune` mid-tail settles in 10.0 s.
+
 - **Details panel floats below 950 pt:** on compact desktop widths (and phones)
   the detail view is an opaque inset sheet over the content area instead of a
   right side panel that squeezed the 4-column table and filters to a sliver;

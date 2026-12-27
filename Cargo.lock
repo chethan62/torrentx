@@ -662,7 +662,7 @@ dependencies = [
 [[package]]
 name = "cardigann-rs"
 version = "0.3.0"
-source = "git+https://github.com/chethan62/cardigann-rs?rev=9a0769f59b502fa896f35ea194ceb47c6548c6d2#9a0769f59b502fa896f35ea194ceb47c6548c6d2"
+source = "git+https://github.com/chethan62/cardigann-rs?rev=429bc9578553aa8505f0356fdcd4968fe3ff86d9#429bc9578553aa8505f0356fdcd4968fe3ff86d9"
 dependencies = [
  "chrono",
  "dirs",
@@ -4501,7 +4501,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
