@@ -250,6 +250,7 @@ pub(crate) fn readable(p: &Pal, c: Color32) -> Color32 {
         p.bg,
         p.surface,
         p.surface2,
+        p.hdr,
         Color32::from_rgb(p.row_odd.r(), p.row_odd.g(), p.row_odd.b()),
         Color32::from_rgb(p.row_even.r(), p.row_even.g(), p.row_even.b()),
     ];
@@ -302,6 +303,7 @@ impl Pal {
             p.bg,
             p.surface,
             p.surface2,
+            p.hdr,
             Color32::from_rgb(p.row_odd.r(), p.row_odd.g(), p.row_odd.b()),
             Color32::from_rgb(p.row_even.r(), p.row_even.g(), p.row_even.b()),
         ];
@@ -350,11 +352,12 @@ impl Pal {
 mod contrast_tests {
     use super::*;
 
-    fn surfaces(p: &Pal) -> [(&'static str, Color32); 5] {
+    fn surfaces(p: &Pal) -> [(&'static str, Color32); 6] {
         [
             ("bg", p.bg),
             ("surface", p.surface),
             ("surface2", p.surface2),
+            ("hdr", p.hdr),
             (
                 "row_odd",
                 Color32::from_rgb(p.row_odd.r(), p.row_odd.g(), p.row_odd.b()),

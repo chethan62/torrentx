@@ -400,6 +400,14 @@ pub(crate) fn svg_btn(ui: &mut egui::Ui, icon: SvgIcon, tip: &str, color: Color3
         );
         painter.rect_filled(sheen, rounding, tint(Color32::WHITE, 42));
     }
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(2.0),
+            rounding,
+            Stroke::new(1.5_f32, color),
+            egui::StrokeKind::Outside,
+        );
+    }
 
     // Draw the SVG tinted to the theme color (icon centered in button).
     // Child UI, not `ui.put`: `put` would move the parent cursor back into the
@@ -419,7 +427,9 @@ pub(crate) fn svg_btn(ui: &mut egui::Ui, icon: SvgIcon, tip: &str, color: Color3
     let mut icon_ui = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect));
     icon_ui.add(svg_image(icon, icon_size, tint_col));
 
-    enabled && resp.on_hover_text(tip).clicked()
+    let keyboard_activate = resp.has_focus()
+        && ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space));
+    enabled && (resp.on_hover_text(tip).clicked() || keyboard_activate)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
