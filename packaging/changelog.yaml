@@ -1,10 +1,13 @@
-- semver: 18.17.1-1
+- semver: 18.18.0-1
   date: 2026-12-27T00:00:00Z
   packager: "chethan62 <chethan62@users.noreply.github.com>"
   deb:
     urgency: medium
     distributions: [unstable]
   changes:
+    - note: "**Search tail cut to ~10 s (was 30–45 s):** the Cardigann streaming\nfan-out now gives each definition one 8 s wall-clock deadline across\nall its mirror links (not 8 s per link), runs 48 workers pulling from\na shared queue so a slow definition never blocks a chunk of others,\nand cancels the abandoned fan-out as soon as a newer search starts.\nMeasured `matrix`: CLI wall 29.6 s → 10.7 s, GUI worker threads settle\n12.5 s instead of >30 s, with the same result count; re-searching\n`dune` mid-tail settles in 10.0 s."
+    - note: "**Details panel floats below 950 pt:** on compact desktop widths (and\nphones) the detail view is an opaque inset sheet over the content area\ninstead of a right side panel that squeezed the 4-column table and\nfilters to a sliver; header/version stays visible and the sheet\nscrolls independently. Wide desktop keeps the resizable side panel."
+    - note: "**Focus + input contrast polish:** every theme's contrast guard now\nincludes the input/header background (`hdr`) so placeholder/secondary\ntext clears 4.5:1 there too; custom SVG action buttons draw an accent\nfocus ring when tabbed to and activate on Enter/Space."
     - note: "**Android:** the Cardigann definitions and custom-definition\ndirectories now resolve to the app's private storage (like\n`config.json`) instead of the unwritable `/torrentx/...` cwd fallback,\nso Settings → Cardigann lists the synced definitions and custom YAML\nsaves on a phone; the empty catalogue says \"No definitions synced yet\"\ninstead of \"No definition matches\"."
     - note: "Settings tab row no longer overlays its right-hand hint text on the\nchips (which swallowed taps) in a narrow window."
     - note: "`cargo update -p zbus@6.3.0` -> 6.9.0 for notify-rust\n(RUSTSEC-2026-0724: a message with an unknown D-Bus header field could\ncut a client off the bus). zbus 5.19.0 remains via accesskit -> atspi\nand tray-icon -> ksni 0.3.9, which do not accept zbus 6 yet, and is\nscoped out in `deny.toml` with that reason."
